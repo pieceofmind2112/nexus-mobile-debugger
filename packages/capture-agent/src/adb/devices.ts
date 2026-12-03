@@ -1,4 +1,4 @@
-import type { DeviceInfo } from "@ga4md/event-engine";
+import type { AdbAvailability, DeviceInfo, DeviceListStatus } from "@ga4md/event-engine";
 import { cmd, locateAdb, type Adb } from "./adb.ts";
 
 export interface AdbDeviceLine {
@@ -43,11 +43,7 @@ function mapState(raw: string): DeviceInfo["state"] {
   return "unknown";
 }
 
-export type AdbAvailability =
-  | { available: true; path: string; version: string }
-  | { available: false; error: string };
-
-export type DeviceListStatus = "adb_missing" | "adb_error" | "no_device" | "ok";
+export type { AdbAvailability, DeviceListStatus };
 
 export interface DeviceListing {
   status: DeviceListStatus;

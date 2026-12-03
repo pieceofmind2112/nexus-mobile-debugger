@@ -2,17 +2,23 @@
   "name": "ga4-mobile-debugger",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=25" },
+  "engines": {
+    "node": ">=25"
+  },
   "packageManager": "pnpm@12.4.1",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p packages/event-engine && tsc --noEmit -p packages/capture-agent && tsc --noEmit -p scripts",
+    "typecheck": "tsc --noEmit -p packages/event-engine && tsc --noEmit -p packages/capture-agent && tsc --noEmit -p apps/web && tsc --noEmit -p scripts",
+    "lint": "oxlint --deny-warnings",
+    "dev": "node scripts/dev.ts",
     "agent": "node packages/capture-agent/src/main.ts",
+    "build:web": "pnpm --filter @ga4md/web build",
     "parse:android": "node packages/event-engine/src/cli/parse-android.ts",
     "redact": "node scripts/redact-fixture.ts"
   },
   "devDependencies": {
     "@types/node": "^25",
+    "oxlint": "^1.96.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

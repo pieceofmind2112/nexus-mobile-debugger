@@ -1,0 +1,52 @@
+/**
+ * Dev: Vite on 127.0.0.1:5173 proxies /api (REST and the /api/ws WebSocket) to
+ * the agent, so the page is same-origin with the API and no CORS is involved.
+ * The agent still checks Origin: `pnpm dev` adds the Vite origins to
+ * GA4MD_ALLOWED_ORIGINS. The token is read from the agent's token file on each
+ * page load and placed in index.html, exactly as the agent does for the built UI.
+ */
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig, type Plugin } from "vite";
+import { injectTokenMeta } from "@ga4md/event-engine/token-meta";
+
+const agentPort = Number(process.env.GA4MD_PORT ?? 4173);
+const dataDir = process.env.GA4MD_DATA_DIR ?? join(homedir(), ".ga4-mobile-debugger");
+
+function agentToken(): Plugin {
+  return {
+    name: "ga4md-agent-token",
+    apply: "serve",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html) {
+        let token = "";
+        try {
+          token = readFileSync(join(dataDir, "agent-token"), "utf8").trim();
+        } catch {
+          // Agent not started yet: the UI says so and a reload picks the token up.
+        }
+        return injectTokenMeta(html, token);
+      },
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [react(), tailwindcss(), agentToken()],
+  server: {
+    host: "127.0.0.1",
+    port: 5173,
+    strictPort: true,
+    // No CORS headers at all: other local origins must not be able to read index.html (it carries the token).
+    cors: false,
+    proxy: {
+      "/api": { target: `http://127.0.0.1:${agentPort}`, changeOrigin: true, ws: true },
+    },
+  },
+  preview: { host: "127.0.0.1", cors: false },
+  build: { outDir: "dist", emptyOutDir: true, sourcemap: true },
+});

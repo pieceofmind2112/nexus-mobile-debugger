@@ -1,0 +1,207 @@
+/**
+ * Application state and the pure functions that apply agent data to it.
+ * The AgentClient (sync.ts) feeds REST results and WebSocket messages through
+ * these; the tests drive them directly.
+ */
+import type {
+  AgentDiagnostic,
+  AgentError,
+  AgentMessage,
+  CaptureStatus,
+  CaptureStatusInfo,
+  DebugModeStatus,
+  DeviceListing,
+  EventPage,
+  NormalizedEvent,
+  StopReport,
+} from "@ga4md/event-engine/protocol";
+import { ACTIVE_SESSION_STATUSES } from "@ga4md/event-engine/protocol";
+import { applySnapshot, emptyStream, eventsCreated, eventsUpdated, selectSession, type StreamState } from "../features/live-events/stream.ts";
+
+export type Connection =
+  | { kind: "connecting"; attempt: number }
+  /** Socket open; re-reading state over REST. Messages are buffered meanwhile. */
+  | { kind: "syncing" }
+  | { kind: "live" }
+  | { kind: "waiting"; attempt: number; retryAt: number; reason: string; agentReachable: boolean }
+  /** The token was refused: the agent restarted (new token) or the page has none. Needs a reload. */
+  | { kind: "auth_failed"; message: string }
+  | { kind: "protocol_mismatch"; message: string };
+
+export interface ActionError {
+  action: string;
+  code: string;
+  message: string;
+}
+
+export interface AppState {
+  connection: Connection;
+  agent: { version: string; startedAt: string } | null;
+  devices: DeviceListing | null;
+  capture: CaptureStatus | null;
+  selectedDeviceId: string | null;
+  packageName: string;
+  relaunch: boolean;
+  debugMode: { deviceId: string; status: DebugModeStatus | null; error: string | null } | null;
+  busy: null | "start" | "stop" | "debug_enable" | "debug_disable";
+  actionError: ActionError | null;
+  lastStop: StopReport | null;
+  /** parser.warning messages for the displayed session, newest first. */
+  warnings: AgentDiagnostic[];
+  agentErrors: Array<AgentError & { at: string }>;
+  stream: StreamState;
+  selectedEventId: string | null;
+  /**
+   * Last `rules.updated` time per app package. Views that show findings
+   * re-read the app's rules when its entry changes.
+   */
+  rulesChangedAt: Readonly<Record<string, string>>;
+}
+
+export const MAX_WARNINGS = 100;
+
+export function initialState(prefs: { packageName?: string; deviceId?: string | null } = {}): AppState {
+  return {
+    connection: { kind: "connecting", attempt: 0 },
+    agent: null,
+    devices: null,
+    capture: null,
+    selectedDeviceId: prefs.deviceId ?? null,
+    packageName: prefs.packageName ?? "",
+    relaunch: true,
+    debugMode: null,
+    busy: null,
+    actionError: null,
+    lastStop: null,
+    warnings: [],
+    agentErrors: [],
+    stream: emptyStream,
+    selectedEventId: null,
+    rulesChangedAt: {},
+  };
+}
+
+export const isActive = (c: CaptureStatusInfo) => ACTIVE_SESSION_STATUSES.includes(c.state);
+
+export function activeCaptureFor(capture: CaptureStatus | null, deviceId: string | null): CaptureStatusInfo | null {
+  if (!capture || !deviceId) return null;
+  return capture.captures.find((c) => c.deviceId === deviceId && isActive(c)) ?? null;
+}
+
+export function endedCaptureFor(capture: CaptureStatus | null, deviceId: string | null): CaptureStatusInfo | null {
+  if (!capture || !deviceId) return null;
+  return capture.ended.find((c) => c.deviceId === deviceId) ?? null;
+}
+
+/**
+ * The device to show when none is chosen yet: one that is capturing, else
+ * the first connected one, else the first listed.
+ */
+export function defaultDevice(s: AppState): string | null {
+  const listed = s.devices?.devices ?? [];
+  if (s.selectedDeviceId && listed.some((d) => d.id === s.selectedDeviceId)) return s.selectedDeviceId;
+  const capturing = s.capture?.captures.find(isActive);
+  if (capturing) return capturing.deviceId;
+  return listed.find((d) => d.state === "connected")?.id ?? listed[0]?.id ?? s.selectedDeviceId;
+}
+
+/**
+ * Which session the Live Event Stream follows: the selected device's active
+ * capture; otherwise the session already shown; otherwise the most recent one
+ * stored (so a reload after stopping still shows the last capture).
+ */
+export function chooseSession(s: AppState, latestStoredSessionId: string | null): string | null {
+  const active = activeCaptureFor(s.capture, s.selectedDeviceId);
+  if (active) return active.sessionId;
+  return s.stream.sessionId ?? latestStoredSessionId;
+}
+
+function withSession(s: AppState, sessionId: string | null): AppState {
+  if (s.stream.sessionId === sessionId) return s;
+  return { ...s, stream: selectSession(s.stream, sessionId), warnings: [], selectedEventId: null };
+}
+
+/** Result of a REST resync, applied before any message buffered while it ran. */
+export function applySync(
+  s: AppState,
+  r: { devices: DeviceListing; capture: CaptureStatus; sessionId: string | null; page: EventPage | null },
+): AppState {
+  let next: AppState = { ...s, devices: r.devices, capture: r.capture };
+  next = { ...next, selectedDeviceId: defaultDevice(next) };
+  next = withSession(next, r.sessionId);
+  if (r.sessionId && r.page) next = { ...next, stream: applySnapshot(next.stream, r.sessionId, r.page.events, r.page.total) };
+  return next;
+}
+
+/**
+ * One WebSocket message. Follows a new capture on the selected device: its
+ * first event (or the status that reports it) switches the stream to the new
+ * session; the client then re-reads that session over REST.
+ */
+export function applyMessage(s: AppState, m: AgentMessage): AppState {
+  switch (m.type) {
+    case "hello":
+      return { ...s, agent: { version: m.payload.agentVersion, startedAt: m.payload.agentStartedAt } };
+    case "devices.updated": {
+      const next = { ...s, devices: m.payload };
+      return { ...next, selectedDeviceId: defaultDevice(next) };
+    }
+    case "capture.status": {
+      let next: AppState = { ...s, capture: m.payload };
+      next = { ...next, selectedDeviceId: defaultDevice(next) };
+      const active = activeCaptureFor(next.capture, next.selectedDeviceId);
+      if (active) next = withSession(next, active.sessionId);
+      return next;
+    }
+    case "event.created":
+    case "event.updated": {
+      const e = m.payload;
+      let next = s;
+      if (e.sessionId !== s.stream.sessionId && (s.selectedDeviceId === null || e.device.id === s.selectedDeviceId)) {
+        // One capture per device: a new session's event on the followed device means a new capture.
+        next = withSession({ ...s, selectedDeviceId: e.device.id }, e.sessionId);
+      }
+      const stream = m.type === "event.created" ? eventsCreated(next.stream, [e]) : eventsUpdated(next.stream, [e]);
+      return stream === next.stream ? next : { ...next, stream };
+    }
+    case "parser.warning":
+      if (m.payload.sessionId !== s.stream.sessionId) return s;
+      if (s.warnings.some((w) => w.id === m.payload.id)) return s;
+      return { ...s, warnings: [m.payload, ...s.warnings].slice(0, MAX_WARNINGS) };
+    case "agent.error":
+      return { ...s, agentErrors: [{ ...m.payload, at: m.at }, ...s.agentErrors].slice(0, 20) };
+    case "rules.updated":
+      return { ...s, rulesChangedAt: { ...s.rulesChangedAt, [m.payload.appIdentifier]: `${m.payload.updatedAt}#${m.seq}` } };
+  }
+}
+
+/**
+ * Several messages at once (a frame's worth, or what was buffered during a
+ * resync). Same result as applying them one by one, but consecutive events of
+ * the displayed session are merged in one pass instead of one sort each.
+ */
+export function applyMessages(s: AppState, ms: readonly AgentMessage[]): AppState {
+  let state = s;
+  let run: NormalizedEvent[] = [];
+  let runType: "event.created" | "event.updated" | null = null;
+  const flush = () => {
+    if (run.length > 0) {
+      const stream = runType === "event.created" ? eventsCreated(state.stream, run) : eventsUpdated(state.stream, run);
+      if (stream !== state.stream) state = { ...state, stream };
+    }
+    run = [];
+    runType = null;
+  };
+  for (const m of ms) {
+    if ((m.type === "event.created" || m.type === "event.updated") && m.payload.sessionId === state.stream.sessionId) {
+      if (runType !== m.type) flush();
+      runType = m.type;
+      run.push(m.payload);
+      continue;
+    }
+    flush();
+    state = applyMessage(state, m);
+  }
+  flush();
+  return state;
+}

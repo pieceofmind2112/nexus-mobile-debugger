@@ -2,7 +2,7 @@
  * Owns all captures. Guarantees one collector per device, restores log tags
  * left behind by a previous agent process, and stops everything on shutdown.
  */
-import type { NormalizedEvent } from "@ga4md/event-engine";
+import type { AgentNotification, CaptureStatus, CaptureStatusInfo } from "@ga4md/event-engine";
 import { cmd, DEBUG_PROP, FA_TAGS, locateAdb, type Adb } from "../adb/adb.ts";
 import { parseAdbDevices } from "../adb/devices.ts";
 import type { Repository } from "../db/repository.ts";
@@ -21,12 +21,15 @@ export interface ManagerDeps {
   repo: Repository;
   timing?: Partial<CaptureTiming>;
   cleanupPollMs?: number;
-  onEvent?: (e: NormalizedEvent) => void;
+  /** Receives event, diagnostic and capture-state notifications (the WebSocket hub listens here). */
+  notify?: (n: AgentNotification) => void;
   log?: (msg: string) => void;
 }
 
 export class CaptureManager {
   private readonly captures = new Map<string, AndroidCapture>();
+  /** Last capture that ended on each device, so a failure stays visible after it leaves `captures`. */
+  private readonly ended = new Map<string, CaptureStatusInfo>();
   private readonly starting = new Map<string, Promise<void>>();
   private readonly deps: ManagerDeps;
   private cleanupTimer: NodeJS.Timeout | null = null;
@@ -72,12 +75,14 @@ export class CaptureManager {
       repo: this.deps.repo,
       options: opts,
       timing: this.deps.timing,
-      onEvent: this.deps.onEvent,
+      notify: this.deps.notify,
       onChange: (c) => {
         if (c.state === "stopped" || c.state === "failed") {
           if (this.captures.get(c.serial) === c) this.captures.delete(c.serial);
+          this.ended.set(c.serial, c.status());
           this.scheduleCleanup(0);
         }
+        this.publishStatus();
       },
     });
     this.captures.set(opts.serial, capture);
@@ -105,9 +110,20 @@ export class CaptureManager {
     return [...this.captures.values()].some((c) => c.sessionId === sessionId);
   }
 
-  status() {
+  /** Sends `capture.status` to listeners. Never throws. */
+  publishStatus() {
+    if (!this.deps.notify) return;
+    try {
+      this.deps.notify({ type: "capture.status", payload: this.status() });
+    } catch (e) {
+      this.log(`status notification failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  status(): CaptureStatus {
     return {
       captures: [...this.captures.values()].map((c) => c.status()),
+      ended: [...this.ended.values()],
       pendingCleanups: this.deps.repo.pendingCleanups().map((s) => ({
         sessionId: s.id,
         deviceId: s.device_id,

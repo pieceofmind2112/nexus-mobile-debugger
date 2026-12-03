@@ -1,18 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync, StatementSync } from "node:sqlite";
-import type { NormalizedEvent } from "@ga4md/event-engine";
+import type { NormalizedEvent, SessionStatus } from "@ga4md/event-engine";
 
 export const newId = (prefix: "ses" | "evt" | "rej" | "diag") => `${prefix}_${randomUUID()}`;
 
-export type SessionStatus =
-  | "starting"
-  | "running"
-  | "device_disconnected"
-  | "restarting"
-  | "stopping"
-  | "stopped"
-  | "failed"
-  | "aborted";
+export type { SessionStatus };
 
 export const ACTIVE_STATUSES: SessionStatus[] = ["starting", "running", "device_disconnected", "restarting", "stopping"];
 
@@ -36,6 +28,26 @@ export interface SessionRow {
   log_tags_after: string | null;
   log_tags_restored: number | null;
   cleanup_pending: number;
+  imported_at: string | null;
+}
+
+/** A session row with what the history list shows next to it. */
+export type SessionListRow = SessionRow & {
+  device_model: string | null;
+  device_os_version: string | null;
+  event_count: number;
+  rejected_count: number;
+  raw_count: number;
+  diagnostic_count: number;
+};
+
+export interface DeviceRow {
+  id: string;
+  platform: string;
+  model: string | null;
+  os_version: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
 }
 
 export interface RawRecordRow {
@@ -59,6 +71,13 @@ export interface RejectedEventRow {
   received_timestamp: string;
   parser_version: string;
   evidence: Array<{ rawRecordId: number; rawText: string }>;
+}
+
+export interface RuleSetRow {
+  app_identifier: string;
+  json: string;
+  revision: number;
+  updated_at: string;
 }
 
 export interface DiagnosticRow {
@@ -200,16 +219,41 @@ export class Repository {
     return this.db.prepare("SELECT * FROM capture_sessions WHERE id = ?").get(id) as unknown as SessionRow | undefined;
   }
 
-  listSessions(): Array<SessionRow & { event_count: number; rejected_count: number; raw_count: number }> {
-    return this.db
-      .prepare(
-        `SELECT s.*,
-           (SELECT count(*) FROM events e WHERE e.capture_session_id = s.id) AS event_count,
-           (SELECT count(*) FROM rejected_events r WHERE r.capture_session_id = s.id) AS rejected_count,
-           (SELECT count(*) FROM raw_records w WHERE w.capture_session_id = s.id) AS raw_count
-         FROM capture_sessions s ORDER BY s.started_at DESC`,
-      )
-      .all() as unknown as Array<SessionRow & { event_count: number; rejected_count: number; raw_count: number }>;
+  private static readonly LIST_SELECT = `SELECT s.*, d.model AS device_model, d.os_version AS device_os_version,
+      (SELECT count(*) FROM events e WHERE e.capture_session_id = s.id) AS event_count,
+      (SELECT count(*) FROM rejected_events r WHERE r.capture_session_id = s.id) AS rejected_count,
+      (SELECT count(*) FROM raw_records w WHERE w.capture_session_id = s.id) AS raw_count,
+      (SELECT count(*) FROM diagnostics g WHERE g.capture_session_id = s.id) AS diagnostic_count
+    FROM capture_sessions s LEFT JOIN devices d ON d.id = s.device_id`;
+
+  private static listRow(r: Row): SessionListRow {
+    return {
+      ...(r as unknown as SessionListRow),
+      event_count: Number(r.event_count),
+      rejected_count: Number(r.rejected_count),
+      raw_count: Number(r.raw_count),
+      diagnostic_count: Number(r.diagnostic_count),
+    };
+  }
+
+  /** Newest first. */
+  listSessions(opts: { limit: number; offset: number } = { limit: -1, offset: 0 }): SessionListRow[] {
+    return (this.db.prepare(`${Repository.LIST_SELECT} ORDER BY s.started_at DESC, s.rowid DESC LIMIT ? OFFSET ?`).all(opts.limit, opts.offset) as Row[]).map(
+      Repository.listRow,
+    );
+  }
+
+  countSessions(): number {
+    return Number((this.db.prepare("SELECT count(*) AS n FROM capture_sessions").get() as { n: number }).n);
+  }
+
+  getSessionListRow(id: string): SessionListRow | undefined {
+    const r = this.db.prepare(`${Repository.LIST_SELECT} WHERE s.id = ?`).get(id) as Row | undefined;
+    return r ? Repository.listRow(r) : undefined;
+  }
+
+  getDevice(id: string): DeviceRow | undefined {
+    return this.db.prepare("SELECT * FROM devices WHERE id = ?").get(id) as unknown as DeviceRow | undefined;
   }
 
   deleteSession(id: string): boolean {
@@ -288,21 +332,164 @@ export class Repository {
     }));
   }
 
-  listEvents(sessionId: string, opts: { limit: number; offset: number; name?: string }): NormalizedEvent[] {
+  /** `asc`: oldest first (events without a device time last). `desc`: the exact reverse, newest first. */
+  listEvents(sessionId: string, opts: { limit: number; offset: number; name?: string; order?: "asc" | "desc" }): NormalizedEvent[] {
     const where = opts.name ? "AND event_name = ?" : "";
     const args: Array<string | number> = [sessionId, ...(opts.name ? [opts.name] : []), opts.limit, opts.offset];
+    const orderBy =
+      opts.order === "desc"
+        ? "device_epoch_ms IS NULL DESC, device_epoch_ms DESC, received_timestamp DESC, rowid DESC"
+        : "device_epoch_ms IS NULL, device_epoch_ms, received_timestamp, rowid";
     return (
       this.db
-        .prepare(
-          `SELECT normalized_json FROM events WHERE capture_session_id = ? ${where}
-            ORDER BY device_epoch_ms IS NULL, device_epoch_ms, received_timestamp LIMIT ? OFFSET ?`,
-        )
+        .prepare(`SELECT normalized_json FROM events WHERE capture_session_id = ? ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`)
         .all(...args) as Array<{ normalized_json: string }>
     ).map((r) => JSON.parse(r.normalized_json) as NormalizedEvent);
   }
 
-  countEvents(sessionId: string): number {
-    return Number((this.db.prepare("SELECT count(*) AS n FROM events WHERE capture_session_id = ?").get(sessionId) as { n: number }).n);
+  countEvents(sessionId: string, name?: string): number {
+    const row = name
+      ? this.db.prepare("SELECT count(*) AS n FROM events WHERE capture_session_id = ? AND event_name = ?").get(sessionId, name)
+      : this.db.prepare("SELECT count(*) AS n FROM events WHERE capture_session_id = ?").get(sessionId);
+    return Number((row as { n: number }).n);
+  }
+
+  /** Every raw record of a session, in arrival order (exports). */
+  allRaw(sessionId: string): RawRecordRow[] {
+    return this.db.prepare("SELECT * FROM raw_records WHERE capture_session_id = ? ORDER BY id").all(sessionId) as unknown as RawRecordRow[];
+  }
+
+  /** Every event of a session in the order it was stored, with its evidence links (exports). */
+  eventsForExport(sessionId: string): Array<{ event: NormalizedEvent; typesUpgraded: boolean; evidence: Array<{ rawRecordId: number; role: string }> }> {
+    const rows = this.db
+      .prepare("SELECT id, normalized_json, types_upgraded FROM events WHERE capture_session_id = ? ORDER BY rowid")
+      .all(sessionId) as Array<{ id: string; normalized_json: string; types_upgraded: number }>;
+    const links = new Map<string, Array<{ rawRecordId: number; role: string }>>();
+    for (const l of this.db
+      .prepare(
+        `SELECT l.event_id, l.raw_record_id, l.role FROM event_raw_records l JOIN events e ON e.id = l.event_id
+          WHERE e.capture_session_id = ? ORDER BY l.event_id, l.raw_record_id, l.role`,
+      )
+      .all(sessionId) as Row[]) {
+      const id = String(l.event_id);
+      const list = links.get(id) ?? [];
+      list.push({ rawRecordId: Number(l.raw_record_id), role: String(l.role) });
+      links.set(id, list);
+    }
+    return rows.map((r) => ({
+      event: JSON.parse(r.normalized_json) as NormalizedEvent,
+      typesUpgraded: Number(r.types_upgraded) === 1,
+      evidence: links.get(r.id) ?? [],
+    }));
+  }
+
+  // --- imports ---------------------------------------------------------------
+
+  sessionExists(id: string): boolean {
+    return this.db.prepare("SELECT 1 FROM capture_sessions WHERE id = ?").get(id) !== undefined;
+  }
+
+  /** Ids among `ids` that some stored event, rejected event or diagnostic already uses. */
+  takenRecordIds(ids: readonly string[]): string[] {
+    const q = this.db.prepare(
+      "SELECT 1 FROM events WHERE id = ?1 UNION ALL SELECT 1 FROM rejected_events WHERE id = ?1 UNION ALL SELECT 1 FROM diagnostics WHERE id = ?1 LIMIT 1",
+    );
+    return ids.filter((id) => q.get(id) !== undefined);
+  }
+
+  /** Whether any of these raw record ids is already stored. */
+  anyRawIdTaken(ids: readonly number[]): boolean {
+    if (ids.length === 0) return false;
+    let min = Infinity;
+    let max = -Infinity;
+    for (const id of ids) {
+      if (id < min) min = id;
+      if (id > max) max = id;
+    }
+    const inRange = Number((this.db.prepare("SELECT count(*) AS n FROM raw_records WHERE id BETWEEN ? AND ?").get(min, max) as { n: number }).n);
+    if (inRange === 0) return false;
+    const q = this.db.prepare("SELECT 1 FROM raw_records WHERE id = ?");
+    return ids.some((id) => q.get(id) !== undefined);
+  }
+
+  /** Adds the device row an imported session refers to, unless the agent already knows that device (its own data wins). */
+  insertDeviceIfAbsent(d: DeviceRow) {
+    this.db
+      .prepare("INSERT OR IGNORE INTO devices (id, platform, model, os_version, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(d.id, d.platform, d.model, d.os_version, d.first_seen_at, d.last_seen_at);
+  }
+
+  insertImportedSession(s: SessionRow) {
+    this.db
+      .prepare(
+        `INSERT INTO capture_sessions (id, device_id, platform, app_identifier, app_version, app_version_code, gmp_app_id, android_user,
+           started_at, ended_at, status, end_reason, device_start_epoch_ms, collector_command, parser_version, log_tags_before,
+           log_tags_after, log_tags_restored, cleanup_pending, imported_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        s.id, s.device_id, s.platform, s.app_identifier, s.app_version, s.app_version_code, s.gmp_app_id, s.android_user,
+        s.started_at, s.ended_at, s.status, s.end_reason, s.device_start_epoch_ms, s.collector_command, s.parser_version,
+        s.log_tags_before, s.log_tags_after, s.log_tags_restored, s.cleanup_pending, s.imported_at,
+      );
+  }
+
+  /** `id` null: a new id is assigned. Returns the stored id. */
+  insertImportedRaw(sessionId: string, r: { id: number | null; seq: number; received_at: string; source: string; raw_text: string; parse_status: string }): number {
+    if (r.id === null) return this.insertRaw(sessionId, r.seq, r.received_at, r.source, r.raw_text, r.parse_status);
+    this.db
+      .prepare("INSERT INTO raw_records (id, capture_session_id, seq, received_at, source, raw_text, parse_status) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(r.id, sessionId, r.seq, r.received_at, r.source, r.raw_text, r.parse_status);
+    return r.id;
+  }
+
+  insertImportedEvent(e: NormalizedEvent, typesUpgraded: boolean, links: Array<{ rawRecordId: number; role: string }>) {
+    this.insertEvent(e, links.map((l) => ({ rawId: l.rawRecordId, role: l.role })));
+    if (typesUpgraded) this.db.prepare("UPDATE events SET types_upgraded = 1 WHERE id = ?").run(e.id);
+  }
+
+  insertImportedDiagnostic(d: { id: string; sessionId: string; source: string; code: string; severity: string; message: string; at: string; rawIds: number[] }) {
+    this.s.insertDiag.run(d.id, d.sessionId, d.source, d.code, d.severity, d.message, d.at);
+    for (const r of d.rawIds) this.s.linkDiag.run(d.id, r);
+  }
+
+  // --- QA rule sets ------------------------------------------------------------
+
+  getRuleSetRow(appIdentifier: string): RuleSetRow | undefined {
+    const r = this.db.prepare("SELECT * FROM rule_sets WHERE app_identifier = ?").get(appIdentifier) as Row | undefined;
+    return r ? { app_identifier: String(r.app_identifier), json: String(r.json), revision: Number(r.revision), updated_at: String(r.updated_at) } : undefined;
+  }
+
+  listRuleSetRows(): RuleSetRow[] {
+    return (this.db.prepare("SELECT * FROM rule_sets ORDER BY app_identifier").all() as Row[]).map((r) => ({
+      app_identifier: String(r.app_identifier),
+      json: String(r.json),
+      revision: Number(r.revision),
+      updated_at: String(r.updated_at),
+    }));
+  }
+
+  /**
+   * Compare-and-set: writes only if the stored revision is still `baseRevision`
+   * (null: no row yet). Returns the new revision, or null when it changed meanwhile.
+   */
+  putRuleSet(appIdentifier: string, json: string, baseRevision: number | null, now: string): number | null {
+    return this.transaction(() => {
+      const current = this.getRuleSetRow(appIdentifier);
+      if ((current?.revision ?? null) !== baseRevision) return null;
+      const revision = (current?.revision ?? 0) + 1;
+      this.db
+        .prepare(
+          `INSERT INTO rule_sets (app_identifier, json, revision, updated_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT(app_identifier) DO UPDATE SET json = excluded.json, revision = excluded.revision, updated_at = excluded.updated_at`,
+        )
+        .run(appIdentifier, json, revision, now);
+      return revision;
+    });
+  }
+
+  deleteRuleSet(appIdentifier: string): boolean {
+    return Number(this.db.prepare("DELETE FROM rule_sets WHERE app_identifier = ?").run(appIdentifier).changes) > 0;
   }
 
   // --- rejected events & diagnostics -----------------------------------------
@@ -317,7 +504,7 @@ export class Repository {
 
   listRejected(sessionId: string): RejectedEventRow[] {
     const rows = this.db
-      .prepare("SELECT * FROM rejected_events WHERE capture_session_id = ? ORDER BY device_epoch_ms, received_timestamp")
+      .prepare("SELECT * FROM rejected_events WHERE capture_session_id = ? ORDER BY device_epoch_ms, received_timestamp, rowid")
       .all(sessionId) as unknown as Omit<RejectedEventRow, "evidence">[];
     return rows.map((r) => ({
       ...r,
