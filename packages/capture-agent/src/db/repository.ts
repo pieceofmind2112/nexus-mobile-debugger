@@ -29,6 +29,10 @@ export interface SessionRow {
   log_tags_restored: number | null;
   cleanup_pending: number;
   imported_at: string | null;
+  /** iOS: "stream" or "launch_debug"; null for Android. */
+  capture_mode: string | null;
+  /** JSON object, iOS only. */
+  platform_details: string | null;
 }
 
 /** A session row with what the history list shows next to it. */
@@ -157,23 +161,32 @@ export class Repository {
     appIdentifier: string;
     appVersion?: string;
     appVersionCode?: string;
-    androidUser: number;
+    /** Default "android". */
+    platform?: "android" | "ios";
+    androidUser?: number | null;
     startedAt: string;
-    deviceStartEpochMs: number;
+    deviceStartEpochMs: number | null;
     collectorCommand: string[];
     parserVersion: string;
-    logTagsBefore: Record<string, string>;
+    logTagsBefore?: Record<string, string> | null;
+    captureMode?: string | null;
+    platformDetails?: Record<string, unknown> | null;
   }) {
     this.db
       .prepare(
         `INSERT INTO capture_sessions (id, device_id, platform, app_identifier, app_version, app_version_code, android_user, started_at,
-           status, device_start_epoch_ms, collector_command, parser_version, log_tags_before)
-         VALUES (?, ?, 'android', ?, ?, ?, ?, ?, 'starting', ?, ?, ?, ?)`,
+           status, device_start_epoch_ms, collector_command, parser_version, log_tags_before, capture_mode, platform_details)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'starting', ?, ?, ?, ?, ?, ?)`,
       )
       .run(
-        s.id, s.deviceId, s.appIdentifier, s.appVersion ?? null, s.appVersionCode ?? null, s.androidUser, s.startedAt,
-        s.deviceStartEpochMs, JSON.stringify(s.collectorCommand), s.parserVersion, JSON.stringify(s.logTagsBefore),
+        s.id, s.deviceId, s.platform ?? "android", s.appIdentifier, s.appVersion ?? null, s.appVersionCode ?? null, s.androidUser ?? null, s.startedAt,
+        s.deviceStartEpochMs, JSON.stringify(s.collectorCommand), s.parserVersion, s.logTagsBefore ? JSON.stringify(s.logTagsBefore) : null,
+        s.captureMode ?? null, s.platformDetails ? JSON.stringify(s.platformDetails) : null,
       );
+  }
+
+  setPlatformDetails(id: string, details: Record<string, unknown>) {
+    this.db.prepare("UPDATE capture_sessions SET platform_details = ? WHERE id = ?").run(JSON.stringify(details), id);
   }
 
   setSessionStatus(id: string, status: SessionStatus) {
@@ -206,7 +219,8 @@ export class Repository {
   }
 
   pendingCleanups(): SessionRow[] {
-    return this.db.prepare("SELECT * FROM capture_sessions WHERE cleanup_pending = 1 ORDER BY started_at").all() as unknown as SessionRow[];
+    // Only Android captures change device state (log tags) that needs restoring.
+    return this.db.prepare("SELECT * FROM capture_sessions WHERE cleanup_pending = 1 AND platform = 'android' ORDER BY started_at").all() as unknown as SessionRow[];
   }
 
   markCleanupDone(id: string, logTagsAfter: Record<string, string>) {
@@ -424,13 +438,13 @@ export class Repository {
       .prepare(
         `INSERT INTO capture_sessions (id, device_id, platform, app_identifier, app_version, app_version_code, gmp_app_id, android_user,
            started_at, ended_at, status, end_reason, device_start_epoch_ms, collector_command, parser_version, log_tags_before,
-           log_tags_after, log_tags_restored, cleanup_pending, imported_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           log_tags_after, log_tags_restored, cleanup_pending, imported_at, capture_mode, platform_details)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         s.id, s.device_id, s.platform, s.app_identifier, s.app_version, s.app_version_code, s.gmp_app_id, s.android_user,
         s.started_at, s.ended_at, s.status, s.end_reason, s.device_start_epoch_ms, s.collector_command, s.parser_version,
-        s.log_tags_before, s.log_tags_after, s.log_tags_restored, s.cleanup_pending, s.imported_at,
+        s.log_tags_before, s.log_tags_after, s.log_tags_restored, s.cleanup_pending, s.imported_at, s.capture_mode ?? null, s.platform_details ?? null,
       );
   }
 

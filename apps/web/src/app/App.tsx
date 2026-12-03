@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { isIosDebugStatus } from "@ga4md/event-engine/protocol";
 import { Badge, Button } from "../components/ui.tsx";
 import { DeviceManager } from "../features/devices/DeviceManager.tsx";
 import { EventPage } from "../features/inspector/EventPage.tsx";
@@ -94,6 +95,8 @@ function Header() {
   const active = activeCaptureFor(capture, deviceId);
   const ended = endedCaptureFor(capture, deviceId);
   const dm = debugMode?.deviceId === deviceId ? debugMode.status : null;
+  // iOS: no setting to read; the running capture's log is the freshest source.
+  const iosObserved = device?.platform === "ios" ? (active?.ios?.debug ?? (isIosDebugStatus(dm) ? dm.observed : null)) : null;
 
   // Keep the always-visible debug-mode state current for the selected, authorized device.
   useEffect(() => {
@@ -111,7 +114,15 @@ function Header() {
       </span>
       <span className="flex items-center gap-1.5 text-neutral-500">
         Debug mode:{" "}
-        {dm ? (
+        {device?.platform === "ios" ? (
+          iosObserved?.state === "on" ? (
+            <Badge tone="warn" title={iosObserved.detail}>ON (seen in the log)</Badge>
+          ) : iosObserved?.state === "off" ? (
+            <Badge tone="error" title={iosObserved.detail}>off: no iOS events</Badge>
+          ) : (
+            <Badge title="iOS has no setting to read: debug mode shows in the log when the app starts">not seen yet</Badge>
+          )
+        ) : dm && !isIosDebugStatus(dm) ? (
           dm.enabledFor ? (
             <Badge tone="warn" title={dm.description}>ON for {dm.enabledFor}</Badge>
           ) : (

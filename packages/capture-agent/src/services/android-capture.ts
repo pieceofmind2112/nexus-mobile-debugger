@@ -2,9 +2,7 @@
  * One capture on one Android device: verbose log tags on, logcat collector,
  * app relaunch, disconnect / unexpected-exit handling, and tag restore on stop.
  */
-import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import {
-  LineSplitter,
   ResumeDeduper,
   ANDROID_PARSER_VERSION,
   type AgentNotification,
@@ -16,53 +14,27 @@ import {
 import { cmd, DEBUG_PROP, FA_TAGS, parseDeviceEpoch, TARGET_USER, type Adb } from "../adb/adb.ts";
 import { parseAdbDevices } from "../adb/devices.ts";
 import { newId, type Repository, type SessionStatus } from "../db/repository.ts";
+import { ChildCollector } from "../adapters/collector.ts";
+import { CaptureError, DEFAULT_TIMING, type CaptureTiming, type DeviceCapture } from "../adapters/types.ts";
 import { SessionIngest } from "./ingest.ts";
 
-export class CaptureError extends Error {
-  readonly code: string;
-  readonly httpStatus: number;
-  readonly details?: unknown;
-  constructor(code: string, httpStatus: number, message: string, details?: unknown) {
-    super(message);
-    this.code = code;
-    this.httpStatus = httpStatus;
-    this.details = details;
-  }
-}
+export { CaptureError, DEFAULT_TIMING, type CaptureTiming } from "../adapters/types.ts";
 
 export interface CaptureOptions {
   serial: string;
   packageName: string;
   /** Force-stop and relaunch the app so its `App measurement enabled …` line is captured. Default true. */
   relaunch: boolean;
+  platform?: "android";
 }
-
-export interface CaptureTiming {
-  /** Poll interval while waiting for a disconnected device. */
-  reconnectPollMs: number;
-  /** Base delay before restarting a collector that exited on its own. */
-  restartBaseDelayMs: number;
-  /** Give up after this many unexpected exits within `restartWindowMs`. */
-  maxRestarts: number;
-  restartWindowMs: number;
-  /** SIGTERM -> SIGKILL grace period on stop. */
-  killGraceMs: number;
-}
-
-export const DEFAULT_TIMING: CaptureTiming = {
-  reconnectPollMs: 2_000,
-  restartBaseDelayMs: 1_000,
-  maxRestarts: 5,
-  restartWindowMs: 60_000,
-  killGraceMs: 3_000,
-};
 
 /** Wire shapes live in @ga4md/event-engine/protocol so the UI shares them. */
 export type { CaptureStatusInfo, StopReport };
 
 const RESTORE_CMDS = (serial: string) => FA_TAGS.map((t) => `adb -s ${serial} shell setprop ${t} '""'`);
 
-export class AndroidCapture {
+export class AndroidCapture implements DeviceCapture {
+  readonly platform = "android" as const;
   readonly sessionId = newId("ses");
   readonly serial: string;
   readonly packageName: string;
@@ -74,8 +46,7 @@ export class AndroidCapture {
   private readonly onChange: (c: AndroidCapture) => void;
   private readonly notify?: (n: AgentNotification) => void;
   private ingest!: SessionIngest;
-  private child: ChildProcessWithoutNullStreams | null = null;
-  private splitter = new LineSplitter();
+  private collector: ChildCollector | null = null;
   private readonly dedupe = new ResumeDeduper();
   private startEpochMs = 0;
   private startedAt = new Date().toISOString();
@@ -86,7 +57,6 @@ export class AndroidCapture {
   private lastError: string | null = null;
   private stderrTail = "";
   private timer: NodeJS.Timeout | null = null;
-  private exitWaiters: Array<() => void> = [];
   private stopping: Promise<StopReport> | null = null;
 
   constructor(deps: {
@@ -204,47 +174,40 @@ export class AndroidCapture {
   private spawnCollector(fromEpochMs: number, resume: boolean) {
     const args = cmd.logcat(this.serial, fromEpochMs);
     this.collectorCommand = [this.adb.path, ...args];
-    this.splitter = new LineSplitter();
     if (resume) this.dedupe.beginReplay();
-    const child = this.adb.spawn(args);
-    this.child = child;
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      if (this.child !== child) return;
-      const at = new Date().toISOString();
-      const keep: string[] = [];
-      for (const line of this.splitter.push(chunk)) {
-        if (this.dedupe.isDuplicate(line)) {
-          this.duplicatesDropped++;
-          continue;
+    const collector: ChildCollector = new ChildCollector(this.adb.spawn(args), {
+      onLines: (lines, at) => {
+        if (this.collector !== collector) return;
+        const keep: string[] = [];
+        for (const line of lines) {
+          if (this.dedupe.isDuplicate(line)) {
+            this.duplicatesDropped++;
+            continue;
+          }
+          this.dedupe.seen(line);
+          keep.push(line);
         }
-        this.dedupe.seen(line);
-        keep.push(line);
-      }
-      try {
-        this.ingest.handleLines(keep, at);
-      } catch (e) {
-        this.lastError = `ingest failed: ${e instanceof Error ? e.message : String(e)}`;
-      }
+        try {
+          this.ingest.handleLines(keep, at);
+        } catch (e) {
+          this.lastError = `ingest failed: ${e instanceof Error ? e.message : String(e)}`;
+        }
+      },
+      onStderr: (chunk) => {
+        this.stderrTail = (this.stderrTail + chunk).slice(-4096);
+      },
+      onError: (err) => {
+        this.lastError = `collector spawn error: ${err.message}`;
+      },
+      onExit: (code, signal, tail) => this.onCollectorExit(collector, code, signal, tail),
     });
-    child.stderr.on("data", (chunk: string) => {
-      this.stderrTail = (this.stderrTail + chunk).slice(-4096);
-    });
-    child.on("error", (err) => {
-      this.lastError = `collector spawn error: ${err.message}`;
-    });
-    child.on("close", (code, signal) => this.onCollectorExit(child, code, signal));
+    this.collector = collector;
   }
 
-  private onCollectorExit(child: ChildProcessWithoutNullStreams, code: number | null, signal: NodeJS.Signals | null) {
-    if (this.child !== child) return;
-    this.child = null;
-    const tail = this.splitter.takeTail();
+  private onCollectorExit(collector: ChildCollector, code: number | null, signal: NodeJS.Signals | null, tail: string | null) {
+    if (this.collector !== collector) return;
+    this.collector = null;
     if (tail !== null) this.ingest.handlePartial(tail);
-    const waiters = this.exitWaiters;
-    this.exitWaiters = [];
-    waiters.forEach((w) => w());
     if (this.stopping || this.state === "stopping" || this.state === "stopped" || this.state === "failed") return;
 
     const stderr = this.stderrTail.trim();
@@ -362,22 +325,12 @@ export class AndroidCapture {
   }
 
   private killCollector(): Promise<void> {
-    const child = this.child;
-    if (!child) return Promise.resolve();
-    return new Promise((resolve) => {
-      const done = () => {
-        clearTimeout(kill);
-        resolve();
-      };
-      this.exitWaiters.push(done);
-      const kill = setTimeout(() => child.kill("SIGKILL"), this.timing.killGraceMs);
-      child.kill("SIGTERM");
-    });
+    return this.collector ? this.collector.kill(this.timing.killGraceMs) : Promise.resolve();
   }
 
   /** Synchronous last resort for process exit: no adb calls possible here. */
   killNow() {
-    this.child?.kill("SIGKILL");
+    this.collector?.killNow();
   }
 
   // --- helpers -----------------------------------------------------------------
@@ -402,12 +355,13 @@ export class AndroidCapture {
 
   status(): CaptureStatusInfo {
     return {
+      platform: "android",
       sessionId: this.sessionId,
       deviceId: this.serial,
       packageName: this.packageName,
       state: this.state,
       startedAt: this.startedAt,
-      collectorPid: this.child?.pid ?? null,
+      collectorPid: this.collector?.pid ?? null,
       collectorCommand: this.collectorCommand,
       restarts: this.restarts,
       duplicatesDropped: this.duplicatesDropped,

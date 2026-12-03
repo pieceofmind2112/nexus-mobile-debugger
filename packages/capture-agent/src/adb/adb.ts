@@ -4,14 +4,14 @@
  *
  * Note: `adb shell a b c` joins its arguments with spaces and the DEVICE's
  * shell interprets them. So every value we pass after `shell` is either a
- * fixed literal or validated by AppIdentifierSchema (package names), and the
+ * fixed literal or validated by AndroidPackageSchema (package names), and the
  * device time is passed as plain digits.
  */
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import { AppIdentifierSchema } from "@ga4md/event-engine";
+import { AndroidPackageSchema } from "@ga4md/event-engine";
 
 export interface AdbResult {
   stdout: string;
@@ -85,7 +85,7 @@ export const DEBUG_PROP = "debug.firebase.analytics.app";
 /** Android user the target app is launched and filtered as (personal profile). */
 export const TARGET_USER = 0;
 
-const pkg = (p: string) => AppIdentifierSchema.parse(p);
+const pkg = (p: string) => AndroidPackageSchema.parse(p);
 
 export const cmd = {
   devices: () => ["devices", "-l"],

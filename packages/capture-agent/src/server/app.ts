@@ -24,7 +24,10 @@ import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import { z } from "zod";
 import {
   ANDROID_PARSER_VERSION,
+  AndroidPackageSchema,
   AppIdentifierSchema,
+  IosBundleIdSchema,
+  IosCaptureModeSchema,
   IOS_PARSER_VERSION,
   PROTOCOL_VERSION,
   PutRuleSetBodySchema,
@@ -34,10 +37,12 @@ import {
   WS_TOKEN_PROTOCOL_PREFIX,
 } from "@ga4md/event-engine";
 import { listAndroidDevices } from "../adb/devices.ts";
+import { iosSignature } from "../adapters/ios/devices.ts";
 import { cmd, locateAdb, type Adb } from "../adb/adb.ts";
 import type { Repository, SessionListRow } from "../db/repository.ts";
 import { CaptureError } from "../services/android-capture.ts";
 import { DEBUG_MODE_DESCRIPTION, type CaptureManager } from "../services/capture-manager.ts";
+import { IOS_DEBUG_DESCRIPTION } from "../adapters/ios/ios-capture.ts";
 import { exportSession, importSession, TransferError } from "../services/session-transfer.ts";
 import { RulesError, saveRuleSet, sessionFindings, storedRuleSet } from "../services/qa.ts";
 import { AgentBus, WsHub } from "./ws-hub.ts";
@@ -63,7 +68,25 @@ export interface ServerDeps {
 }
 
 const SerialSchema = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/, "invalid device id");
-const StartBody = z.object({ packageName: AppIdentifierSchema, relaunch: z.boolean().default(true) }).strict();
+const StartBody = z
+  .object({
+    /** Android package or iOS bundle id. */
+    packageName: AppIdentifierSchema,
+    /** Android: force-stop and relaunch the app (default true). */
+    relaunch: z.boolean().default(true),
+    /** Optional; otherwise the agent looks the device up. */
+    platform: z.enum(["android", "ios"]).optional(),
+    /** iOS: "stream" (default, no relaunch) or "launch_debug" (relaunch with -FIRDebugEnabled; needs acknowledgeProductionImpact). */
+    mode: IosCaptureModeSchema.optional(),
+    acknowledgeProductionImpact: z.boolean().optional(),
+  })
+  .strict();
+/** iOS debug-mode actions relaunch the app: both acknowledgements are required to enable it, the relaunch one to disable it once. */
+const IosEnableDebugBody = z
+  .object({ packageName: IosBundleIdSchema, acknowledgeProductionImpact: z.literal(true), acknowledgeRelaunch: z.literal(true) })
+  .strict();
+const IosDisableDebugBody = z.object({ packageName: IosBundleIdSchema, acknowledgeRelaunch: z.literal(true) }).strict();
+const DebugQuery = z.object({ bundleId: IosBundleIdSchema.optional() }).strict();
 const EnableDebugBody = z
   .object({
     packageName: AppIdentifierSchema,
@@ -102,13 +125,19 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const startedAt = new Date().toISOString();
   const findAdb = deps.findAdb ?? (() => locateAdb());
   const listDevices = async () => {
-    const listing = await listAndroidDevices(deps.makeAdb, findAdb);
+    const [listing, ios] = await Promise.all([listAndroidDevices(deps.makeAdb, findAdb), deps.manager.listIos()]);
+    const withCapture = <D extends { id: string }>(d: D) => {
+      const c = deps.manager.get(d.id);
+      return { ...d, capture: c ? { sessionId: c.sessionId, packageName: c.packageName, state: c.state } : null };
+    };
+    const devices = [...listing.devices.map(withCapture), ...(ios?.devices ?? []).map(withCapture)];
+    // `status` and `message` describe adb; the "no Android device" hint is noise once an iPhone is listed.
+    const { message, ...rest } = listing;
     return {
-      ...listing,
-      devices: listing.devices.map((d) => {
-        const c = deps.manager.get(d.id);
-        return { ...d, capture: c ? { sessionId: c.sessionId, packageName: c.packageName, state: c.state } : null };
-      }),
+      ...rest,
+      ...(message && !(listing.status === "no_device" && devices.length > 0) ? { message } : {}),
+      devices,
+      ...(ios ? { ios: ios.ios } : {}),
     };
   };
   const bus = deps.bus ?? new AgentBus();
@@ -119,9 +148,11 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     status: () => deps.manager.status(),
     deviceSignature: async () => {
       const path = findAdb();
-      if (!path) return "adb_missing";
+      const tb = deps.manager.iosTools;
+      const ios = tb ? `\n${await iosSignature(tb)}` : "";
+      if (!path) return `adb_missing${ios}`;
       const r = await deps.makeAdb(path).run(cmd.devices(), { timeoutMs: 5_000 });
-      return `${path}\n${r.code}\n${r.stdout}`;
+      return `${path}\n${r.code}\n${r.stdout}${ios}`;
     },
     listDevices,
     ...deps.hub,
@@ -208,7 +239,15 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   app.post("/api/devices/:id/capture/start", async (req, reply) => {
     const serial = SerialSchema.parse((req.params as { id: string }).id);
     const body = StartBody.parse(req.body ?? {});
-    const c = await deps.manager.start({ serial, packageName: body.packageName, relaunch: body.relaunch });
+    const platform = body.platform ?? (await deps.manager.platformOf(serial));
+    if (platform === "ios") {
+      const packageName = IosBundleIdSchema.parse(body.packageName);
+      const c = await deps.manager.start({
+        platform: "ios", serial, packageName, mode: body.mode ?? "stream", acknowledgeProductionImpact: body.acknowledgeProductionImpact === true,
+      });
+      return reply.code(201).send({ capture: c.status() });
+    }
+    const c = await deps.manager.start({ serial, packageName: AndroidPackageSchema.parse(body.packageName), relaunch: body.relaunch });
     return reply.code(201).send({ capture: c.status() });
   });
 
@@ -223,11 +262,23 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   app.get("/api/devices/:id/debug-mode", async (req) => {
     const serial = SerialSchema.parse((req.params as { id: string }).id);
+    if ((await deps.manager.platformOf(serial)) === "ios") {
+      return deps.manager.iosDebugModeStatus(serial, DebugQuery.parse(req.query ?? {}).bundleId ?? null);
+    }
     return deps.manager.debugModeStatus(serial);
   });
 
   app.post("/api/devices/:id/debug-mode/enable", async (req, reply) => {
     const serial = SerialSchema.parse((req.params as { id: string }).id);
+    if ((await deps.manager.platformOf(serial)) === "ios") {
+      const parsed = IosEnableDebugBody.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return fail(reply, 400, "acknowledgement_required",
+          "Relaunching with debug mode is an explicit opt-in. Send { packageName, acknowledgeProductionImpact: true, acknowledgeRelaunch: true } after showing the user this description.",
+          { description: IOS_DEBUG_DESCRIPTION, issues: parsed.error.issues });
+      }
+      return deps.manager.iosLaunch(serial, parsed.data.packageName, "-FIRDebugEnabled");
+    }
     const parsed = EnableDebugBody.safeParse(req.body ?? {});
     if (!parsed.success) {
       return fail(reply, 400, "acknowledgement_required",
@@ -237,8 +288,17 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     return { debugMode: await deps.manager.enableDebugMode(serial, parsed.data.packageName) };
   });
 
-  app.post("/api/devices/:id/debug-mode/disable", async (req) => {
+  app.post("/api/devices/:id/debug-mode/disable", async (req, reply) => {
     const serial = SerialSchema.parse((req.params as { id: string }).id);
+    if ((await deps.manager.platformOf(serial)) === "ios") {
+      const parsed = IosDisableDebugBody.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return fail(reply, 400, "acknowledgement_required",
+          "This relaunches the app once with -FIRDebugDisabled (off for that launch only). Send { packageName, acknowledgeRelaunch: true }.",
+          { description: IOS_DEBUG_DESCRIPTION, issues: parsed.error.issues });
+      }
+      return deps.manager.iosLaunch(serial, parsed.data.packageName, "-FIRDebugDisabled");
+    }
     return { debugMode: await deps.manager.disableDebugMode(serial) };
   });
 
@@ -400,6 +460,7 @@ function sessionView(s: SessionListRow) {
     collector_command: JSON.parse(s.collector_command) as string[],
     log_tags_before: s.log_tags_before ? (JSON.parse(s.log_tags_before) as Record<string, string>) : null,
     log_tags_after: s.log_tags_after ? (JSON.parse(s.log_tags_after) as Record<string, string>) : null,
+    platform_details: s.platform_details ? (JSON.parse(s.platform_details) as Record<string, unknown>) : null,
   };
 }
 

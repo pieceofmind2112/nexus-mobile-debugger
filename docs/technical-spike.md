@@ -220,6 +220,16 @@ Attribute records to an app by **pid**, using `devicectl` (pid → executable �
 
 **Guided setup for the first iOS release:** (1) Developer Mode on; (2) the agent launches the app with `devicectl … -- -FIRDebugEnabled`, which enables debug mode persistently (verified); (3) capture with `-m FirebaseAnalytics`; (4) tell the user plainly that this sends `debug_mode` events to the app's GA4 property, and that the agent can turn it off only per launch (`-- -FIRDebugDisabled`), not permanently, on SDK 12.12.0. Without Developer Mode, the agent can still stream, but only from an app that is already in debug mode.
 
+### 3.4 Learned while running the Milestone 5 agent (2026-12-03)
+
+Same iPhone 16 Pro (iOS 27.2.1), libimobiledevice 1.4.0, Xcode 16.2 / devicectl 397.28 through `DEVELOPER_DIR` (`xcode-select` still points at the Command Line Tools and was not changed).
+
+* **idevicesyslog prints its own status lines on stdout.** At start: `[connected:<udid>]`. When the cable is pulled: `[disconnected:<udid>]`, and with `-x` it then exits with code 0 (no stderr). After the iPhone was plugged back in, a new `idevicesyslog -u <udid> --no-colors -m FirebaseAnalytics -x` printed `[connected:<udid>]` again and streamed new records. Nothing logged while unplugged was delivered. The agent stores these lines as `relay_status`, not as device records.
+* **devicectl launch JSON:** `devicectl --json-output … device process launch --terminate-existing --device <id> com.tactic.cfaplaypilot -- -FIRDebugEnabled` reports the new pid at `result.process.processIdentifier`, with the `executable` file URL under `result` too (here the TestFlight container `…/381F6D77-…/CFAPlay.app/CFAPlay`). The launched pid (1577) printed I-ACS023007, then I-ACS023008 (the "to disable … -noFIRAnalyticsDebugEnabled" hint) and I-ACS023009 `Debug logging enabled`, and its first events (`startup`, `screen_view`, `activity_start`) arrived with I-ACS023073 within about 2 s.
+* **The iPhone's clock is readable over lockdown without Xcode:** `ideviceinfo -k TimeIntervalSince1970` (seconds, with a fraction) and `-k TimeZoneOffsetFromUTC` (`-21600.000000` = UTC−6). Syslog header times matched it (15:09 local = 21:09 UTC).
+* **Both CFA Plays were running at once again** (pid 845 in the App Store container `F38EA894-…`, pid 1005 in the TestFlight container `381F6D77-…`). `device info processes` → `device info apps` resolved pid 1005 to `com.tactic.cfaplaypilot`.
+* *Debug state:* before anything was launched, a stream-only capture showed the TestFlight app (pid 1005) still in debug mode (I-ACS023073 on every event). With the user's approval it was relaunched **once** with `-FIRDebugEnabled` (pid 1577). **The TestFlight app is still in Firebase debug mode.** The App Store build was not launched.
+
 ## 4. Answers to the spike questions
 
 | Question | Android | iOS |

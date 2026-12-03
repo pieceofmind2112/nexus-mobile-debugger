@@ -2,16 +2,23 @@
  * User actions. Each one calls the agent, then lets the AgentClient re-read
  * state, so the UI never shows a result the agent did not report.
  */
-import { AppIdentifierSchema, type CaptureStatus, type CaptureStatusInfo } from "@ga4md/event-engine/protocol";
+import { AndroidPackageSchema, IosBundleIdSchema, type CaptureStatus, type CaptureStatusInfo, type IosCaptureMode, type Platform } from "@ga4md/event-engine/protocol";
 import { ApiError, type Api } from "../lib/api.ts";
 import type { Store } from "../lib/store.ts";
 import { clearVisible, pause, restoreCleared, resume, selectSession } from "../features/live-events/stream.ts";
-import type { AppState } from "./state.ts";
+import { activeCaptureFor, selectedDevice, selectedPlatform, type AppState } from "./state.ts";
 
-export function packageNameError(name: string): string | null {
-  if (name.trim() === "") return "Enter the app's package name, e.g. com.example.app.";
-  const r = AppIdentifierSchema.safeParse(name.trim());
-  return r.success ? null : "Not a valid Android package name (letters, digits and _ in dot-separated parts, e.g. com.example.app).";
+/** What the app identifier is called on each platform. */
+export const appIdLabel = (p: Platform) => (p === "ios" ? "Bundle ID" : "App package");
+
+export function packageNameError(name: string, platform: Platform = "android"): string | null {
+  const v = name.trim();
+  if (platform === "ios") {
+    if (v === "") return "Enter the app's bundle ID, e.g. com.example.app.";
+    return IosBundleIdSchema.safeParse(v).success ? null : "Not a valid bundle ID (letters, digits and - in dot-separated parts, e.g. com.example.app).";
+  }
+  if (v === "") return "Enter the app's package name, e.g. com.example.app.";
+  return AndroidPackageSchema.safeParse(v).success ? null : "Not a valid Android package name (letters, digits and _ in dot-separated parts, e.g. com.example.app).";
 }
 
 function withCapture(status: CaptureStatus | null, c: CaptureStatusInfo): CaptureStatus {
@@ -35,8 +42,10 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
       set((s) => ({ ...s, debugMode: { deviceId, status: null, error: null } }));
       return;
     }
+    const pkg = store.get().packageName.trim();
+    const bundleId = dev.platform === "ios" && !packageNameError(pkg, "ios") ? pkg : undefined;
     try {
-      const status = await api.debugMode(deviceId);
+      const status = await api.debugMode(deviceId, bundleId);
       set((s) => ({ ...s, debugMode: { deviceId, status, error: null } }));
     } catch (e) {
       set((s) => ({ ...s, debugMode: { deviceId, status: null, error: e instanceof Error ? e.message : String(e) } }));
@@ -57,6 +66,9 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
     setRelaunch(relaunch: boolean) {
       set((s) => ({ ...s, relaunch }));
     },
+    setIosMode(iosMode: IosCaptureMode) {
+      set((s) => ({ ...s, iosMode }));
+    },
     dismissError() {
       set((s) => ({ ...s, actionError: null }));
     },
@@ -64,14 +76,26 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
       set((s) => (s.selectedEventId === id ? s : { ...s, selectedEventId: id }));
     },
 
-    async startCapture() {
+    /**
+     * iOS mode "launch_debug" relaunches the app in Firebase debug mode, which
+     * sends debug_mode events to the production GA4 property: only the
+     * confirmation dialog passes the acknowledgement.
+     */
+    async startCapture(acknowledgeProductionImpact?: true) {
       const s = store.get();
       const deviceId = s.selectedDeviceId;
       const pkg = s.packageName.trim();
-      if (!deviceId || packageNameError(pkg) || s.busy) return;
+      const platform = selectedPlatform(s);
+      if (!deviceId || packageNameError(pkg, platform) || s.busy) return;
+      if (platform === "ios" && s.iosMode === "launch_debug" && acknowledgeProductionImpact !== true) return;
       set((x) => ({ ...x, busy: "start", actionError: null, lastStop: null }));
       try {
-        const r = await api.startCapture(deviceId, pkg, s.relaunch);
+        const r = await api.startCapture(
+          deviceId,
+          platform === "ios"
+            ? { platform: "ios", packageName: pkg, mode: s.iosMode, ...(s.iosMode === "launch_debug" ? { acknowledgeProductionImpact: true as const } : {}) }
+            : { packageName: pkg, relaunch: s.relaunch },
+        );
         set((x) => ({ ...x, capture: withCapture(x.capture, r.capture) }));
         refresh();
       } catch (e) {
@@ -104,7 +128,7 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
       const s = store.get();
       const deviceId = s.selectedDeviceId;
       const pkg = s.packageName.trim();
-      if (!deviceId || packageNameError(pkg) || s.busy) return;
+      if (!deviceId || packageNameError(pkg) || s.busy || selectedPlatform(s) !== "android") return;
       set((x) => ({ ...x, busy: "debug_enable", actionError: null }));
       try {
         const r = await api.enableDebugMode(deviceId, pkg, acknowledgeProductionImpact);
@@ -117,9 +141,53 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
       }
     },
 
+    /**
+     * iOS: relaunch the app with -FIRDebugEnabled (terminates the running app;
+     * debug mode then persists in the app). Only the dialog calls this, after
+     * both acknowledgements were ticked.
+     */
+    async iosRelaunchWithDebug(acks: { acknowledgeProductionImpact: true; acknowledgeRelaunch: true }) {
+      const s = store.get();
+      const deviceId = s.selectedDeviceId;
+      const dev = selectedDevice(s);
+      const pkg = (activeCaptureFor(s.capture, deviceId)?.packageName ?? s.packageName).trim();
+      if (!deviceId || dev?.platform !== "ios" || packageNameError(pkg, "ios") || s.busy) return;
+      set((x) => ({ ...x, busy: "debug_enable", actionError: null }));
+      try {
+        const r = await api.iosEnableDebug(deviceId, pkg, acks);
+        set((x) => ({ ...x, debugMode: { deviceId, status: r.debugMode, error: null } }));
+        refresh();
+      } catch (e) {
+        fail("Relaunch with debug mode", e);
+        void refreshDebugMode(deviceId);
+      } finally {
+        set((x) => ({ ...x, busy: null }));
+      }
+    },
+
+    /** iOS: relaunch once with -FIRDebugDisabled. On SDK 12.12.0 the next plain launch is back in debug mode. */
+    async iosLaunchOnceDebugOff(acks: { acknowledgeRelaunch: true }) {
+      const s = store.get();
+      const deviceId = s.selectedDeviceId;
+      const dev = selectedDevice(s);
+      const pkg = (activeCaptureFor(s.capture, deviceId)?.packageName ?? s.packageName).trim();
+      if (!deviceId || dev?.platform !== "ios" || packageNameError(pkg, "ios") || s.busy) return;
+      set((x) => ({ ...x, busy: "debug_disable", actionError: null }));
+      try {
+        const r = await api.iosLaunchDebugOff(deviceId, pkg, acks);
+        set((x) => ({ ...x, debugMode: { deviceId, status: r.debugMode, error: null } }));
+        refresh();
+      } catch (e) {
+        fail("Launch once with debug off", e);
+        void refreshDebugMode(deviceId);
+      } finally {
+        set((x) => ({ ...x, busy: null }));
+      }
+    },
+
     async disableDebugMode() {
       const deviceId = store.get().selectedDeviceId;
-      if (!deviceId || store.get().busy) return;
+      if (!deviceId || store.get().busy || selectedPlatform(store.get()) !== "android") return;
       set((x) => ({ ...x, busy: "debug_disable", actionError: null }));
       try {
         const r = await api.disableDebugMode(deviceId);

@@ -69,7 +69,8 @@ afterAll(async () => {
 
 describe("storage", () => {
   test("migration 3 creates rule_sets", () => {
-    expect(MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3]);
+    // Milestone 5 added migration 4 (iOS session columns).
+    expect(MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 4]);
     const cols = (db.prepare("PRAGMA table_info(rule_sets)").all() as Array<{ name: string }>).map((c) => c.name);
     expect(cols).toEqual(["app_identifier", "json", "revision", "updated_at"]);
   });

@@ -165,6 +165,8 @@ export const ROLE_LABELS: Record<string, string> = {
   context: "context",
   event: "event line",
   typed_source: "typed upload",
+  sdk_debug: "SDK debug mark",
+  sdk_logged: "SDK event logged",
 };
 export const roleLabel = (role: string) => ROLE_LABELS[role] ?? role;
 
@@ -172,35 +174,48 @@ export const ROLE_NOTES: Record<string, string> = {
   context: "A nearby line used to attribute the event to the app (e.g. the gmp_app_id it was logged under).",
   event: "The line the event and its parameters were read from.",
   typed_source: "A line of the upload batch dump that supplied parameter types.",
+  sdk_debug: "iOS: the SDK's I-ACS023073 record (\"Debug mode is enabled. Marking event as debug and real-time.\").",
+  sdk_logged: "iOS: the SDK's I-ACS023072 \"Event logged\" record, with the final parameters it stored (incl. _dbg and _r).",
 };
 
 /** Evidence lines grouped for display: the event line(s) first, then context, then typed upload, each in log order. */
 export function orderedEvidence(lines: readonly EvidenceLine[]): EvidenceLine[] {
-  const rank = (r: string) => (r === "event" ? 0 : r === "context" ? 1 : r === "typed_source" ? 2 : 3);
+  const rank = (r: string) => (r === "event" ? 0 : r === "context" ? 1 : r === "typed_source" ? 2 : r === "sdk_debug" ? 3 : r === "sdk_logged" ? 4 : 5);
   return [...lines].sort((a, b) => rank(a.role) - rank(b.role) || a.rawRecordId - b.rawRecordId);
 }
 
 export type RawCheck = "found" | "not_found" | "not_checked";
 
 /**
- * Raw vs normalized: is `name(_short)=rawValue` present verbatim in the event
- * line? A text search only, it parses nothing. Upload-batch events are not
- * checked (their dump prints parameters in another layout).
+ * The text a parameter has in its log record: Android Bundle text
+ * `name(_short)=value`, iOS NSDictionary text `name (_short) = value`.
+ */
+export function paramNeedle(e: NormalizedEvent, p: NormalizedEvent["parameters"][number]): string {
+  if (e.capture.recordKind === "logging_event_record") return `${p.shortName ? `${p.name} (${p.shortName})` : p.name} = ${p.rawValue}`;
+  return `${p.shortName ? `${p.name}(${p.shortName})` : p.name}=${p.rawValue}`;
+}
+
+/**
+ * Raw vs normalized: is the parameter's `name=value` text present verbatim in
+ * the event line(s)? A text search only, it parses nothing. On iOS each
+ * parameter is its own line (`    name = value;`), matched whole. Upload-batch
+ * events are not checked (their dump prints parameters in another layout).
  */
 export function rawChecks(e: NormalizedEvent, evidence: readonly EvidenceLine[]): RawCheck[] {
   const lines = evidence.filter((l) => l.role === "event").map((l) => l.rawText);
-  if (e.capture.recordKind !== "logging_event_line" || lines.length === 0) return e.parameters.map(() => "not_checked");
-  return e.parameters.map((p) => {
-    const key = p.shortName ? `${p.name}(${p.shortName})` : p.name;
-    return lines.some((l) => l.includes(`${key}=${p.rawValue}`)) ? "found" : "not_found";
-  });
+  if (lines.length === 0) return e.parameters.map(() => "not_checked");
+  if (e.capture.recordKind === "logging_event_record") {
+    return e.parameters.map((p) => (lines.includes(`    ${paramNeedle(e, p)};`) ? "found" : "not_found"));
+  }
+  if (e.capture.recordKind !== "logging_event_line") return e.parameters.map(() => "not_checked");
+  return e.parameters.map((p) => (lines.some((l) => l.includes(paramNeedle(e, p))) ? "found" : "not_found"));
 }
 
 /** Where the parameters sit in an event line, for highlighting: [start, end) ranges of `key=value`. */
 export function highlightRanges(line: string, e: NormalizedEvent): Array<{ start: number; end: number; paramIndex: number }> {
   const out: Array<{ start: number; end: number; paramIndex: number }> = [];
   e.parameters.forEach((p, paramIndex) => {
-    const needle = `${p.shortName ? `${p.name}(${p.shortName})` : p.name}=${p.rawValue}`;
+    const needle = paramNeedle(e, p);
     const start = line.indexOf(needle);
     if (start >= 0) out.push({ start, end: start + needle.length, paramIndex });
   });
@@ -233,4 +248,49 @@ export const ATTRIBUTION_NOTES: Record<NormalizedEvent["capture"]["attribution"]
   service_context: "Attributed to the app from nearby service log lines (gmp_app_id / package context).",
   batch_app_id: "Attributed from the app id printed in the upload batch dump.",
   unknown: "The log did not say which app logged this event.",
+  launch_pid: "iOS: logged by the process the agent launched with devicectl (pid from devicectl's own output).",
+  pid_process_list: "iOS: the pid was resolved with devicectl (pid → executable → app container → bundle ID). Never by process name.",
+  ambiguous:
+    "iOS: the pid could not be resolved to an app (devicectl unavailable, or the process had exited). Another app with the same executable name could have logged it.",
 };
+
+/** One line of the Inspector's iOS section: plain text only. */
+export interface IosFact {
+  label: string;
+  value: string;
+  tone?: "warn" | "info";
+  note?: string;
+}
+
+/**
+ * What the iOS record says about where and how the event was logged, for the
+ * Inspector. Empty for Android events.
+ */
+export function iosFacts(e: NormalizedEvent): IosFact[] {
+  const x = e.capture.ios;
+  if (e.platform !== "ios" || !x) return [];
+  const out: IosFact[] = [
+    { label: "Process", value: `${x.processName}${x.library ? `(${x.library})` : ""}[${x.pid}]`, note: "As the syslog header printed it. The process name does not identify the app: two apps can share it." },
+    { label: "Attributed to", value: x.resolvedBundleId ?? "not resolved", tone: x.resolvedBundleId ? undefined : "warn", note: ATTRIBUTION_NOTES[e.capture.attribution] },
+  ];
+  if (x.executable) out.push({ label: "Executable", value: x.executable });
+  out.push({ label: "Firebase SDK", value: `${x.sdkVersion} · level ${x.level}` });
+  out.push(
+    x.debugMarked
+      ? { label: "Debug mode", value: "marked debug + real-time (I-ACS023073)", tone: "warn", note: "Sent to the app's production GA4 property as a debug_mode event." }
+      : { label: "Debug mode", value: "no debug mark seen for this event", note: "iOS logs events only in debug mode, so the mark is normally present; its record may have been cut by a reconnect." },
+  );
+  const inf = e.timestamps.deviceTimeInferred;
+  if (inf) {
+    const off = inf.utcOffsetMinutes;
+    const zone = `UTC${off < 0 ? "-" : "+"}${String(Math.floor(Math.abs(off) / 60)).padStart(2, "0")}:${String(Math.abs(off) % 60).padStart(2, "0")}`;
+    const parts = [inf.year && "year", inf.zone && "zone"].filter(Boolean).join(" and ");
+    out.push({
+      label: "Device time",
+      value: `${parts || "nothing"} inferred (${zone}, from the ${inf.source === "device_clock" ? "iPhone's clock" : "Mac's clock: the iPhone's could not be read"})`,
+      tone: "info",
+      note: "The syslog header prints neither the year nor the time zone. The raw text is kept exactly as logged.",
+    });
+  }
+  return out;
+}
