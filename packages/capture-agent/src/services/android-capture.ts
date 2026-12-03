@@ -3,7 +3,16 @@
  * app relaunch, disconnect / unexpected-exit handling, and tag restore on stop.
  */
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { LineSplitter, ResumeDeduper, ANDROID_PARSER_VERSION, type NormalizedEvent } from "@ga4md/event-engine";
+import {
+  LineSplitter,
+  ResumeDeduper,
+  ANDROID_PARSER_VERSION,
+  type AgentNotification,
+  type CaptureStatusInfo,
+  type IngestCounts,
+  type NormalizedEvent,
+  type StopReport,
+} from "@ga4md/event-engine";
 import { cmd, DEBUG_PROP, FA_TAGS, parseDeviceEpoch, TARGET_USER, type Adb } from "../adb/adb.ts";
 import { parseAdbDevices } from "../adb/devices.ts";
 import { newId, type Repository, type SessionStatus } from "../db/repository.ts";
@@ -48,29 +57,8 @@ export const DEFAULT_TIMING: CaptureTiming = {
   killGraceMs: 3_000,
 };
 
-export interface StopReport {
-  sessionId: string;
-  status: SessionStatus;
-  reason: string;
-  logTags: { restored: boolean; after: Record<string, string> | null; cleanupPending: boolean; manualCommands?: string[] };
-  debugMode: { value: string | null; enabled: boolean; warning?: string };
-  counts: SessionIngest["counts"];
-}
-
-export interface CaptureStatusInfo {
-  sessionId: string;
-  deviceId: string;
-  packageName: string;
-  state: SessionStatus;
-  startedAt: string;
-  collectorPid: number | null;
-  collectorCommand: string[];
-  restarts: number;
-  duplicatesDropped: number;
-  lastError: string | null;
-  stderrTail: string;
-  counts: SessionIngest["counts"];
-}
+/** Wire shapes live in @ga4md/event-engine/protocol so the UI shares them. */
+export type { CaptureStatusInfo, StopReport };
 
 const RESTORE_CMDS = (serial: string) => FA_TAGS.map((t) => `adb -s ${serial} shell setprop ${t} '""'`);
 
@@ -84,7 +72,7 @@ export class AndroidCapture {
   private readonly opts: CaptureOptions;
   private readonly timing: CaptureTiming;
   private readonly onChange: (c: AndroidCapture) => void;
-  private readonly onEvent?: (e: NormalizedEvent) => void;
+  private readonly notify?: (n: AgentNotification) => void;
   private ingest!: SessionIngest;
   private child: ChildProcessWithoutNullStreams | null = null;
   private splitter = new LineSplitter();
@@ -107,7 +95,7 @@ export class AndroidCapture {
     options: CaptureOptions;
     timing?: Partial<CaptureTiming>;
     onChange?: (c: AndroidCapture) => void;
-    onEvent?: (e: NormalizedEvent) => void;
+    notify?: (n: AgentNotification) => void;
   }) {
     this.adb = deps.adb;
     this.repo = deps.repo;
@@ -116,7 +104,7 @@ export class AndroidCapture {
     this.packageName = deps.options.packageName;
     this.timing = { ...DEFAULT_TIMING, ...deps.timing };
     this.onChange = deps.onChange ?? (() => {});
-    this.onEvent = deps.onEvent;
+    this.notify = deps.notify;
   }
 
   // --- start -----------------------------------------------------------------
@@ -172,7 +160,7 @@ export class AndroidCapture {
         device: Object.fromEntries(Object.entries(device).filter(([, v]) => v !== undefined)) as NormalizedEvent["device"],
         app: { packageName, ...(versionName ? { versionName } : {}), ...(versionCode ? { versionCode } : {}) },
       },
-      this.onEvent,
+      this.notify,
     );
     for (const [tag, v] of Object.entries(tagsBefore)) {
       if (v !== "") this.ingest.agentDiagnostic("log_tag_was_set", "warning", `${tag} was "${v}" before capture; stop restores it to empty`);
@@ -430,6 +418,6 @@ export class AndroidCapture {
   }
 }
 
-function emptyCounts(): SessionIngest["counts"] {
+function emptyCounts(): IngestCounts {
   return { rawLines: 0, events: 0, rejected: 0, diagnostics: 0, otherAppEvents: 0, typedUpgrades: 0, lastEventName: null, lastEventAt: null };
 }

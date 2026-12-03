@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "unicorn", "oxc", "vitest"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/no-danger": "error",
+    "react/no-danger-with-children": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "react/jsx-key": "error",
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+    "no-restricted-properties": ["error", { "property": "innerHTML", "message": "Render captured values as text." }, { "property": "outerHTML", "message": "Render captured values as text." }]
+  },
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "fixtures/**"]
+}

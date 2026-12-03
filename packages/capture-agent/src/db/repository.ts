@@ -1,18 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync, StatementSync } from "node:sqlite";
-import type { NormalizedEvent } from "@ga4md/event-engine";
+import type { NormalizedEvent, SessionStatus } from "@ga4md/event-engine";
 
 export const newId = (prefix: "ses" | "evt" | "rej" | "diag") => `${prefix}_${randomUUID()}`;
 
-export type SessionStatus =
-  | "starting"
-  | "running"
-  | "device_disconnected"
-  | "restarting"
-  | "stopping"
-  | "stopped"
-  | "failed"
-  | "aborted";
+export type { SessionStatus };
 
 export const ACTIVE_STATUSES: SessionStatus[] = ["starting", "running", "device_disconnected", "restarting", "stopping"];
 
@@ -288,21 +280,26 @@ export class Repository {
     }));
   }
 
-  listEvents(sessionId: string, opts: { limit: number; offset: number; name?: string }): NormalizedEvent[] {
+  /** `asc`: oldest first (events without a device time last). `desc`: the exact reverse, newest first. */
+  listEvents(sessionId: string, opts: { limit: number; offset: number; name?: string; order?: "asc" | "desc" }): NormalizedEvent[] {
     const where = opts.name ? "AND event_name = ?" : "";
     const args: Array<string | number> = [sessionId, ...(opts.name ? [opts.name] : []), opts.limit, opts.offset];
+    const orderBy =
+      opts.order === "desc"
+        ? "device_epoch_ms IS NULL DESC, device_epoch_ms DESC, received_timestamp DESC, rowid DESC"
+        : "device_epoch_ms IS NULL, device_epoch_ms, received_timestamp, rowid";
     return (
       this.db
-        .prepare(
-          `SELECT normalized_json FROM events WHERE capture_session_id = ? ${where}
-            ORDER BY device_epoch_ms IS NULL, device_epoch_ms, received_timestamp LIMIT ? OFFSET ?`,
-        )
+        .prepare(`SELECT normalized_json FROM events WHERE capture_session_id = ? ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`)
         .all(...args) as Array<{ normalized_json: string }>
     ).map((r) => JSON.parse(r.normalized_json) as NormalizedEvent);
   }
 
-  countEvents(sessionId: string): number {
-    return Number((this.db.prepare("SELECT count(*) AS n FROM events WHERE capture_session_id = ?").get(sessionId) as { n: number }).n);
+  countEvents(sessionId: string, name?: string): number {
+    const row = name
+      ? this.db.prepare("SELECT count(*) AS n FROM events WHERE capture_session_id = ? AND event_name = ?").get(sessionId, name)
+      : this.db.prepare("SELECT count(*) AS n FROM events WHERE capture_session_id = ?").get(sessionId);
+    return Number((row as { n: number }).n);
   }
 
   // --- rejected events & diagnostics -----------------------------------------

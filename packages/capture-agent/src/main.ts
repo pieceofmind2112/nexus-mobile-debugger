@@ -5,16 +5,19 @@
  *   GA4MD_DATA_DIR   data directory (default ~/.ga4-mobile-debugger)
  *   GA4MD_PORT       port (default 4173); the host is always 127.0.0.1
  *   GA4MD_ADB        explicit adb path
- *   GA4MD_ALLOWED_ORIGINS  extra comma-separated browser origins
+ *   GA4MD_ALLOWED_ORIGINS  extra comma-separated browser origins (`pnpm dev` sets the Vite origins)
+ *   GA4MD_WEB_DIST   built UI directory (default apps/web/dist)
  */
 import { randomBytes } from "node:crypto";
 import { chmodSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { AdbCli } from "./adb/adb.ts";
 import { openDatabase } from "./db/database.ts";
 import { Repository } from "./db/repository.ts";
 import { buildServer } from "./server/app.ts";
+import { AgentBus } from "./server/ws-hub.ts";
 import { CaptureManager } from "./services/capture-manager.ts";
 
 const HOST = "127.0.0.1";
@@ -28,7 +31,8 @@ const log = (msg: string) => console.log(`[agent ${new Date().toISOString()}] ${
 const db = openDatabase(dbPath);
 const repo = new Repository(db);
 const makeAdb = (path: string) => new AdbCli(path);
-const manager = new CaptureManager({ makeAdb, repo, log });
+const bus = new AgentBus();
+const manager = new CaptureManager({ makeAdb, repo, log, notify: bus.publish });
 manager.recoverOrphans();
 
 const token = randomBytes(32).toString("base64url");
@@ -42,6 +46,8 @@ const app = buildServer({
   token,
   host: HOST,
   port,
+  bus,
+  webDist: process.env.GA4MD_WEB_DIST ?? fileURLToPath(new URL("../../../apps/web/dist", import.meta.url)),
   extraOrigins: (process.env.GA4MD_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
 });
 

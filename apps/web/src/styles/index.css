@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* Neutral dark base; color is reserved for status (spec §12). */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-neutral-950 text-neutral-200 antialiased;
+  font-size: 13px;
+}
+
+:focus-visible {
+  @apply outline-2 outline-offset-1 outline-sky-500;
+}

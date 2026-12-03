@@ -6,6 +6,10 @@
  * launched as) become session events. The Play services process logs events
  * for every app on the device; those lines are kept as raw records with
  * status `other_app`, never as events.
+ *
+ * Notifications (event.created, event.updated, parser.warning) are queued
+ * while a transaction is open and sent only after it commits, so a browser is
+ * never told about a row that was rolled back or cannot be read yet.
  */
 import {
   AndroidLogcatParser,
@@ -14,7 +18,9 @@ import {
   matchUploadEvent,
   normalizeAndroidEvent,
   UPGRADE_TOLERANCE_MS,
+  type AgentNotification,
   type AndroidParsedEvent,
+  type IngestCounts,
   type NormalizedEvent,
   type ParserOutput,
 } from "@ga4md/event-engine";
@@ -28,16 +34,7 @@ export interface IngestTarget {
   app: { packageName: string; versionName?: string; versionCode?: string };
 }
 
-export interface IngestCounts {
-  rawLines: number;
-  events: number;
-  rejected: number;
-  diagnostics: number;
-  otherAppEvents: number;
-  typedUpgrades: number;
-  lastEventName: string | null;
-  lastEventAt: string | null;
-}
+export type { IngestCounts };
 
 export class SessionIngest {
   readonly counts: IngestCounts = {
@@ -47,20 +44,57 @@ export class SessionIngest {
   private seq = 0;
   private readonly repo: Repository;
   private readonly target: IngestTarget;
-  private readonly onEvent?: (e: NormalizedEvent) => void;
+  private readonly notify: (n: AgentNotification) => void;
+  private txDepth = 0;
+  private queued: AgentNotification[] = [];
 
-  constructor(repo: Repository, target: IngestTarget, onEvent?: (e: NormalizedEvent) => void) {
+  constructor(repo: Repository, target: IngestTarget, notify?: (n: AgentNotification) => void) {
     this.repo = repo;
     this.target = target;
-    this.onEvent = onEvent;
+    this.notify = notify ?? (() => {});
   }
 
   /** Complete lines from one stdout chunk, in one transaction. */
   handleLines(lines: string[], receivedAt = new Date().toISOString()) {
     if (lines.length === 0) return;
-    this.repo.transaction(() => {
+    this.tx(() => {
       for (const text of lines) this.handleLine(text, receivedAt);
     });
+  }
+
+  /** Runs `fn` in a transaction; queued notifications go out after COMMIT and are dropped on ROLLBACK. */
+  private tx(fn: () => void) {
+    this.txDepth++;
+    try {
+      this.repo.transaction(fn);
+    } catch (e) {
+      if (this.txDepth === 1) this.queued = [];
+      throw e;
+    } finally {
+      this.txDepth--;
+    }
+    if (this.txDepth === 0) {
+      const out = this.queued;
+      this.queued = [];
+      for (const n of out) {
+        try {
+          this.notify(n);
+        } catch {
+          // A broken listener must never break ingest.
+        }
+      }
+    }
+  }
+
+  private send(n: AgentNotification) {
+    if (this.txDepth > 0) this.queued.push(n);
+    else {
+      try {
+        this.notify(n);
+      } catch {
+        // see tx()
+      }
+    }
   }
 
   /** An unterminated line left when the collector exited. Kept as evidence, not parsed. */
@@ -72,13 +106,20 @@ export class SessionIngest {
 
   /** End of capture: report anything the parser still had open. */
   flush(at = new Date().toISOString()) {
-    this.repo.transaction(() => this.apply(this.parser.flush(), at));
+    this.tx(() => this.apply(this.parser.flush(), at));
   }
 
   /** Lifecycle notes (start, disconnect, restart, stop) shown alongside parser diagnostics. */
   agentDiagnostic(code: string, severity: "info" | "warning" | "error", message: string, rawIds: number[] = [], at = new Date().toISOString()) {
-    this.repo.insertDiagnostic({ sessionId: this.target.sessionId, source: "agent", code, severity, message, rawIds, at });
+    this.diagnostic("agent", code, severity, message, rawIds, at);
+  }
+
+  private diagnostic(source: "parser" | "agent", code: string, severity: "info" | "warning" | "error", message: string, rawIds: number[], at: string) {
+    const id = this.repo.insertDiagnostic({ sessionId: this.target.sessionId, source, code, severity, message, rawIds, at });
     this.counts.diagnostics++;
+    if (severity !== "info") {
+      this.send({ type: "parser.warning", payload: { id, sessionId: this.target.sessionId, source, code, severity, message, rawRecordIds: rawIds, at } });
+    }
   }
 
   private handleLine(text: string, receivedAt: string) {
@@ -164,7 +205,7 @@ export class SessionIngest {
     this.counts.events++;
     this.counts.lastEventName = ev.eventName;
     this.counts.lastEventAt = at;
-    this.onEvent?.(ev);
+    this.send({ type: "event.created", payload: ev });
   }
 
   /** Upload dump event for the target app: upgrade types of the matching logged event, never add a duplicate. */
@@ -190,12 +231,12 @@ export class SessionIngest {
       warnings: [...ev.warnings, ...warnings],
     };
     this.repo.replaceEventJson(upgraded, b.rawIds);
+    this.send({ type: "event.updated", payload: upgraded });
     for (const id of b.rawIds) this.repo.setRawStatus(id, "batch_typed");
     this.counts.typedUpgrades++;
   }
 
   private parserDiagnostic(code: string, severity: "info" | "warning" | "error", message: string, rawIds: number[], at: string) {
-    this.repo.insertDiagnostic({ sessionId: this.target.sessionId, source: "parser", code, severity, message, rawIds, at });
-    this.counts.diagnostics++;
+    this.diagnostic("parser", code, severity, message, rawIds, at);
   }
 }
