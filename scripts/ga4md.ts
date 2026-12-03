@@ -1,5 +1,5 @@
 /**
- * `bin/ga4md`: run the GA4 Mobile Debugger from this source checkout on macOS.
+ * `bin/ga4md`: run Nexus Mobile from this source checkout on macOS.
  *
  *   ga4md doctor [--json]            check Node, dependencies, the web build, adb, libimobiledevice, Xcode/devicectl, the port and the data dir
  *   ga4md start [--background] [--open] [--no-build]
@@ -492,7 +492,7 @@ function textLine(l: string): string {
 // main
 // ---------------------------------------------------------------------------
 
-const HELP = `ga4md: GA4 Mobile Debugger (run from this checkout)
+const HELP = `ga4md: Nexus Mobile (run from this checkout)
 
   ga4md doctor [--json]                 check what the agent needs, with the exact fix for each problem
   ga4md start [--background] [--open] [--no-build]
