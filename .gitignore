@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.sqlite
+# raw, unredacted device captures never belong in the repo
+captures/

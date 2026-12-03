@@ -1,0 +1,11 @@
+{
+  "name": "ga4-mobile-debugger",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=23.6" },
+  "scripts": {
+    "test:spike": "node --test \"spike/**/*.test.ts\"",
+    "spike:android": "node spike/android/run.ts",
+    "redact": "node scripts/redact-fixture.ts"
+  }
+}
