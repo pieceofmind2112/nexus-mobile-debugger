@@ -53,6 +53,45 @@ export function precheckImport(text: string, size: number): ImportCheck {
   return { ok: true, text, sessionId: r.value.session.id, events: r.value.events.length };
 }
 
+/** Multi-select: only sessions that are not capturing can be selected. */
+export function toggleSelected(sel: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(sel);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+}
+
+/** "Select all" on a page: every session of the page that can be deleted, or none if they are all selected already. */
+export function toggleAllOnPage(sel: ReadonlySet<string>, sessions: readonly SessionSummary[], capture: CaptureStatus | null): Set<string> {
+  const selectable = sessions.filter((s) => !isSessionActive(s, capture)).map((s) => s.id);
+  const all = selectable.length > 0 && selectable.every((id) => sel.has(id));
+  const next = new Set(sel);
+  for (const id of selectable) {
+    if (all) next.delete(id);
+    else next.add(id);
+  }
+  return next;
+}
+
+/** Drops ids that are no longer listed or have become active (a capture started on them). */
+export function pruneSelected(sel: ReadonlySet<string>, sessions: readonly SessionSummary[], capture: CaptureStatus | null): Set<string> {
+  const ok = new Set(sessions.filter((s) => !isSessionActive(s, capture)).map((s) => s.id));
+  const next = new Set([...sel].filter((id) => ok.has(id)));
+  return next.size === sel.size ? (sel as Set<string>) : next;
+}
+
+/** What deleting the selected sessions removes, for the confirmation. */
+export function selectionTotals(sel: ReadonlySet<string>, sessions: readonly SessionSummary[]) {
+  const picked = sessions.filter((s) => sel.has(s.id));
+  return {
+    sessions: picked.length,
+    events: picked.reduce((a, s) => a + s.event_count, 0),
+    rawLines: picked.reduce((a, s) => a + s.raw_count, 0),
+    diagnostics: picked.reduce((a, s) => a + s.diagnostic_count, 0),
+    rejected: picked.reduce((a, s) => a + s.rejected_count, 0),
+  };
+}
+
 export function formatLocal(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);

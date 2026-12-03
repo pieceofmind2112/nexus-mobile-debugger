@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import { EvidenceLineSchema, QaResultSchema, QaSummarySchema } from "./export-format.ts";
+import { SessionsDeletedSchema } from "./data-management.ts";
 import { RuleSetSchema } from "./qa/rules.ts";
 import { DeviceInfoSchema, DiagnosticSeveritySchema, NormalizedEventSchema } from "./schemas.ts";
 
@@ -16,6 +17,7 @@ export { NormalizedEventSchema, AppIdentifierSchema, AndroidPackageSchema, IosBu
 export type { DeviceInfo, JsonValue, NormalizedEvent, Parameter, ParamType, Platform } from "./schemas.ts";
 export * from "./export-format.ts";
 export * from "./redact.ts";
+export * from "./data-management.ts";
 export * from "./qa/rules.ts";
 export * from "./qa/evaluate.ts";
 
@@ -481,10 +483,23 @@ export type ApiErrorBody = z.infer<typeof ApiErrorSchema>;
 
 // --- WebSocket messages ---------------------------------------------------------------
 
+/** A session the agent closed at start because a previous agent process left it active (crash or kill -9). */
+export const RecoveredSessionSchema = z.object({
+  sessionId: z.string(),
+  deviceId: z.string(),
+  platform: z.string(),
+  previousStatus: z.string(),
+  endedAt: z.string(),
+  endReason: z.string(),
+});
+export type RecoveredSession = z.infer<typeof RecoveredSessionSchema>;
+
 export const HelloSchema = z.object({
   protocolVersion: z.number().int(),
   agentVersion: z.string(),
   agentStartedAt: z.string(),
+  /** Sessions closed when this agent started (Milestone 6). Absent from older agents. */
+  recoveredSessions: z.array(RecoveredSessionSchema).optional(),
 });
 
 /** A parser or agent diagnostic with severity warning or error, after it was stored. */
@@ -527,6 +542,8 @@ export const AgentMessageSchema = z.discriminatedUnion("type", [
   message("event.updated", NormalizedEventSchema),
   message("parser.warning", AgentDiagnosticSchema),
   message("agent.error", AgentErrorSchema),
+  /** Sessions were deleted (one, several, by retention, or all). Pages drop them and re-read their lists. */
+  message("sessions.deleted", SessionsDeletedSchema),
   /** A rule set was saved or deleted. Clients re-read it and recompute findings. */
   message("rules.updated", RulesUpdatedSchema),
 ]);

@@ -197,7 +197,22 @@ export class Repository {
     this.db.prepare("UPDATE capture_sessions SET gmp_app_id = ? WHERE id = ?").run(gmpAppId, id);
   }
 
+  /** The pid of the session's current collector process (replaced on every respawn). */
+  setCollectorPid(sessionId: string, pid: number, at: string) {
+    this.db.prepare("INSERT OR REPLACE INTO collector_processes (capture_session_id, pid, spawned_at) VALUES (?, ?, ?)").run(sessionId, pid, at);
+  }
+
+  collectorPid(sessionId: string): number | null {
+    const r = this.db.prepare("SELECT pid FROM collector_processes WHERE capture_session_id = ?").get(sessionId) as { pid: number } | undefined;
+    return r ? Number(r.pid) : null;
+  }
+
+  clearCollectorPid(sessionId: string) {
+    this.db.prepare("DELETE FROM collector_processes WHERE capture_session_id = ?").run(sessionId);
+  }
+
   endSession(id: string, e: { status: SessionStatus; endedAt: string; reason: string; logTagsAfter: Record<string, string> | null; restored: boolean | null; cleanupPending: boolean }) {
+    this.clearCollectorPid(id);
     this.db
       .prepare(
         `UPDATE capture_sessions SET status = ?, ended_at = ?, end_reason = ?, log_tags_after = ?, log_tags_restored = ?, cleanup_pending = ?
@@ -206,16 +221,41 @@ export class Repository {
       .run(e.status, e.endedAt, e.reason, e.logTagsAfter ? JSON.stringify(e.logTagsAfter) : null, e.restored === null ? null : e.restored ? 1 : 0, e.cleanupPending ? 1 : 0, id);
   }
 
-  /** Sessions a previous agent process left running (it crashed or was killed). */
-  abortOrphanedSessions(now: string): SessionRow[] {
+  /**
+   * Sessions a previous agent process left active (it crashed or was killed).
+   * Each is closed as `aborted` / `agent_exited_without_stopping`, ended at its
+   * last stored raw line (else its start), with a diagnostic saying when the
+   * agent came back. Android sessions get a pending log-tag restore; iOS
+   * captures change nothing on the device, so they need none.
+   */
+  abortOrphanedSessions(now: string): Array<SessionRow & { recovered_ended_at: string }> {
     const placeholders = ACTIVE_STATUSES.map(() => "?").join(",");
-    const rows = this.db.prepare(`SELECT * FROM capture_sessions WHERE status IN (${placeholders})`).all(...ACTIVE_STATUSES) as unknown as SessionRow[];
-    for (const r of rows) {
-      this.db
-        .prepare("UPDATE capture_sessions SET status = 'aborted', ended_at = ?, end_reason = 'agent_exited_without_stopping', cleanup_pending = 1 WHERE id = ?")
-        .run(now, r.id);
-    }
-    return rows;
+    const rows = this.db.prepare(`SELECT * FROM capture_sessions WHERE status IN (${placeholders}) ORDER BY started_at`).all(...ACTIVE_STATUSES) as unknown as SessionRow[];
+    return this.transaction(() =>
+      rows.map((r) => {
+        const last = this.db.prepare("SELECT max(received_at) AS t FROM raw_records WHERE capture_session_id = ?").get(r.id) as { t: string | null };
+        const endedAt = last.t && last.t > r.started_at ? last.t : r.started_at;
+        const android = r.platform === "android";
+        this.db
+          .prepare("UPDATE capture_sessions SET status = 'aborted', ended_at = ?, end_reason = 'agent_exited_without_stopping', cleanup_pending = ? WHERE id = ?")
+          .run(endedAt, android ? 1 : 0, r.id);
+        this.insertDiagnostic({
+          sessionId: r.id,
+          source: "agent",
+          code: "agent_restart_recovery",
+          severity: "warning",
+          message:
+            `The agent stopped without closing this capture (it crashed or was killed while the session was ${r.status}). ` +
+            `The session was closed when the agent started again at ${now}; it ends at the last stored line (${endedAt}). ` +
+            `Nothing the device logged after that is in this session.` +
+            (android ? " The Firebase log tags are restored as soon as the device is connected." : " iOS captures change nothing on the device, so there is nothing to restore."),
+          rawIds: [],
+          at: now,
+        });
+        // `status` is the state the crashed agent left (what the log reports); the row is now aborted.
+        return { ...r, recovered_ended_at: endedAt };
+      }),
+    );
   }
 
   pendingCleanups(): SessionRow[] {
@@ -272,6 +312,93 @@ export class Repository {
 
   deleteSession(id: string): boolean {
     return Number(this.db.prepare("DELETE FROM capture_sessions WHERE id = ?").run(id).changes) > 0;
+  }
+
+  /** Deletes the sessions (with their raw lines, events, rejected events, diagnostics) in one transaction. */
+  deleteSessions(ids: readonly string[]): number {
+    const st = this.db.prepare("DELETE FROM capture_sessions WHERE id = ?");
+    return this.transaction(() => ids.reduce((n, id) => n + Number(st.run(id).changes), 0));
+  }
+
+  existingSessionIds(ids: readonly string[]): string[] {
+    const st = this.db.prepare("SELECT id FROM capture_sessions WHERE id = ?");
+    return ids.filter((id) => st.get(id) !== undefined);
+  }
+
+  /** Every session with what retention needs: counts and the bytes of its stored capture text. */
+  retentionRows(): Array<{
+    id: string; started_at: string; imported_at: string | null; device_id: string; app_identifier: string; platform: string; status: string;
+    events: number; raw_lines: number; data_bytes: number;
+  }> {
+    const rows = this.db
+      .prepare(
+        `SELECT s.id, s.started_at, s.imported_at, s.device_id, s.app_identifier, s.platform, s.status,
+           (SELECT count(*) FROM events e WHERE e.capture_session_id = s.id) AS events,
+           (SELECT count(*) FROM raw_records w WHERE w.capture_session_id = s.id) AS raw_lines,
+           (SELECT coalesce(sum(length(CAST(w.raw_text AS BLOB))), 0) FROM raw_records w WHERE w.capture_session_id = s.id)
+           + (SELECT coalesce(sum(length(CAST(e.normalized_json AS BLOB))), 0) FROM events e WHERE e.capture_session_id = s.id)
+           + (SELECT coalesce(sum(length(CAST(g.message AS BLOB))), 0) FROM diagnostics g WHERE g.capture_session_id = s.id) AS data_bytes
+         FROM capture_sessions s`,
+      )
+      .all() as Row[];
+    return rows.map((r) => ({
+      id: String(r.id), started_at: String(r.started_at), imported_at: r.imported_at === null ? null : String(r.imported_at),
+      device_id: String(r.device_id), app_identifier: String(r.app_identifier), platform: String(r.platform), status: String(r.status),
+      events: Number(r.events), raw_lines: Number(r.raw_lines), data_bytes: Number(r.data_bytes),
+    }));
+  }
+
+  /** Everything captured: sessions (cascading), devices, retention history; optionally the QA rule sets. Settings are kept. */
+  deleteAllCapturedData(opts: { ruleSets: boolean }): { sessions: number; ruleSets: number } {
+    return this.transaction(() => {
+      const sessions = Number(this.db.prepare("DELETE FROM capture_sessions").run().changes);
+      this.db.prepare("DELETE FROM devices").run();
+      this.db.prepare("DELETE FROM retention_runs").run();
+      const ruleSets = opts.ruleSets ? Number(this.db.prepare("DELETE FROM rule_sets").run().changes) : 0;
+      return { sessions, ruleSets };
+    });
+  }
+
+  /** Moves freed pages out of the WAL into the (secure_delete-zeroed) main file. */
+  checkpoint() {
+    this.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+  }
+
+  /** Rewrites the file without free pages. Blocks the agent while it runs: only call it with no capture running. */
+  vacuum() {
+    this.db.exec("VACUUM");
+    this.checkpoint();
+  }
+
+  // --- settings (migration 5) -------------------------------------------------
+
+  getSetting(key: string): { json: string; updated_at: string } | undefined {
+    return this.db.prepare("SELECT json, updated_at FROM settings WHERE key = ?").get(key) as unknown as { json: string; updated_at: string } | undefined;
+  }
+
+  putSetting(key: string, json: string, now: string) {
+    this.db
+      .prepare("INSERT INTO settings (key, json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at")
+      .run(key, json, now);
+  }
+
+  insertRetentionRun(r: {
+    ranAt: string; trigger: string; settingsJson: string; deletedSessions: number; deletedEvents: number; deletedRawLines: number;
+    skippedActive: number; bytesFreed: number; sessionIds: string[];
+  }): number {
+    return Number(
+      this.db
+        .prepare(
+          `INSERT INTO retention_runs (ran_at, trigger, settings_json, deleted_sessions, deleted_events, deleted_raw_lines, skipped_active, bytes_freed, session_ids_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(r.ranAt, r.trigger, r.settingsJson, r.deletedSessions, r.deletedEvents, r.deletedRawLines, r.skippedActive, r.bytesFreed, JSON.stringify(r.sessionIds))
+        .lastInsertRowid,
+    );
+  }
+
+  lastRetentionRun(): Row | undefined {
+    return this.db.prepare("SELECT * FROM retention_runs ORDER BY id DESC LIMIT 1").get() as Row | undefined;
   }
 
   // --- raw records ---------------------------------------------------------

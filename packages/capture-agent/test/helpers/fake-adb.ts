@@ -22,6 +22,8 @@ export class FakeAdb implements Adb {
   spawns: Array<{ args: string[]; child: ChildProcessWithoutNullStreams }> = [];
   /** Per spawn: exit after this many lines (-1 = stay alive). */
   logcatPlan: Array<{ exitAfter: number; code: number }> = [];
+  /** The log file fake-logcat replays (tests may point it at a modified copy). */
+  fixture = FIXTURE;
 
   async run(args: string[]): Promise<AdbResult> {
     this.calls.push(args);
@@ -62,7 +64,7 @@ export class FakeAdb implements Adb {
     const [s, ms] = t.split(".");
     const from = Number(s) * 1000 + Number(ms);
     const plan = this.logcatPlan.shift() ?? { exitAfter: -1, code: 0 };
-    const child = spawn(process.execPath, [FAKE_LOGCAT, FIXTURE, String(from), String(plan.exitAfter), String(plan.code)], {
+    const child = spawn(process.execPath, [FAKE_LOGCAT, this.fixture, String(from), String(plan.exitAfter), String(plan.code)], {
       stdio: ["pipe", "pipe", "pipe"],
     });
     this.spawns.push({ args, child });

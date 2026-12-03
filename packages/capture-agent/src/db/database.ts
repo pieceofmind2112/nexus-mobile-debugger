@@ -2,9 +2,11 @@
  * SQLite via Node's built-in `node:sqlite` (no native addon). Schema changes go
  * through numbered migrations only.
  */
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, rmSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { AgentStartError, secureDbFiles } from "../runtime/data-dir.ts";
+import type { Logger } from "../runtime/logger.ts";
 
 interface Migration {
   version: number;
@@ -158,15 +160,111 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE capture_sessions ADD COLUMN platform_details TEXT;
     `,
   },
+  {
+    version: 5,
+    name: "settings and retention runs",
+    // settings: one JSON document per key (e.g. "retention"), validated on
+    // every read and write. retention_runs: what each retention run deleted,
+    // so the UI can show the last run and the log has a durable twin.
+    sql: `
+      CREATE TABLE settings (
+        key        TEXT PRIMARY KEY,
+        json       TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE retention_runs (
+        id                INTEGER PRIMARY KEY AUTOINCREMENT,
+        ran_at            TEXT NOT NULL,
+        trigger           TEXT NOT NULL,
+        settings_json     TEXT NOT NULL,
+        deleted_sessions  INTEGER NOT NULL,
+        deleted_events    INTEGER NOT NULL,
+        deleted_raw_lines INTEGER NOT NULL,
+        skipped_active    INTEGER NOT NULL,
+        bytes_freed       INTEGER NOT NULL,
+        session_ids_json  TEXT NOT NULL
+      );
+      CREATE INDEX capture_sessions_status ON capture_sessions(status);
+    `,
+  },
+  {
+    version: 6,
+    name: "collector processes",
+    // The pid of each running session's collector (adb logcat /
+    // idevicesyslog). SIGKILL does not reach an agent's children, so the next
+    // agent start stops a collector that a killed agent left running.
+    sql: `
+      CREATE TABLE collector_processes (
+        capture_session_id TEXT PRIMARY KEY REFERENCES capture_sessions(id) ON DELETE CASCADE,
+        pid                INTEGER NOT NULL,
+        spawned_at         TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
-export function openDatabase(path: string): DatabaseSync {
-  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
+/** Pre-migration backups kept in <data dir>/backups. */
+export const BACKUPS_KEPT = 3;
+
+export interface OpenOptions {
+  /** Where to copy an existing database before migrating it (null: no backup). */
+  backupDir?: string | null;
+  log?: Logger;
+  now?: () => Date;
+}
+
+/** Schema version recorded in the file (0 for a new or empty database). */
+export function schemaVersion(db: DatabaseSync): number {
+  const t = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'").get();
+  if (!t) return 0;
+  const r = db.prepare("SELECT max(version) AS v FROM schema_migrations").get() as { v: number | null };
+  return Number(r.v ?? 0);
+}
+
+export function openDatabase(path: string, opts: OpenOptions = {}): DatabaseSync {
+  const file = path !== ":memory:";
+  if (file) {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    // Create it 0600 before SQLite does: its -wal and -shm files copy the main file's mode.
+    if (!existsSync(path)) closeSync(openSync(path, "a", 0o600));
+    secureDbFiles(path, opts.log);
+  }
   const db = new DatabaseSync(path);
   db.exec("PRAGMA foreign_keys = ON");
-  if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
-  migrate(db);
+  // Deleted sessions are overwritten in the file, not left in free pages.
+  db.exec("PRAGMA secure_delete = ON");
+  if (file) db.exec("PRAGMA journal_mode = WAL");
+  const from = schemaVersion(db);
+  if (from > SCHEMA_VERSION) {
+    db.close();
+    throw new AgentStartError(
+      "db_newer_than_agent",
+      `the database ${path} is at schema version ${from}, newer than this agent supports (${SCHEMA_VERSION})`,
+      "Run the newer version of the agent, or point GA4MD_DATA_DIR at another directory. The file was not changed.",
+    );
+  }
+  if (file && from > 0 && from < SCHEMA_VERSION && opts.backupDir) backupBeforeMigration(db, opts.backupDir, from, opts);
+  const applied = migrate(db);
+  if (applied.length > 0) opts.log?.info("db.migrated", { applied, version: SCHEMA_VERSION });
+  if (file) secureDbFiles(path, opts.log);
   return db;
+}
+
+/** A consistent copy (VACUUM INTO includes the WAL) before any migration of an existing database. */
+export function backupBeforeMigration(db: DatabaseSync, dir: string, from: number, opts: OpenOptions = {}): string {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
+  const ts = (opts.now?.() ?? new Date()).toISOString().replace(/[:.]/g, "-");
+  const target = join(dir, `agent-v${from}-${ts}.sqlite`);
+  db.prepare("VACUUM INTO ?").run(target);
+  chmodSync(target, 0o600);
+  opts.log?.info("db.backup_created", { path: target, fromVersion: from, toVersion: SCHEMA_VERSION, bytes: statSync(target).size });
+  const ours = readdirSync(dir).filter((f) => /^agent-v\d+-[0-9TZ-]+\.sqlite$/.test(f)).sort();
+  const removed = ours.slice(0, Math.max(0, ours.length - BACKUPS_KEPT));
+  for (const f of removed) rmSync(join(dir, f), { force: true });
+  if (removed.length > 0) opts.log?.info("db.backups_pruned", { removed });
+  return target;
 }
 
 export function migrate(db: DatabaseSync): number[] {

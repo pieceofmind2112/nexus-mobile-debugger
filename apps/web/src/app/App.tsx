@@ -7,9 +7,12 @@ import { LiveEvents } from "../features/live-events/LiveEvents.tsx";
 import { RulesPage } from "../features/qa/RulesPage.tsx";
 import { SessionHistory } from "../features/sessions/SessionHistory.tsx";
 import { SessionTimeline } from "../features/sessions/SessionTimeline.tsx";
+import { SettingsPage } from "../features/settings/SettingsPage.tsx";
 import { useActions, useApp, useRuntime } from "./context.tsx";
 import { navSection, parseRoute, type Route } from "./route.ts";
-import { activeCaptureFor, endedCaptureFor, type Connection } from "./state.ts";
+import { activeCaptureFor, dismissRestartNotice, endedCaptureFor, type Connection } from "./state.ts";
+import { href } from "./route.ts";
+import { restartBannerText } from "./restart.ts";
 
 type Section = ReturnType<typeof navSection>;
 
@@ -18,6 +21,7 @@ const NAV: Array<{ section: Section | null; label: string; note?: string; title?
   { section: "live", label: "Live Events" },
   { section: "sessions", label: "Sessions", title: "Session history, timelines, export and import" },
   { section: "rules", label: "QA Rules", title: "Rules per app, checked against captured events" },
+  { section: "settings", label: "Data & settings", title: "Retention, deleting local data, where the logs are" },
 ];
 
 function useRoute(): Route {
@@ -43,6 +47,8 @@ function Page({ route, recentPackages }: { route: Route; recentPackages: () => s
       return <EventPage key={route.eventId} eventId={route.eventId} />;
     case "rules":
       return <RulesPage app={route.app} recentPackages={recentPackages} />;
+    case "settings":
+      return <SettingsPage />;
     case "devices":
       return <DeviceManager recentPackages={recentPackages} />;
   }
@@ -55,6 +61,7 @@ export function App({ recentPackages }: { recentPackages: () => string[] }) {
     <div className="flex h-full flex-col">
       <Header />
       <ConnectionBanner />
+      <RestartBanner />
       <div className="flex min-h-0 flex-1">
         <nav className="w-44 shrink-0 border-r border-neutral-800 bg-neutral-950 py-2" aria-label="Main">
           {NAV.map((n) =>
@@ -188,6 +195,41 @@ function ConnectionBadge() {
   const c = useApp((s) => s.connection);
   const { tone, text } = connectionLabel(c);
   return <Badge tone={tone}>{text}</Badge>;
+}
+
+/** The agent restarted (new token) or closed sessions a crashed agent left active. Dismissible. */
+function RestartBanner() {
+  const notice = useApp((s) => s.agentRestart);
+  const { store } = useRuntime();
+  if (!notice) return null;
+  const t = restartBannerText(notice);
+  return (
+    <div role="status" className="flex items-start gap-3 border-b border-sky-900/60 bg-sky-950/40 px-4 py-2 text-sky-100">
+      <div className="flex-1">
+        <p>{t.headline}</p>
+        {t.details.map((d) => (
+          <p key={d} className="text-[12px] text-sky-200/80">
+            {d}
+          </p>
+        ))}
+        {notice.recoveredSessions.length > 0 && (
+          <ul className="mt-1 flex flex-wrap gap-x-3 text-[12px]">
+            {notice.recoveredSessions.map((r) => (
+              <li key={r.sessionId}>
+                <a className="font-mono text-sky-300 underline" href={href.session(r.sessionId)}>
+                  {r.sessionId}
+                </a>{" "}
+                <span className="text-sky-200/70">
+                  ({r.platform}, {r.deviceId}, was {r.previousStatus})
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <Button onClick={() => store.set(dismissRestartNotice)}>Dismiss</Button>
+    </div>
+  );
 }
 
 function ConnectionBanner() {

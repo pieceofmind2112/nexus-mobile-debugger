@@ -230,6 +230,14 @@ Same iPhone 16 Pro (iOS 27.2.1), libimobiledevice 1.4.0, Xcode 16.2 / devicectl 
 * **Both CFA Plays were running at once again** (pid 845 in the App Store container `F38EA894-…`, pid 1005 in the TestFlight container `381F6D77-…`). `device info processes` → `device info apps` resolved pid 1005 to `com.tactic.cfaplaypilot`.
 * *Debug state:* before anything was launched, a stream-only capture showed the TestFlight app (pid 1005) still in debug mode (I-ACS023073 on every event). With the user's approval it was relaunched **once** with `-FIRDebugEnabled` (pid 1577). **The TestFlight app is still in Firebase debug mode.** The App Store build was not launched.
 
+### 3.5 Learned while hardening the agent (Milestone 6, 2026-12-03)
+
+Galaxy S21 (Android 15, `com.chickfila.play`, verbose logging only) and the same iPhone 16 Pro, with the agent started by `bin/ga4md start --background` on a scratch data dir.
+
+* **SIGKILL does not reach the agent's collectors.** After `kill -9` of the agent mid-capture, its `adb -s <serial> logcat …` child kept running, reparented to launchd. It would only exit with SIGPIPE the next time it wrote a line, which can take a while on an idle phone. The log tags stayed `VERBOSE`. The agent now records each collector's pid (migration 6). The next start sends that pid SIGTERM, but only if its command line still is `adb … -s <serial> logcat` (or `idevicesyslog -u <udid>`). Verified on the S21: the orphaned logcat (pid 91763) was stopped about 10 ms after start (`recovery.collector_stopped`), and both tags were back to empty about 0.3 s later (`recovery.cleanup_done`, checked with `getprop`).
+* **Port 4190 cannot be used.** It is on the Fetch standard's blocked-port list (sieve), and Node's `fetch` fails with `bad port`, as browsers do. An agent there would start, but the UI could never reach it. The agent and `ga4md doctor` now refuse every port on that list (`invalid_port`).
+* *Debug state (from the log, stream-only, nothing launched):* the TestFlight app (pid 1577, SDK 12.12.0) still marks its events debug + real-time (I-ACS023073), so **it is still in Firebase debug mode**. On the S21, `debug.firebase.analytics.app` was empty before and after; debug mode was not turned on.
+
 ## 4. Answers to the spike questions
 
 | Question | Android | iOS |

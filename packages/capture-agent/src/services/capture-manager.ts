@@ -4,7 +4,8 @@
  * everything on shutdown. It only sees the DeviceCapture contract; adb and
  * Apple tooling stay in their adapters.
  */
-import type { AgentNotification, CaptureStatus, CaptureStatusInfo, IosDebugModeStatus, IosLaunchResult, Platform } from "@ga4md/event-engine";
+import { execFile } from "node:child_process";
+import type { AgentNotification, CaptureStatus, CaptureStatusInfo, IosDebugModeStatus, IosLaunchResult, Platform, RecoveredSession } from "@ga4md/event-engine";
 import { cmd, DEBUG_PROP, FA_TAGS, locateAdb, type Adb } from "../adb/adb.ts";
 import { parseAdbDevices } from "../adb/devices.ts";
 import type { ResolverTiming } from "../adapters/ios/attribution.ts";
@@ -13,6 +14,7 @@ import { IOS_DEBUG_DESCRIPTION, IosCapture, launchApp, observedDebug, type IosCa
 import { devicectlDisplay, iosCmd, type IosLaunchArgument, type IosToolbox } from "../adapters/ios/tools.ts";
 import type { DeviceCapture } from "../adapters/types.ts";
 import type { Repository } from "../db/repository.ts";
+import { nullLogger, type Logger } from "../runtime/logger.ts";
 import { AndroidCapture, CaptureError, type CaptureOptions, type CaptureTiming, type StopReport } from "./android-capture.ts";
 
 export type AnyCaptureOptions = CaptureOptions | IosCaptureOptions;
@@ -35,7 +37,31 @@ export interface ManagerDeps {
   resolverTiming?: Partial<ResolverTiming>;
   /** Receives event, diagnostic and capture-state notifications (the WebSocket hub listens here). */
   notify?: (n: AgentNotification) => void;
-  log?: (msg: string) => void;
+  /** Structured application log (never captured values). */
+  logger?: Logger;
+  /** `ps -o command=` of a pid, or null if it is not running (tests replace it). */
+  processCommand?: (pid: number) => Promise<string | null>;
+  /** Sends a signal to a pid (tests replace it). */
+  signalProcess?: (pid: number, signal: NodeJS.Signals) => void;
+}
+
+function psCommand(pid: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile("/bin/ps", ["-p", String(pid), "-o", "command="], { timeout: 5_000, encoding: "utf8" }, (err, stdout) => resolve(err ? null : stdout.trim() || null));
+  });
+}
+
+/**
+ * Is `command` the collector this session ran? `adb … -s <serial> logcat …`
+ * or `idevicesyslog -u <udid> …`. A pid that was reused by another program
+ * never matches, so it is never signalled.
+ */
+export function isSessionCollector(command: string, platform: string, deviceId: string): boolean {
+  const argv = command.split(/\s+/);
+  const bin = argv[0]?.split("/").pop() ?? "";
+  if (platform === "android") return bin === "adb" && argv.includes("logcat") && argv[argv.indexOf("-s") + 1] === deviceId;
+  if (platform === "ios") return bin === "idevicesyslog" && argv[argv.indexOf("-u") + 1] === deviceId;
+  return false;
 }
 
 export class CaptureManager {
@@ -45,11 +71,16 @@ export class CaptureManager {
   private readonly starting = new Map<string, Promise<void>>();
   private readonly deps: ManagerDeps;
   private cleanupTimer: NodeJS.Timeout | null = null;
-  private readonly log: (msg: string) => void;
+  private readonly log: Logger;
+  /** Sessions closed by recoverOrphans() at this agent's start. */
+  private recovered: RecoveredSession[] = [];
+  /** Devices whose debug-mode property was already checked after a restart (report once). */
+  private readonly debugChecked = new Set<string>();
+  private readonly lastLoggedState = new Map<string, string>();
 
   constructor(deps: ManagerDeps) {
     this.deps = deps;
-    this.log = deps.log ?? (() => {});
+    this.log = deps.logger ?? nullLogger;
   }
 
   adb(): Adb {
@@ -58,11 +89,74 @@ export class CaptureManager {
     return this.deps.makeAdb(path);
   }
 
-  /** Call once at agent start: sessions left active by a crashed agent may have left log tags VERBOSE. */
-  recoverOrphans() {
+  /**
+   * Call once at agent start. Sessions a crashed or killed agent left active are
+   * closed (aborted, agent_exited_without_stopping); Android ones get their log
+   * tags restored as soon as the device is connected.
+   */
+  recoverOrphans(): RecoveredSession[] {
     const orphans = this.deps.repo.abortOrphanedSessions(new Date().toISOString());
-    for (const o of orphans) this.log(`session ${o.id} on ${o.device_id} was left ${o.status} by a previous agent; marked aborted, log tags will be restored`);
+    this.orphanCollectors = orphans.flatMap((o) => {
+      const pid = this.deps.repo.collectorPid(o.id);
+      this.deps.repo.clearCollectorPid(o.id);
+      return pid ? [{ sessionId: o.id, deviceId: o.device_id, platform: o.platform, pid }] : [];
+    });
+    this.recovered = orphans.map((o) => ({
+      sessionId: o.id,
+      deviceId: o.device_id,
+      platform: o.platform,
+      previousStatus: o.status,
+      endedAt: o.recovered_ended_at,
+      endReason: "agent_exited_without_stopping",
+    }));
+    for (const r of this.recovered) this.log.warn("recovery.session_closed", { ...r });
+    for (const p of this.deps.repo.pendingCleanups()) this.log.warn("recovery.cleanup_pending", { sessionId: p.id, deviceId: p.device_id });
     this.scheduleCleanup(0);
+    return this.recovered;
+  }
+
+  private orphanCollectors: Array<{ sessionId: string; deviceId: string; platform: string; pid: number }> = [];
+
+  /**
+   * After recoverOrphans(): stops the collector processes (adb logcat,
+   * idevicesyslog) a killed agent left running, but only a pid whose command
+   * line is still that session's collector. SIGTERM, then SIGKILL after 2 s.
+   */
+  async stopOrphanCollectors(): Promise<number> {
+    const cmdOf = this.deps.processCommand ?? psCommand;
+    const signal = this.deps.signalProcess ?? ((pid: number, sig: NodeJS.Signals) => process.kill(pid, sig));
+    let stopped = 0;
+    for (const o of this.orphanCollectors) {
+      const command = await cmdOf(o.pid);
+      if (!command || !isSessionCollector(command, o.platform, o.deviceId)) continue;
+      try {
+        signal(o.pid, "SIGTERM");
+      } catch {
+        continue;
+      }
+      for (let i = 0; i < 20 && (await cmdOf(o.pid)); i++) await new Promise((r) => setTimeout(r, 100));
+      if (await cmdOf(o.pid)) {
+        try {
+          signal(o.pid, "SIGKILL");
+        } catch {
+          // gone meanwhile
+        }
+      }
+      stopped++;
+      this.log.warn("recovery.collector_stopped", { sessionId: o.sessionId, deviceId: o.deviceId, pid: o.pid });
+    }
+    this.orphanCollectors = [];
+    return stopped;
+  }
+
+  /** What recoverOrphans() closed at this agent's start (sent in the WebSocket hello). */
+  get recoveredSessions(): readonly RecoveredSession[] {
+    return this.recovered;
+  }
+
+  /** True while any capture runs or is starting: delete-all and compaction wait for none. */
+  hasActiveCaptures() {
+    return this.captures.size > 0 || this.starting.size > 0;
   }
 
   get iosTools(): IosToolbox | null {
@@ -97,7 +191,17 @@ export class CaptureManager {
   }
 
   private onCaptureChange = (c: DeviceCapture) => {
+    if (this.lastLoggedState.get(c.sessionId) !== c.state) {
+      this.lastLoggedState.set(c.sessionId, c.state);
+      const st = c.status();
+      const level = c.state === "failed" || c.state === "device_disconnected" ? "warn" : "info";
+      this.log[level]("capture.state", {
+        sessionId: c.sessionId, deviceId: c.serial, platform: c.platform, state: c.state,
+        events: st.counts.events, rawLines: st.counts.rawLines,
+      });
+    }
     if (c.state === "stopped" || c.state === "failed") {
+      this.lastLoggedState.delete(c.sessionId);
       if (this.captures.get(c.serial) === c) this.captures.delete(c.serial);
       this.ended.set(c.serial, c.status());
       this.scheduleCleanup(0);
@@ -164,7 +268,7 @@ export class CaptureManager {
     try {
       this.deps.notify({ type: "capture.status", payload: this.status() });
     } catch (e) {
-      this.log(`status notification failed: ${e instanceof Error ? e.message : String(e)}`);
+      this.log.warn("capture.status_notify_failed", { message: e instanceof Error ? e.message : String(e) });
     }
   }
 
@@ -282,7 +386,7 @@ export class CaptureManager {
       const r = await launchApp(tb, avail, devicectlId, bundleId, arg);
       if (!r.ok) throw new CaptureError("launch_failed", 502, `devicectl could not launch ${bundleId}: ${r.output}`);
       res = { pid: r.pid, executable: r.executable, command: r.command, output: r.output };
-      this.log(`launched ${bundleId} with ${arg} (pid ${r.pid ?? "?"}) on ${udid}`);
+      this.log.info("ios.app_launched", { deviceId: udid, app: bundleId, argument: arg, pid: r.pid });
     }
     this.publishStatus();
     return { launch: { bundleId, argument: arg, ...res }, debugMode: await this.iosDebugModeStatus(udid, bundleId) };
@@ -299,7 +403,7 @@ export class CaptureManager {
         const path = (this.deps.findAdb ?? (() => locateAdb()))();
         if (path) await this.runCleanups(this.deps.makeAdb(path));
       } catch (e) {
-        this.log(`cleanup failed: ${e instanceof Error ? e.message : String(e)}`);
+        this.log.warn("recovery.cleanup_failed", { message: e instanceof Error ? e.message : String(e) });
       }
       this.scheduleCleanup(this.deps.cleanupPollMs ?? 5_000);
     }, delay);
@@ -317,8 +421,26 @@ export class CaptureManager {
       for (const t of FA_TAGS) after[t] = (await adb.run(cmd.getprop(s.device_id, t))).stdout.trim();
       if (Object.values(after).every((v) => v === "")) {
         this.deps.repo.markCleanupDone(s.id, after);
-        this.log(`restored Firebase log tags on ${s.device_id} (session ${s.id})`);
+        this.log.info("recovery.cleanup_done", { sessionId: s.id, deviceId: s.device_id });
+        this.publishStatus();
       }
+      await this.reportDebugMode(adb, s.device_id);
+    }
+  }
+
+  /**
+   * After a crash the agent cannot know whether someone turned Firebase debug
+   * mode on through it. It reads the device property once and reports it; it
+   * never changes it (disabling is the user's explicit action).
+   */
+  private async reportDebugMode(adb: Adb, serial: string) {
+    if (this.debugChecked.has(serial)) return;
+    this.debugChecked.add(serial);
+    try {
+      const v = (await adb.run(cmd.getprop(serial, DEBUG_PROP))).stdout.trim();
+      if (v !== "" && v !== ".none.") this.log.warn("recovery.debug_mode_on", { deviceId: serial, app: v });
+    } catch {
+      // Reporting only.
     }
   }
 }

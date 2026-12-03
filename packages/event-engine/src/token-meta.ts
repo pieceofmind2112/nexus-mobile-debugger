@@ -9,6 +9,12 @@ export const TOKEN_META_NAME = "ga4md-agent-token";
  * Fills the `<meta name="ga4md-agent-token" content="">` placeholder of the
  * UI's index.html. Used by the agent (built UI) and the Vite dev plugin.
  */
+/** The token in an index.html served by the agent (or the Vite dev plugin), or null if it has none. */
+export function extractTokenMeta(html: string): string | null {
+  const m = new RegExp(`<meta name="${TOKEN_META_NAME}" content="([A-Za-z0-9_-]*)"`).exec(html);
+  return m && m[1] ? m[1] : null;
+}
+
 export function injectTokenMeta(html: string, token: string): string {
   const re = new RegExp(`<meta name="${TOKEN_META_NAME}" content="[^"]*"\\s*/?>`);
   if (!re.test(html)) throw new Error(`index.html has no <meta name="${TOKEN_META_NAME}"> placeholder`);

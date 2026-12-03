@@ -27,6 +27,13 @@ export interface ClientDeps {
   store: Store<AppState>;
   api: Api;
   token: string;
+  /**
+   * After a refused token: fetch the agent's index page again and return the
+   * token in it (the agent issues a new one on every start). Absent: ask for a reload.
+   */
+  refreshToken?: () => Promise<string | null>;
+  /** Called with the new token, so the REST client uses it too. */
+  onTokenChanged?: (token: string) => void;
   /** e.g. ws://127.0.0.1:5173/api/ws */
   wsUrl: string;
   createSocket?: (url: string, protocols: string[]) => WebSocket;
@@ -50,13 +57,18 @@ export class AgentClient {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private resyncSeq = 0;
+  private token: string;
+  /** One refresh per refusal: a token that is refused right after a refresh means a reload is needed. */
+  private refreshing = false;
+  private refreshedSinceLive = false;
 
   constructor(deps: ClientDeps) {
     this.d = deps;
+    this.token = deps.token;
   }
 
   start() {
-    if (!this.d.token) {
+    if (!this.token) {
       this.setConnection({
         kind: "auth_failed",
         message: "This page has no agent token. Open the UI from the agent (http://127.0.0.1:4173) or start it with `pnpm dev`, then reload.",
@@ -93,7 +105,7 @@ export class AgentClient {
     this.setConnection({ kind: "connecting", attempt: this.attempt });
     const create = this.d.createSocket ?? ((url, protocols) => new WebSocket(url, protocols));
     // The token travels as a second offered subprotocol; the agent only echoes WS_SUBPROTOCOL.
-    const ws = create(this.d.wsUrl, [WS_SUBPROTOCOL, `${WS_TOKEN_PROTOCOL_PREFIX}${this.d.token}`]);
+    const ws = create(this.d.wsUrl, [WS_SUBPROTOCOL, `${WS_TOKEN_PROTOCOL_PREFIX}${this.token}`]);
     this.socket = ws;
     this.buffer = [];
     ws.addEventListener("message", (e) => {
@@ -168,10 +180,11 @@ export class AgentClient {
       const before = sessionId;
       this.d.store.set((s) => ({ ...applyMessages(applySync(s, { devices, capture, sessionId, page }), buffered), connection: { kind: "live" } }));
       this.attempt = 0;
+      this.refreshedSinceLive = false;
       if (this.d.store.get().stream.sessionId !== before) void this.resync();
     } catch (e) {
       if (seq !== this.resyncSeq || ws !== this.socket) return;
-      if (e instanceof ApiError && e.status === 401) return this.authFailed();
+      if (e instanceof ApiError && e.status === 401) return void this.authFailed();
       // Drop the socket; onClose schedules a retry and the next connect resyncs from scratch.
       this.socket?.close(4000, "resync failed");
     }
@@ -188,7 +201,7 @@ export class AgentClient {
       await this.d.api.captureStatus();
       agentReachable = true;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return this.authFailed();
+      if (e instanceof ApiError && e.status === 401) return void this.authFailed();
       reason = e instanceof ApiError && e.status === 0 ? "The agent is not running or not reachable." : `The agent answered with an error: ${String(e)}`;
     }
     if (this.stopped) return;
@@ -201,9 +214,30 @@ export class AgentClient {
     }, delay);
   }
 
-  private authFailed() {
-    this.stopped = true;
+  /**
+   * The token was refused. The agent restarted (a new token) unless this page
+   * never had a valid one. Try once to read the new token from the agent's
+   * index page and reconnect; otherwise ask for a reload.
+   */
+  private async authFailed() {
+    if (this.refreshing) return;
     this.socket?.close(1000, "unauthorized");
+    if (this.d.refreshToken && !this.refreshedSinceLive) {
+      this.refreshing = true;
+      this.setConnection({ kind: "connecting", attempt: this.attempt });
+      const next = await this.d.refreshToken().catch(() => null);
+      this.refreshing = false;
+      if (this.stopped) return;
+      if (next && next !== this.token) {
+        this.token = next;
+        this.refreshedSinceLive = true;
+        this.d.onTokenChanged?.(next);
+        this.d.store.set((s) => ({ ...s, tokenRenewed: true }));
+        this.connect();
+        return;
+      }
+    }
+    this.stopped = true;
     this.setConnection({
       kind: "auth_failed",
       message: "The agent refused this page's token. The agent creates a new token each time it starts: reload the page.",

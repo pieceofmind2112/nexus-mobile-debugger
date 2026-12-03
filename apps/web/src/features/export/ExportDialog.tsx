@@ -1,41 +1,47 @@
 /**
  * Export with a redaction preview (spec §6F). The file is built from what the
- * agent stored; "Redact identifiers" applies the same rules as `pnpm redact`
- * and shows what changes before anything is saved.
+ * agent stored; "Redact identifiers" applies the rules you tick (the same
+ * rules as `pnpm redact`) to a copy and shows what changes, per rule, before
+ * anything is saved. The saved file records the rules applied (JSON:
+ * `redaction.rules`; CSV: the `redaction_rules` column). Stored captures are
+ * never altered.
  */
 import { useEffect, useMemo, useState } from "react";
 import {
+  ALL_REDACTION_RULES,
   buildEventExport,
   buildEventQa,
   QA_ENGINE_VERSION,
-  redactEventExport,
-  redactSessionExport,
   REDACTION_RULES,
-  type EventExport,
   type EvidenceLine,
   type NormalizedEvent,
   type RedactionRule,
-  type SessionExport,
 } from "@ga4md/event-engine/protocol";
 import { useApi } from "../../app/context.tsx";
 import { Badge, Button } from "../../components/ui.tsx";
-import { downloadText, fileSafe } from "./download.ts";
+import { downloadText } from "./download.ts";
+import { activeRules, exportFile, initialChoice, redact as redactData, toggleRule, type ExportData, type RedactionChoice } from "./model.ts";
 
-type Source = { kind: "session"; sessionId: string } | { kind: "event"; event: NormalizedEvent; evidence: readonly EvidenceLine[] };
+type Source =
+  | { kind: "session"; sessionId: string }
+  | { kind: "event"; event: NormalizedEvent; evidence: readonly EvidenceLine[] }
+  /** CSV of the events a list shows (Session Timeline). */
+  | { kind: "csv"; sessionId: string; events: readonly NormalizedEvent[]; filtered: boolean };
 
 export function ExportDialog({ source, onClose }: { source: Source; onClose: () => void }) {
   const api = useApi();
-  const [data, setData] = useState<SessionExport | EventExport | null>(null);
+  const [data, setData] = useState<ExportData | null>(source.kind === "csv" ? { kind: "csv", sessionId: source.sessionId, events: source.events, filtered: source.filtered } : null);
   const [error, setError] = useState<string | null>(null);
-  const [redact, setRedact] = useState(false);
+  const [choice, setChoice] = useState<RedactionChoice>(initialChoice);
 
   useEffect(() => {
+    if (source.kind === "csv") return;
     let live = true;
     const load = async () => {
       try {
         if (source.kind === "session") {
           const x = await api.exportSession(source.sessionId);
-          if (live) setData(x);
+          if (live) setData({ kind: "session", data: x });
         } else {
           const e = source.event;
           const [h, rules, findings] = await Promise.all([api.health(), api.rules(e.app.packageName), api.findings(e.sessionId, e.id)]);
@@ -45,7 +51,7 @@ export function ExportDialog({ source, onClose }: { source: Source; onClose: () 
             rules.revision === findings.ruleSetRevision
               ? buildEventQa({ engineVersion: QA_ENGINE_VERSION, computedAt: now, ruleSet: rules.ruleSet, ruleSetRevision: rules.revision }, findings.results)
               : undefined;
-          if (live) setData(buildEventExport(e, source.evidence, { exportedAt: now, agentVersion: h.version, parserVersions: h.parserVersions }, qa));
+          if (live) setData({ kind: "event", data: buildEventExport(e, source.evidence, { exportedAt: now, agentVersion: h.version, parserVersions: h.parserVersions }, qa) });
         }
       } catch (e) {
         if (live) setError(e instanceof Error ? e.message : String(e));
@@ -63,22 +69,19 @@ export function ExportDialog({ source, onClose }: { source: Source; onClose: () 
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const redacted = useMemo(() => {
-    if (!data || !redact) return null;
-    return data.format === "ga4md.session" ? redactSessionExport(data) : redactEventExport(data);
-  }, [data, redact]);
+  // Recomputed on every rule change: the preview always shows what would be saved.
+  const redacted = useMemo(() => (data ? redactData(data, choice) : null), [data, choice]);
 
-  const title = source.kind === "session" ? "Export session (JSON)" : `Export event ${source.event.eventName} (JSON)`;
+  const title =
+    source.kind === "session"
+      ? "Export session (JSON)"
+      : source.kind === "csv"
+        ? `Export ${source.events.length} event${source.events.length === 1 ? "" : "s"} (CSV)`
+        : `Export event ${source.event.eventName} (JSON)`;
   const save = () => {
-    const out = redacted?.value ?? data;
-    if (!out) return;
-    const suffix = redacted ? "-redacted" : "";
-    const name =
-      out.format === "ga4md.session"
-        ? `ga4md-session-${fileSafe(out.session.id)}${suffix}.json`
-        : `ga4md-event-${fileSafe(out.event.eventName)}-${fileSafe(out.event.id)}${suffix}.json`;
-    // Session files can be large: compact. Event files are for reading: indented.
-    downloadText(name, out.format === "ga4md.session" ? JSON.stringify(out) : JSON.stringify(out, null, 2), "application/json");
+    if (!data) return;
+    const f = exportFile(data, redacted);
+    downloadText(f.name, f.text, f.mime);
     onClose();
   };
 
@@ -106,18 +109,34 @@ export function ExportDialog({ source, onClose }: { source: Source; onClose: () 
           {!data && !error && <p className="text-neutral-500">Reading what the agent stored…</p>}
           {data && <Contents data={data} />}
           {data && (
-            <label className="mt-4 flex items-start gap-2">
-              <input type="checkbox" checked={redact} onChange={(e) => setRedact(e.target.checked)} className="mt-0.5" />
-              <span>
-                <span className="text-neutral-100">Redact identifiers</span>
-                <span className="block text-[11.5px] text-neutral-500">
-                  Replaces Firebase app ids, UUIDs, GA session id values, upload-batch identity fields and the device serial with same-shaped placeholders, consistently
-                  across raw lines and parameters. Event names and other values are kept as logged. This is not anonymisation: check the preview.
+            <section className="mt-4">
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={choice.on} onChange={(e) => setChoice({ ...choice, on: e.target.checked })} className="mt-0.5" />
+                <span>
+                  <span className="text-neutral-100">Redact identifiers</span>
+                  <span className="block text-[11.5px] text-neutral-500">
+                    Replaces the identifiers of the rules you tick with same-shaped placeholders, consistently across raw lines and parameters, in the exported copy only. Event
+                    names and other values are kept as logged. This is not anonymisation: check the preview. The file records the rules applied.
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+              {choice.on && (
+                <fieldset className="mt-2 ml-6 grid grid-cols-2 gap-x-4 gap-y-1" aria-label="Redaction rules">
+                  {ALL_REDACTION_RULES.map((k) => (
+                    <label key={k} className="flex items-start gap-1.5 text-[12px]" title={REDACTION_RULES[k]}>
+                      <input type="checkbox" checked={choice.rules.has(k)} onChange={() => setChoice((c) => toggleRule(c, k))} className="mt-0.5" />
+                      <span>
+                        <span className="font-mono text-neutral-200">{k}</span>
+                        <span className="block text-[11px] text-neutral-500">{REDACTION_RULES[k]}</span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+              {choice.on && activeRules(choice).length === 0 && <p className="mt-2 ml-6 text-amber-300">No rule is ticked: the file is saved unredacted.</p>}
+            </section>
           )}
-          {redacted && <Preview byRule={redacted.byRule} replacements={redacted.replacements} samples={redacted.samples} />}
+          {redacted && <Preview rules={redacted.rules} byRule={redacted.byRule} replacements={redacted.replacements} samples={redacted.samples} />}
         </div>
         <footer className="flex items-center justify-end gap-2 border-t border-neutral-800 px-4 py-2">
           <span className="mr-auto text-[11px] text-neutral-500">Saved to this computer only.</span>
@@ -131,8 +150,22 @@ export function ExportDialog({ source, onClose }: { source: Source; onClose: () 
   );
 }
 
-function Contents({ data }: { data: SessionExport | EventExport }) {
-  if (data.format === "ga4md.event") {
+function Contents({ data: d }: { data: ExportData }) {
+  if (d.kind === "csv") {
+    const rows = d.events.reduce((n, e) => n + Math.max(1, e.parameters.length), 0);
+    return (
+      <div className="flex flex-col gap-2">
+        <p>
+          {d.events.length} event{d.events.length === 1 ? "" : "s"}
+          {d.filtered ? " (the ones the list shows now)" : ""}, one row per parameter ({rows} rows). Raw values are the exact logged text; values are not escaped against spreadsheet
+          formulas (import the file as text).
+        </p>
+        <p className="text-neutral-400">The last column, redaction_rules, lists the redaction rules applied (empty when the file is not redacted).</p>
+      </div>
+    );
+  }
+  if (d.kind === "event") {
+    const data = d.data;
     return (
       <div className="flex flex-col gap-2">
         <p>
@@ -148,6 +181,7 @@ function Contents({ data }: { data: SessionExport | EventExport }) {
       </div>
     );
   }
+  const data = d.data;
   const otherApp = data.rawRecords.filter((r) => r.parse_status === "other_app").length;
   return (
     <div className="flex flex-col gap-2">
@@ -190,15 +224,25 @@ function RawWarning() {
   );
 }
 
-function Preview({ byRule, replacements, samples }: { byRule: Readonly<Record<RedactionRule, number>>; replacements: number; samples: Array<{ where: string; before: string; after: string }> }) {
+function Preview({
+  rules,
+  byRule,
+  replacements,
+  samples,
+}: {
+  rules: readonly RedactionRule[];
+  byRule: Readonly<Record<RedactionRule, number>>;
+  replacements: number;
+  samples: Array<{ where: string; before: string; after: string }>;
+}) {
   return (
     <section className="mt-3 rounded border border-neutral-800 p-3">
       <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">Redaction preview: {replacements} replacements</h3>
       <ul className="mb-3 flex flex-wrap gap-1.5">
-        {(Object.keys(REDACTION_RULES) as RedactionRule[]).map((k) => (
+        {ALL_REDACTION_RULES.map((k) => (
           <li key={k}>
-            <Badge tone={byRule[k] > 0 ? "info" : "neutral"} title={REDACTION_RULES[k]}>
-              {k}: {byRule[k]}
+            <Badge tone={!rules.includes(k) ? "neutral" : byRule[k] > 0 ? "info" : "neutral"} title={REDACTION_RULES[k]}>
+              {k}: {rules.includes(k) ? byRule[k] : "off"}
             </Badge>
           </li>
         ))}

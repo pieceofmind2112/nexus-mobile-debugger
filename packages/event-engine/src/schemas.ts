@@ -192,7 +192,8 @@ export const AndroidPackageSchema = z
 export const IosBundleIdSchema = z
   .string()
   .max(255)
-  .regex(/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/, "must be a bundle ID such as com.example.app");
+  // Never starting with "-": devicectl must not read a bundle ID as an option.
+  .regex(/^[A-Za-z0-9][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$/, "must be a bundle ID such as com.example.app");
 
 /** An app identifier on either platform: an Android package or an iOS bundle id. Used for storage and QA rules. */
 export const AppIdentifierSchema = z

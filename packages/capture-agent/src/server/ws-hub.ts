@@ -18,6 +18,7 @@ import {
   type AgentNotification,
   type CaptureStatus,
   type DeviceListing,
+  type RecoveredSession,
 } from "@ga4md/event-engine";
 
 /** The part of a `ws` socket the hub uses (structural, so it needs no direct `ws` dependency). */
@@ -62,6 +63,8 @@ export interface HubDeps {
   deviceIntervalMs?: number;
   /** Disconnect a client whose unsent data exceeds this (it resyncs over REST). */
   maxBufferedBytes?: number;
+  /** Sessions closed at this agent's start (crash recovery), sent in `hello`. */
+  recoveredSessions?: () => readonly RecoveredSession[];
 }
 
 const OPEN = 1;
@@ -97,7 +100,14 @@ export class WsHub {
       return;
     }
     this.clients.set(socket, { seq: 0 });
-    this.sendTo(socket, { type: "hello", payload: { protocolVersion: PROTOCOL_VERSION, agentVersion: this.deps.agentVersion, agentStartedAt: this.deps.agentStartedAt } });
+    const recovered = this.deps.recoveredSessions?.() ?? [];
+    this.sendTo(socket, {
+      type: "hello",
+      payload: {
+        protocolVersion: PROTOCOL_VERSION, agentVersion: this.deps.agentVersion, agentStartedAt: this.deps.agentStartedAt,
+        ...(recovered.length > 0 ? { recoveredSessions: [...recovered] } : {}),
+      },
+    });
     // A client that joins while others are connected gets the listing it would otherwise wait for.
     if (this.lastDevices) this.sendTo(socket, { type: "devices.updated", payload: this.lastDevices });
     // Clients send nothing meaningful; any message is ignored.

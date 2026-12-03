@@ -2,7 +2,7 @@
 
 Local-first debugger for Google Analytics for Firebase events from physical Android and iOS devices.
 
-**Status:** Milestone 5 (iOS capture over USB: device discovery, stream-only capture and opt-in relaunch in Firebase debug mode, attribution by pid, the same storage, UI, export and QA rules as Android) is complete and verified on a real iPhone 16 Pro. Milestone 4 (QA rules: per-app rule sets, findings in the Live stream, Inspector and Session Timeline, findings in session exports) is complete and verified on a real Galaxy S21. Milestone 3 (Event Inspector, session history, Session Timeline, export and import), Milestone 2 (browser UI: Device Manager and Live Event Stream) and Milestone 1 (Android capture agent) are complete. Milestone 0 findings, including the iOS answers: [docs/technical-spike.md](docs/technical-spike.md).
+**Status:** Milestone 6 (hardening and packaging: the `bin/ga4md` launcher with a preflight check and an optional login item, retention and bulk deletion, recovery after a crash or kill, structured application logs, redaction choices for JSON and CSV exports, a security audit) is implemented and tested; see *Install and run (macOS)*, *Data, retention and deletion*, *Restart and recovery*, *Application logs* and *Security model*. Milestone 5 (iOS capture over USB: device discovery, stream-only capture and opt-in relaunch in Firebase debug mode, attribution by pid, the same storage, UI, export and QA rules as Android) is complete and verified on a real iPhone 16 Pro. Milestone 4 (QA rules: per-app rule sets, findings in the Live stream, Inspector and Session Timeline, findings in session exports) is complete and verified on a real Galaxy S21. Milestone 3 (Event Inspector, session history, Session Timeline, export and import), Milestone 2 (browser UI: Device Manager and Live Event Stream) and Milestone 1 (Android capture agent) are complete. Milestone 0 findings, including the iOS answers: [docs/technical-spike.md](docs/technical-spike.md).
 
 ## Layout
 
@@ -18,25 +18,90 @@ packages/capture-agent  capture adapters (src/adapters/: shared child-process co
                         SQLite (node:sqlite) with migrations, Fastify API + WebSocket
 apps/web                React + Vite + Tailwind UI: Device Manager, Live Event Stream, Event Inspector,
                         Sessions (history), Session Timeline, export/import, QA Rules
+                        src/runtime/: data dir and permissions, single-instance lock, structured logger;
+                        src/agent.ts: start-up order and clean shutdown; src/services/data-management.ts: retention, deletion
 fixtures/               redacted real device captures (never commit raw captures)
+bin/ga4md               launcher (sh): checks Node >= 25, then runs scripts/ga4md.ts
+scripts/ga4md.ts        doctor, start, stop, status, open, logs, login-item, uninstall
 scripts/redact-fixture.ts
 ```
 
-## Setup
+## Install and run (macOS)
 
-Requires Node ≥ 25 (it runs `.ts` directly and has `node:sqlite` built in), pnpm, and `adb` (`brew install --cask android-platform-tools`).
+This runs from the source checkout. Nothing is installed outside it unless you ask for the login item. Nothing needs `sudo` or changes system settings. Nothing reaches the network once the dependencies are installed.
 
-For iPhones (see *iOS capture*):
+### From zero
 
-* `brew install libimobiledevice` (`idevice_id`, `idevicepair`, `ideviceinfo`, `idevicesyslog`; verified with 1.4.0). Enough for stream-only capture.
-* Xcode 15 or later, for `devicectl` (verified: Xcode 16.2, devicectl 397.28). Needed to tie events to the app by pid, to check that the app is installed, and to relaunch it in debug mode. If `xcode-select` points at the Command Line Tools, the agent runs devicectl with `DEVELOPER_DIR` set to an Xcode install for its own commands only. It never runs `xcode-select -s`.
-* Developer Mode on the iPhone, only for the relaunch (Settings › Privacy & Security › Developer Mode).
+1. **Node.js 25 or later** (it runs `.ts` directly and has `node:sqlite` built in): `brew install node`, or with nvm `nvm install 25`.
+2. **pnpm**: `corepack enable pnpm` (the version is pinned in `package.json`).
+3. **Get the code and its dependencies** (from the lockfile only):
+
+   ```bash
+   git clone <repository URL> ga4-mobile-debugger && cd ga4-mobile-debugger
+   pnpm install --frozen-lockfile
+   ```
+
+4. **Check what is missing**. Each line says what it is needed for and gives the exact fix:
+
+   ```bash
+   bin/ga4md doctor
+   ```
+
+   | Check | Needed for | Fix |
+   |---|---|---|
+   | Node.js ≥ 25 | everything | `brew install node` (or `nvm install 25 && nvm use 25`) |
+   | Dependencies | everything | `corepack enable pnpm && pnpm install --frozen-lockfile` |
+   | Web UI build | the browser UI | `ga4md start` builds it when the checkout changed, or `pnpm build:web` |
+   | adb | Android capture | `brew install --cask android-platform-tools` (or set `GA4MD_ADB`) |
+   | libimobiledevice (`idevice_id`, `idevicepair`, `ideviceinfo`, `idevicesyslog`; verified 1.4.0) | iOS capture | `brew install libimobiledevice` (or set `GA4MD_IDEVICE_DIR`) |
+   | Xcode devicectl (verified: Xcode 16.2, devicectl 397.28) | iOS: Developer Mode, installed apps, which app a log line came from, relaunch with debug mode | install Xcode 15+ and open it once, or set `GA4MD_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. If `xcode-select` points at the Command Line Tools, the agent sets `DEVELOPER_DIR` for its own devicectl commands only. It never runs `xcode-select -s`. |
+   | Port (default 4173) | the agent's listener | stop the other program (`lsof -nP -iTCP:4173 -sTCP:LISTEN`), or `GA4MD_PORT=<port>` |
+   | Data directory | sessions, token, logs, backups | a real directory you own; looser permissions are tightened at start |
+
+   adb, libimobiledevice and Xcode are warnings, not failures: Android works without the iOS tools and the other way round. `doctor` exits 1 only when the agent cannot start. It reads the data directory without changing it.
+
+5. **Start it**, then open **http://127.0.0.1:4173**:
+
+   ```bash
+   bin/ga4md start --open
+   ```
+
+6. **Android phone:** turn on USB debugging (Settings › About phone › tap *Build number* 7 times, then Developer options › USB debugging), plug it in, unlock it and accept *Allow USB debugging?*.
+7. **iPhone:** plug it in, unlock it, tap **Trust** and enter the passcode. Developer Mode (Settings › Privacy & Security) is needed only to relaunch the app with debug mode.
+
+To run `ga4md` from anywhere: `ln -s "$PWD/bin/ga4md" ~/bin/ga4md` (any folder on your `PATH`).
+
+### Commands
+
+```text
+ga4md doctor [--json]                  preflight; exits 1 if the agent cannot start
+ga4md start [--background] [--open] [--no-build]
+ga4md stop                             SIGTERM: captures stop, Android log tags are restored
+ga4md status                           pid, URL, data dir, log file, login item
+ga4md open                             open the UI in the default browser
+ga4md logs [-n N] [-f] [--json]        the application log, readable (or raw JSON lines)
+ga4md login-item install|remove|status optional: start at login
+ga4md uninstall [--yes] [--delete-data]
+```
+
+* **`start`** runs the agent in the foreground (Ctrl-C stops it cleanly). It first runs the preflight, and it rebuilds the web UI if the build is missing, was made from another commit, or the UI sources have uncommitted changes. `--background` detaches it, waits until `/api/health` answers, and prints the URL. Its console output then goes to `<data dir>/logs/console.log`.
+* **`stop`** sends SIGTERM to the agent named in the data dir's lock file, but only if that process really is the agent (`ps`). Then it waits up to 25 s.
+* **Startup is manual by default.** `ga4md login-item install` writes `~/Library/LaunchAgents/local.ga4md.agent.plist` and loads it with `launchctl bootstrap gui/<uid>`:
+  * it starts the agent at login;
+  * it restarts the agent after a crash (`KeepAlive` / `SuccessfulExit = false`, at most every 30 s), but not after `ga4md stop`;
+  * its `PATH` includes `/opt/homebrew/bin` and `/usr/local/bin`, so it finds adb and libimobiledevice;
+  * its console output goes to `<data dir>/logs/launchd.log`;
+  * it keeps the `GA4MD_*` variables set when it was installed.
+
+  `ga4md login-item remove` unloads it (the agent stops cleanly) and deletes the file. Install it only when no agent is running for that data dir.
+
+### Development
 
 ```bash
-pnpm install
-pnpm test        # Vitest (agent, event engine, UI logic)
-pnpm typecheck   # tsc --noEmit for every package and the web app
+pnpm test        # Vitest (agent, event engine, UI logic, launcher)
+pnpm typecheck   # tsc --noEmit for every package, the web app and scripts/
 pnpm lint        # oxlint (no warnings allowed)
+pnpm dev         # agent + Vite with hot reload (see below)
 ```
 
 ## Run the web UI
@@ -75,7 +140,7 @@ The token reaches the page only through `index.html`. It never appears in a URL,
 
 * **REST:** the page sends `Authorization: Bearer <token>`.
 * **WebSocket:** browsers cannot set headers on a WebSocket, so the page offers two subprotocols, `ga4md.v1` and `ga4md.token.<token>`. The agent answers with `ga4md.v1` only. A missing or wrong token gets `401`, and a foreign `Origin` gets `403`, both before the upgrade.
-* **Agent restart:** the agent issues a new token each time it starts, so after a restart the page says *Token refused* and asks you to reload.
+* **Agent restart:** the agent issues a new token each time it starts. When the old token is refused, the page fetches `index.html` again (same origin), takes the new token from it, and reconnects. A banner says the agent restarted with a new token, and lists any capture the previous agent left open (see *Restart and recovery*). Only if that fails does the page say *Token refused* and ask you to reload.
 
 ### Using it
 
@@ -123,6 +188,7 @@ Shown beside the Live list and the Session Timeline, and on its own page (`#/eve
 
 * **Sessions** (`#/sessions`) lists every stored capture, newest first, 50 per page: start time, device, app and version, status, duration and counts (events, rejected, diagnostics, raw lines). Imported sessions are marked.
 * **Delete** asks for confirmation and removes the session with its raw lines, events, rejected events and diagnostics. It is refused (409 `session_active`) while that session is still capturing.
+* **Delete several:** tick sessions (or the header box for the whole page), then **Delete selected (N)…**. The dialog shows the totals. A session that is capturing cannot be ticked. The delete is all or nothing: if one of them started capturing meanwhile, nothing is deleted. See *Data, retention and deletion* for retention and *Delete all local data*.
 * **Session Timeline** (`#/sessions/<id>`):
   * the session's metadata: device, OS, app, versions, parser version, the collector command, status and end reason;
   * events in device-time order, oldest first, every stored event (not only the newest 1000);
@@ -245,12 +311,14 @@ All files are written and read on this computer only. **Exported files contain r
 ```text
 session_id, event_id, event_name, device_time_text, device_time_iso, received_at, platform, device_id,
 app_package, app_version, param_index, param_name, param_short_name, raw_value, type, type_source,
-value_json, confidence, attribution, record_kind, parser_version, warnings_json
+value_json, confidence, attribution, record_kind, parser_version, warnings_json, redaction_rules
 ```
+
+`redaction_rules` (new in Milestone 6, the last column) lists the redaction rules applied to the file, comma-separated in the order of the table below, and is empty when the file is not redacted. **Export CSV** opens the same dialog as the JSON exports.
 
 `raw_value` is the exact logged text. **Values are not escaped against spreadsheet formulas**: a value logged as `=…`, `+…`, `-…` or `@…` may be evaluated if you open the file in Excel, Numbers or Sheets. Import it as text, or open it in a text editor, if the capture may contain such values.
 
-**Redact identifiers** (export dialog): applies the same rules as `pnpm redact`, consistently across raw lines and parameters, and shows a preview with counts per rule and before/after samples before you save:
+**Redact identifiers** (export dialog, for session JSON, event JSON and CSV): applies the rules you tick, the same ones `pnpm redact` uses, consistently across raw lines and parameters. Switching redaction on ticks every rule. The preview shows the counts per rule (*off* for an unticked rule) and before/after samples before you save. Redacting with no rule ticked is refused. The stored session is never changed; only the file is redacted, and its name gets `-redacted`.
 
 | Rule | Replaces |
 |---|---|
@@ -261,6 +329,8 @@ value_json, confidence, attribution, record_kind, parser_version, warnings_json
 | `device_serial` | the device serial (becomes `REDACTED-DEVICE-1`) |
 
 Event names and every other value are kept as logged. Redaction is not anonymisation: read the preview.
+
+In a JSON export, `redaction.rules` lists **the rules you chose**, whether or not each one matched anything (until Milestone 6 it listed only the rules that matched). `redaction.replacements` counts the replacements per rule.
 
 **Import** (Sessions → Import, or `POST /api/sessions/import`):
 
@@ -286,7 +356,21 @@ Event names and every other value are kept as logged. Redaction is not anonymisa
 pnpm agent
 ```
 
-It listens on `http://127.0.0.1:4173` only. On start it writes a per-launch API token to `~/.ga4-mobile-debugger/agent-token` (mode 0600). The database is `~/.ga4-mobile-debugger/agent.sqlite`. Env overrides: `GA4MD_DATA_DIR`, `GA4MD_PORT`, `GA4MD_ADB`, `GA4MD_IDEVICE_DIR` (folder with the libimobiledevice tools), `GA4MD_DEVELOPER_DIR` (Xcode's `Contents/Developer`, for devicectl), `GA4MD_ALLOWED_ORIGINS`.
+(`ga4md start` runs the same entry point.) It listens on `http://127.0.0.1:4173` only. On start it writes a per-launch API token to `~/.ga4-mobile-debugger/agent-token` (mode 0600). The database is `~/.ga4-mobile-debugger/agent.sqlite`. Env overrides:
+
+| Variable | |
+|---|---|
+| `GA4MD_DATA_DIR` | data directory (default `~/.ga4-mobile-debugger`) |
+| `GA4MD_PORT` | port (default 4173); the host is always 127.0.0.1 |
+| `GA4MD_ADB` | adb binary |
+| `GA4MD_IDEVICE_DIR` | folder with the libimobiledevice tools |
+| `GA4MD_DEVELOPER_DIR` | Xcode's `Contents/Developer`, for devicectl |
+| `GA4MD_ALLOWED_ORIGINS` | extra browser origins (`pnpm dev` sets the Vite ones) |
+| `GA4MD_WEB_DIST` | built UI folder (default `apps/web/dist`) |
+| `GA4MD_LOG_LEVEL` | `debug`, `info` (default), `warn`, `error` |
+| `GA4MD_LOG_CONSOLE` | `text` (default), `json`, `off` |
+
+Exit codes: 0 after a clean stop, 1 if the shutdown timed out (20 s) or the agent crashed, 2 if it could not start. A start failure prints `<code>: <message>` and the fix (see *Troubleshooting*).
 
 ```bash
 T=$(cat ~/.ga4-mobile-debugger/agent-token)
@@ -369,20 +453,21 @@ idevicesyslog -u <udid> --no-colors -m FirebaseAnalytics -x
 | GET | `/api/events/:id` | normalized event + raw evidence |
 | GET | `/api/sessions/:id/export` | session JSON (`ga4md.session`, format 2 with `qa`; format 3 for iOS sessions), as an attachment |
 | POST | `/api/sessions/import` | body: a session export file (≤ 64 MiB, format 1, 2 or 3); `?as=copy` for new ids; 201 with the new session, counts and `qaInFile`; 400 with `issues` if invalid; 409 `session_exists` / `id_conflict`; 413 `too_large` |
-| DELETE | `/api/sessions/:id` | 204; 409 `session_active` while the capture runs |
+| DELETE | `/api/sessions/:id` | 204; 409 `session_active` while the capture runs; 404 if it does not exist |
+| POST | `/api/sessions/delete` | `{ ids: [...] }` (1–1000): all or nothing; `{ deleted, ids }`; 409 `session_active` with `details.activeSessionIds`; 404 `not_found` with `details.missingSessionIds` |
+| POST | `/api/data/delete-all` | `{ confirm: "delete all local data", includeRuleSets?, includeLogs? }`: every session, device, retention run and pre-migration backup, then `VACUUM`; `{ deletedSessions, deletedRuleSets, deletedLogFiles, deletedBackups, databaseFileBytes }`; 409 `captures_running` |
+| GET | `/api/settings/retention` | `{ settings, updatedAt, lastRun, intervalMs }` |
+| PUT | `/api/settings/retention` | `{ enabled, maxAgeDays, maxSessions, maxDataMiB }` (each limit a whole number or `null`); returns the stored state |
+| POST | `/api/retention/preview` | `{ settings? }` (default: the saved ones): `{ candidates, skippedActive, totals, databaseFileBytes, ... }`. Deletes nothing |
+| POST | `/api/retention/run` | `{ expectedIds }`: the candidate ids from the preview you reviewed; `{ run }`; 409 `retention_preview_changed` with `details.preview` if the run would delete anything else |
+| GET | `/api/agent` | version, pid, start time, data dir, database, log and token paths, schema version, `recoveredSessions` |
 | GET | `/api/sessions/:id/findings` | `?eventId=` (optional); every QA result (passes included) for the session's stored events with the app's current rules, plus `summary`, `ruleSetStored` and `ruleSetRevision` |
 | GET | `/api/rules` | every saved rule set (`ruleSet`, `revision`, `updatedAt`) |
 | GET | `/api/rules/:app` | the app's rule set; `stored: false` and `revision: null` with the defaults if none is saved; 500 `stored_rules_invalid` if the stored row no longer validates |
 | PUT | `/api/rules/:app` | `{ ruleSet, baseRevision }` (`null` when nothing is saved yet), ≤ 4 MiB; returns the stored rule set with its new revision; 400 `invalid_rules` / `not_a_rule_set` / `unsupported_version` with `issues`, 400 `app_mismatch`; 409 `rules_changed` with `currentRevision` |
 | DELETE | `/api/rules/:app` | 204, back to the defaults; 404 if none is saved |
 
-Security:
-
-* The agent binds to loopback only, and `Host` must be the loopback address.
-* A foreign `Origin` is refused, on REST and on the WebSocket handshake.
-* Every `/api` route except health needs the token. Request bodies must be JSON.
-* Outside `/api` the agent serves the built UI, GET only.
-* Only fixed command templates reach adb, libimobiledevice and devicectl, as argument arrays (never a shell). Package names, bundle IDs, UDIDs and devicectl ids are validated first; the only launch arguments are `-FIRDebugEnabled` and `-FIRDebugDisabled`.
+Security: see *Security model*.
 
 #### WebSocket messages (`packages/event-engine/src/protocol.ts`)
 
@@ -390,7 +475,7 @@ Every message is `{ v: 1, seq, at, type, payload }`. The first message is always
 
 | `type` | When |
 |---|---|
-| `hello` | On connect: protocol version, agent version, agent start time |
+| `hello` | On connect: protocol version, agent version, agent start time, and `recoveredSessions` when this agent closed sessions a previous agent left open |
 | `devices.updated` | When the device list or a device state changes. The agent polls `adb devices`, `idevice_id -l` and `idevicepair validate` every 2 s, only while a browser is connected |
 | `capture.status` | On every capture state change, and at most once a second while counts change |
 | `event.created` | After the event row is committed (it can already be read over REST) |
@@ -398,6 +483,7 @@ Every message is `{ v: 1, seq, at, type, payload }`. The first message is always
 | `parser.warning` | A parser or agent diagnostic with severity warning or error |
 | `agent.error` | For example, the device poll failed |
 | `rules.updated` | A rule set was saved or deleted: `appIdentifier`, `revision`, `updatedAt`, `deleted`. Open pages re-read the rules and recompute their findings |
+| `sessions.deleted` | Sessions were deleted: `ids`, `all` (delete-all), `trigger` (`user`, `bulk`, `retention`, `delete_all`). Open lists re-read; the Live page drops a deleted session |
 
 A client that falls too far behind is disconnected (code 1013); it then reconnects and re-reads over REST.
 
@@ -409,6 +495,135 @@ Not needed for capture: verbose logging alone shows every event in real time. De
 adb shell setprop debug.firebase.analytics.app <package>
 adb shell setprop debug.firebase.analytics.app .none.   # disable
 ```
+
+## Data, retention and deletion
+
+Everything stays in the data directory (`~/.ga4-mobile-debugger`, or `GA4MD_DATA_DIR`), which is private to your user: the directory is 0700 and every file in it 0600. Looser permissions left by an older version are tightened at start, and each change is logged (`data.permissions_fixed`).
+
+```text
+agent.sqlite (+ -wal, -shm)   sessions, events, raw lines, rule sets, settings, retention runs, collector pids
+agent-token                   this launch's API token (removed on a clean stop)
+agent.lock                    { pid, port, startedAt } of the running agent
+logs/agent.log[.1-.5]         application log (see Application logs)
+logs/console.log, launchd.log console output of ga4md start --background / the login item
+backups/agent-v<N>-<time>.sqlite   copy made before a schema upgrade (the last 3 are kept)
+```
+
+**Deleting.** A session that is capturing is never deleted, by any path. The database runs with SQLite `secure_delete` on, so deleted rows are overwritten in the file, and every delete checkpoints the WAL.
+
+* One session: **Delete** on the Sessions page or the Timeline.
+* Several: tick them on the Sessions page (see *Sessions*).
+* **Data & settings → Delete all local data:** type `delete all local data` to confirm. It deletes every session (events, raw lines, rejected events, diagnostics), the device list, the retention history and the pre-migration backups, then runs `VACUUM`, so no deleted raw line is left in the file. Rule sets and log files go only if you tick them. Retention settings are kept. Refused while any capture runs. Files you exported are not touched.
+
+**Retention** (Data & settings → Retention) is **off by default**. Every limit is optional:
+
+* **Age:** delete sessions older than N days. An imported session counts from when it was imported.
+* **Count:** keep the newest N sessions.
+* **Stored capture data:** keep the newest sessions while their total is within N MiB. The total counts raw log text, normalized event JSON and diagnostics, not SQLite overhead, so the database file is larger. The file shrinks only after delete-all, which runs `VACUUM`.
+
+A session is deleted if any limit selects it. Sessions are ranked newest first, and capturing sessions are always kept. They still count towards the limits, and the preview lists them as *kept: capturing*.
+
+* **Preview before every run.** The page previews whatever you type before you save. **Run now…** shows the preview of the saved settings, and runs only after you confirm it. The run sends the ids you saw, and if anything else would be deleted (a capture started or ended, or a session was imported), it is refused with the new preview (409 `retention_preview_changed`).
+* **Automatic runs** (when *Run automatically* is on and at least one limit is set) happen at agent start and every hour.
+* Every run, manual or automatic, is stored with its settings and counts (the page shows the last one) and logged as `retention.run` with `trigger`, `deletedSessions`, `deletedEvents`, `deletedRawLines`, `skippedActive`, `bytesFreed`.
+
+Retention settings are stored in the database (`settings` table, migration 5).
+
+## Restart and recovery
+
+Only one agent runs per data directory: a second one stops with `already_running`. A lock left by an agent that was killed is detected (its pid is gone), replaced, and logged as `agent.lock_stale`.
+
+When the agent was killed or crashed during a capture (SIGKILL, power loss), the next start:
+
+1. **Closes every session it left open** as `aborted`, with end reason `agent_exited_without_stopping`. Its end time is the time of its last stored raw line (its start time if it has none). It adds a warning diagnostic `agent_restart_recovery` that says so. Nothing stored is lost; whatever the phone logged after that point is not in the session. Each one is logged (`recovery.session_closed`).
+2. **Stops the collectors the killed agent left running.** SIGKILL does not reach the agent's children, so an `adb logcat` or `idevicesyslog` it started keeps running. Each collector's pid is recorded (migration 6). At start the agent sends it SIGTERM, then SIGKILL after 2 s, but only if that pid's command line is still that session's collector (`adb -s <serial> logcat …` / `idevicesyslog -u <udid> …`). A pid reused by another program is left alone. Logged as `recovery.collector_stopped`.
+3. **Android:** marks the log-tag restore as pending (`recovery.cleanup_pending`; *Devices* and `/api/capture/status` list it). When the phone is connected, the agent restores `log.tag.FA` / `log.tag.FA-SVC` (`recovery.cleanup_done`). It also reads `debug.firebase.analytics.app` once and logs `recovery.debug_mode_on` if debug mode is on. It reports this and changes nothing.
+4. **iOS:** nothing to restore on the iPhone. The session is closed as above.
+5. Issues a new token. Open pages fetch it and reconnect by themselves, and show a banner: the agent restarted, the token changed, and which sessions were closed (with links).
+
+On a clean stop (Ctrl-C, `ga4md stop`, SIGTERM, logout with the login item), the agent stops every capture, restores the Android tags, closes the database, removes the token file and releases the lock. If that takes more than 20 s, it kills the collectors and exits 1.
+
+## Application logs
+
+`<data dir>/logs/agent.log`: one JSON object per line, `{ ts, level, code, msg, ...fields }`, rotated at 5 MiB with 5 old files kept (`agent.log.1` is the newest of those). The console gets the same entries as readable lines.
+
+```text
+2026-12-03T21:09:01.123Z INFO  capture.state  capture state changed  sessionId=ses_… deviceId=R5CR… platform=android state=running events=3 rawLines=40
+```
+
+* **Read it:** `ga4md logs -n 100`, `ga4md logs -f` (follow), `ga4md logs --json`.
+* **Level:** `GA4MD_LOG_LEVEL=debug|info|warn|error` (default `info`). **Console:** `GA4MD_LOG_CONSOLE=text|json|off`.
+* **Codes:**
+  * agent: `agent.starting`, `agent.listening`, `agent.start_failed`, `agent.stopping`, `agent.stopped`, `agent.shutdown_timeout`, `agent.uncaught_exception`, `agent.lock_stale`;
+  * data dir and database: `data.permissions_fixed`, `db.backup_created`, `db.backups_pruned`, `db.migrated`, `db.compacted`;
+  * recovery: `recovery.session_closed`, `recovery.collector_stopped`, `recovery.cleanup_pending`, `recovery.cleanup_done`, `recovery.cleanup_failed`, `recovery.debug_mode_on`;
+  * captures: `capture.state`, `capture.stopped`, `capture.status_notify_failed`, `ios.app_launched`;
+  * deletion and retention: `sessions.deleted`, `data.deleted_all`, `retention.run`, `retention.failed`, `settings.updated`;
+  * security: `security.request_refused` (at most 20 a minute).
+* **What it never contains:**
+  * the API token: it is scrubbed from every string;
+  * a captured parameter value, a raw device log line or a request body: each code has a fixed list of fields, and any other field is dropped.
+
+  Device ids appear only in capture lifecycle and recovery entries, as on the Devices page. Strings are capped at 500 characters.
+
+**Delete all local data** can also empty the log files.
+
+## Security model
+
+The agent is a local tool for one user. It protects the captured data and the devices from other local users, from web pages open in your browser, and from other programs that might try to drive it.
+
+| Control | How |
+|---|---|
+| Loopback only | Binds `127.0.0.1` only; no source path binds `0.0.0.0` or takes the host from the environment. |
+| Host check (DNS rebinding) | `Host` must be exactly `127.0.0.1:<port>` or `localhost:<port>`; anything else is 403 `bad_host`. |
+| Origin check (CSRF, cross-site WebSocket) | A request or WebSocket handshake with a foreign `Origin` is 403 `bad_origin`. Allowed: the agent's own origins and `GA4MD_ALLOWED_ORIGINS`. |
+| Per-launch token | 32 random bytes, new at every start. It is in `agent-token` (0600) and in the served `index.html` (`Cache-Control: no-store`). It is never in a URL, cookie or `localStorage`. Every `/api` route except `/api/health` needs it (`Authorization: Bearer …`, or the `ga4md.token.<t>` WebSocket subprotocol); otherwise 401. |
+| No CORS | The agent sends no `Access-Control-*` headers, so other origins cannot read responses. |
+| JSON bodies only | A request with a body must be exactly `application/json`, including chunked bodies. Form posts and `text/plain` are 415 `json_required`. |
+| Body limits | 64 KiB by default, 4 MiB for rule sets, 64 MiB for session imports; larger is 413 `too_large`. |
+| Headers | Every response: `nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`, `X-Frame-Options: DENY`, and a CSP (`default-src 'none'; frame-ancestors 'none'`; the UI page allows `'self'` scripts and styles). `/api` responses are `no-store`. |
+| File permissions | Data dir 0700; database, WAL, token, lock, logs and backups 0600. A data dir that is a symlink or owned by another user is refused (`data_dir_unsafe`). |
+| Single instance | `agent.lock`: a second agent would replace the token and close the first one's live sessions. |
+| Device commands | Fixed templates run as argument arrays with `execFile`/`spawn`, never a shell. Serials, UDIDs, devicectl ids, package names and bundle ids are validated first, and none may start with `-`. The only launch arguments are `-FIRDebugEnabled` / `-FIRDebugDisabled`. |
+| Debug mode | Never turned on without an explicit request that acknowledges the production impact. |
+| Captured values | Rendered as text, never HTML. They never reach the application log. |
+| Network | No telemetry, update checks or other outbound connections. |
+
+Not covered: anything running as your own user can read your files, including the token and the database. Use FileVault for data at rest. Exported files contain raw device logs, so redact them before you share them.
+
+## Upgrade and uninstall
+
+**Upgrade:**
+
+```bash
+ga4md stop
+git pull
+pnpm install --frozen-lockfile
+ga4md start        # rebuilds the UI for the new commit
+```
+
+If the database schema changed, the first start of the new version first copies the database to `backups/agent-v<old>-<time>.sqlite` (0600, `VACUUM INTO`, the last 3 kept), then migrates it, and logs `db.backup_created` and `db.migrated`. An older agent refuses a database from a newer one (`db_newer_than_agent`) and leaves it untouched. To go back after a failed upgrade: stop the agent, then copy the backup over `agent.sqlite` and remove `agent.sqlite-wal` / `-shm`.
+
+**Uninstall:**
+
+```bash
+ga4md uninstall          # prints exactly what it would remove and keep; removes nothing
+ga4md uninstall --yes
+```
+
+It stops the agent (captures stop, Android tags are restored), then removes:
+
+* the login item, if installed (unloaded first);
+* `apps/web/dist`;
+* the `node_modules` folders.
+
+It **keeps**:
+
+* **the data directory.** `--delete-data` removes it too, after you type `delete all local data` (or pass `--confirm "delete all local data"`).
+* **the checkout.** Remove it with `rm -rf <checkout>`.
+* **the Homebrew tools.** Remove them with `brew uninstall --cask android-platform-tools` and `brew uninstall libimobiledevice`.
+
+On the phones it changes nothing. If a capture was cut off and the agent cannot run anymore, restore the Android tags by hand: `adb shell setprop log.tag.FA '""'` and the same for `log.tag.FA-SVC`. Debug mode, if you turned it on, stays on until you turn it off (see *Firebase debug mode*).
 
 ### Troubleshooting
 
@@ -428,19 +643,35 @@ adb shell setprop debug.firebase.analytics.app .none.   # disable
 | capture state `device_disconnected` | Reconnect the cable. The collector resumes where it stopped, without duplicates. |
 | `failed` with `collector_failed` | logcat exited repeatedly; see `stderrTail` in `/api/capture/status`. Tags are restored anyway. |
 | tags left VERBOSE (agent killed with SIGKILL) | Restored automatically on the next agent start when the device is connected, or run `adb shell setprop log.tag.FA '""'` and the same for `log.tag.FA-SVC`. |
-| UI: *Token refused* | The agent was restarted and has a new token. Reload the page. |
-| UI: *Agent offline* | Start it (`pnpm dev` or `pnpm agent`). The page retries every 0.5–10 s. |
+| UI: banner *The agent restarted … with a new token* | Expected after a restart: the page fetched the new token and reconnected. If it lists closed sessions, see *Restart and recovery*. |
+| UI: *Token refused* | The page could not get the new token from the agent (for example the UI is served by another process). Reload the page. |
+| UI: *Agent offline* | Start it (`ga4md start`, `pnpm dev` or `pnpm agent`). The page retries every 0.5–10 s. |
 | UI: `bad_origin` (403) when running Vite on its own | Use `pnpm dev`, or start the agent with `GA4MD_ALLOWED_ORIGINS=http://127.0.0.1:5173`. |
 | UI: blank page at :4173 saying *web UI is not built* | Run `pnpm build:web`, or use `pnpm dev` and open :5173. |
 | UI: "N older events … not loaded" | The Live page keeps the newest 1000 events. Follow the link to the Session Timeline, which reads every stored event. |
-| UI: *Token refused* right after you started the agent again | The page still has the old token. Reload it. |
 | Import: *already in the local history* | That session is stored already. Open it, or choose **Import as a copy**. |
 | Import: ids already stored in another session (`id_conflict`) | Choose **Import as a copy**. |
 | Import: *not a session export* | The file is an event export or another JSON file. Only `ga4md.session` files import. |
 | Import: `unsupported_version` | The file was made by a newer version of this tool. |
 | Import: `invalid_export` / `inconsistent_export` | The file was edited or truncated. The message lists the first problems found. Nothing was stored. |
 | Import: `too_large` (413) | The file is over 64 MiB. |
-| Delete refused: `session_active` | Stop the capture first. |
+| Delete refused: `session_active` (also for **Delete selected**) | One of the sessions is capturing. Stop that capture first; nothing was deleted. |
+| Delete: `not_found` with `missingSessionIds` | Another tab or a retention run deleted them already; nothing was deleted. Reload the list. |
+| Delete all: `captures_running` (409) | Stop every capture first; nothing was deleted. |
+| Retention: `retention_preview_changed` (409) | A capture started or ended, or sessions were added or deleted, after your preview. Nothing was deleted. Review the new preview and confirm again. |
+| Retention: *Automatic runs need at least one limit* | Set an age, count or size limit, or turn *Run automatically* off. |
+| Start: `already_running` | Another agent uses this data dir (`ga4md status`). Stop it (`ga4md stop`), or use another `GA4MD_DATA_DIR`. |
+| Start: `port_in_use` | Another program listens on the port: `lsof -nP -iTCP:4173 -sTCP:LISTEN`. Stop it, or `GA4MD_PORT=<port> ga4md start`. |
+| Start: `invalid_port` | `GA4MD_PORT` must be a number from 1 to 65535, and not a port browsers refuse to open (the Fetch standard's blocked ports, such as 4190, 5060, 6000, 6665–6669, 10080): the UI could not reach the agent there. 4180 is fine. |
+| Start: `data_dir_unsafe` | The data dir is a symlink, not a directory, or owned by another user. Point `GA4MD_DATA_DIR` at a real directory you own. |
+| Start: `db_newer_than_agent` | The database was upgraded by a newer version. Update this checkout, or use another `GA4MD_DATA_DIR`. The file was not changed. |
+| Start: `lock_failed` | The lock file could not be created. Check the data dir's owner and permissions (`ga4md doctor`). |
+| Shim: `node_too_old` / `node_missing` | Install Node 25+ (`brew install node`, or `nvm install 25`). `GA4MD_NODE=/path/to/node` picks a specific one. |
+| API: `json_required` (415) | Send the body as `Content-Type: application/json`. |
+| API: `too_large` (413) | Bodies are limited to 64 KiB (4 MiB for rule sets, 64 MiB for imports). |
+| API: `bad_host` / `bad_origin` (403) | Use `http://127.0.0.1:<port>`. For another UI origin, set `GA4MD_ALLOWED_ORIGINS`. |
+| Login item does not start the agent | `ga4md login-item status`, then read `<data dir>/logs/launchd.log`. After moving the checkout or changing Node, reinstall it (`ga4md login-item remove`, then `install`). |
+| `ga4md start --background` says the agent did not come up | It prints the end of `<data dir>/logs/console.log`, which has the start error and its fix. |
 | CSV opens with values turned into formulas or numbers | Import the CSV as text in the spreadsheet; the file holds the exact logged text. |
 | No startup events after Start capture | The phone was locked, so the relaunch was paused. Unlock it, stop, and start again. |
 | QA Rules: *changed elsewhere* / save refused (409 `rules_changed`) | Someone saved the rules after you loaded them (another tab, or the API). Copy your edit, click **Reload saved rules**, and apply it again. |
@@ -467,6 +698,8 @@ adb shell setprop debug.firebase.analytics.app .none.   # disable
 * The duplicate check is a heuristic: it warns, it never fails, and it cannot tell an intentional repeat from an accidental one. On the Live page it sees only the loaded events.
 * Rejected events (refused by the SDK, e.g. an invalid name) have no QA results; they are shown with the SDK's reason.
 * Rule revisions restart at 1 after the rules are deleted and saved again.
+* Packaging is macOS only and runs from the source checkout. It is not signed or notarized, and there is no auto-update.
+* Retention's size limit counts stored capture data, not the database file. The file shrinks only after **Delete all local data**, which runs `VACUUM`.
 * At a short window height, the Session Timeline's header and diagnostics leave little room for the list; make the window taller.
 
 ## Fixtures

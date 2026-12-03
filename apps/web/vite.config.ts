@@ -48,5 +48,20 @@ export default defineConfig({
     },
   },
   preview: { host: "127.0.0.1", cors: false },
-  build: { outDir: "dist", emptyOutDir: true, sourcemap: true },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    sourcemap: true,
+    // React and zod in their own chunks (cached across UI changes); keeps every chunk under Vite's 500 kB warning.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: "zod", test: /node_modules[\\/]zod[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
 });

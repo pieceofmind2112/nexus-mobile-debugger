@@ -30,15 +30,17 @@ export class AdbNotFoundError extends Error {
   readonly code = "adb_missing";
 }
 
-/** Finds adb: $GA4MD_ADB, then $PATH, then the usual install locations. */
-export function locateAdb(env: NodeJS.ProcessEnv = process.env): string | null {
+/**
+ * Finds adb: $GA4MD_ADB, then $PATH, then the usual install locations
+ * (`fallbacks: false` skips those; the preflight tests use it).
+ */
+export function locateAdb(env: NodeJS.ProcessEnv = process.env, fallbacks = true): string | null {
   const candidates = [
     env.GA4MD_ADB,
     ...(env.PATH ?? "").split(delimiter).filter(Boolean).map((d) => join(d, "adb")),
-    "/opt/homebrew/bin/adb",
-    "/usr/local/bin/adb",
-    env.ANDROID_HOME && join(env.ANDROID_HOME, "platform-tools", "adb"),
-    join(homedir(), "Library", "Android", "sdk", "platform-tools", "adb"),
+    ...(fallbacks
+      ? ["/opt/homebrew/bin/adb", "/usr/local/bin/adb", env.ANDROID_HOME && join(env.ANDROID_HOME, "platform-tools", "adb"), join(homedir(), "Library", "Android", "sdk", "platform-tools", "adb")]
+      : []),
   ].filter((p): p is string => !!p);
   for (const p of candidates) {
     try {

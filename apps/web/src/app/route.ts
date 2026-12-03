@@ -5,7 +5,8 @@ export type Route =
   | { page: "sessions" }
   | { page: "session"; sessionId: string; eventId: string | null }
   | { page: "event"; eventId: string }
-  | { page: "rules"; app: string | null };
+  | { page: "rules"; app: string | null }
+  | { page: "settings" };
 
 const ID = "([A-Za-z0-9_-]{1,100})";
 /** An app package name (checked again by the agent). */
@@ -16,6 +17,7 @@ export function parseRoute(hash: string): Route {
   if (h === "/live") return { page: "live" };
   if (h === "/sessions") return { page: "sessions" };
   if (h === "/rules") return { page: "rules", app: null };
+  if (h === "/settings") return { page: "settings" };
   const r = new RegExp(`^/rules/${APP}$`).exec(h);
   if (r) return { page: "rules", app: r[1] };
   let m = new RegExp(`^/sessions/${ID}(?:/events/${ID})?$`).exec(h);
@@ -32,9 +34,10 @@ export const href = {
   session: (id: string, eventId?: string | null) => `#/sessions/${encodeURIComponent(id)}${eventId ? `/events/${encodeURIComponent(eventId)}` : ""}`,
   event: (id: string) => `#/events/${encodeURIComponent(id)}`,
   rules: (app?: string | null) => (app ? `#/rules/${encodeURIComponent(app)}` : "#/rules"),
+  settings: () => "#/settings",
 };
 
 /** Nav highlighting: a session's timeline and an event page belong to Sessions. */
-export function navSection(r: Route): "devices" | "live" | "sessions" | "rules" {
+export function navSection(r: Route): "devices" | "live" | "sessions" | "rules" | "settings" {
   return r.page === "session" || r.page === "event" || r.page === "sessions" ? "sessions" : r.page;
 }
