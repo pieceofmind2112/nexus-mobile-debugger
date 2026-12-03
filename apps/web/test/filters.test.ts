@@ -34,7 +34,7 @@ describe("filters", () => {
   });
 
   test("filters combine, keep order, and do not copy when inactive", () => {
-    const r = filterIds(allIds, byId, { search: "view", eventName: "screen_view", status: "clean" });
+    const r = filterIds(allIds, byId, { search: "view", eventName: "screen_view", status: "clean", qa: "any" });
     expect(r).toEqual(allIds.filter((id) => byId.get(id)!.eventName === "screen_view"));
     expect(isFiltering(noFilters)).toBe(false);
   });

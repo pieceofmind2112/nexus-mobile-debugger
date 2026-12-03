@@ -11,9 +11,12 @@ import {
   DeviceListingSchema,
   EventDetailSchema,
   EventPageSchema,
+  FindingsResponseSchema,
   HealthSchema,
   ImportResultSchema,
   RejectedEventListSchema,
+  RuleSetListSchema,
+  StoredRuleSetSchema,
   SessionDetailSchema,
   SessionDiagnosticListSchema,
   SessionExportSchema,
@@ -46,7 +49,7 @@ export function createApi(token: string, fetchImpl: typeof fetch = (...a) => fet
    * rather than the schema's output (which lists object keys in schema order).
    * Used where the exact stored JSON matters: the event's JSON view and exports.
    */
-  async function call<T>(schema: Parser<T> | null, method: "GET" | "POST" | "DELETE", path: string, body?: unknown, opts: { original?: boolean } = {}): Promise<T> {
+  async function call<T>(schema: Parser<T> | null, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, opts: { original?: boolean } = {}): Promise<T> {
     let res: Response;
     const raw = typeof body === "object" && body !== null && "json" in body && typeof (body as { json: unknown }).json === "string" ? (body as { json: string }).json : null;
     try {
@@ -82,6 +85,7 @@ export function createApi(token: string, fetchImpl: typeof fetch = (...a) => fet
 
   const dev = (id: string) => `/api/devices/${encodeURIComponent(id)}`;
   const ses = (id: string) => `/api/sessions/${encodeURIComponent(id)}`;
+  const rules = (app: string) => `/api/rules/${encodeURIComponent(app)}`;
 
   return {
     devices: () => call(DeviceListingSchema, "GET", "/api/devices"),
@@ -99,6 +103,15 @@ export function createApi(token: string, fetchImpl: typeof fetch = (...a) => fet
     /** `fileText`: the export file exactly as read from disk; the agent validates it. */
     importSession: (fileText: string, asCopy: boolean) => call(ImportResultSchema, "POST", `/api/sessions/import${asCopy ? "?as=copy" : ""}`, { json: fileText }),
     deleteSession: (sessionId: string) => call<void>(null, "DELETE", ses(sessionId)),
+    /** QA rules of an app; the defaults (`stored: false`) when it has none. */
+    rules: (app: string) => call(StoredRuleSetSchema, "GET", rules(app)),
+    ruleSets: () => call(RuleSetListSchema, "GET", "/api/rules"),
+    /** `baseRevision`: the revision being replaced (null: none saved yet). 409 `rules_changed` if it is stale. */
+    saveRules: (app: string, ruleSet: unknown, baseRevision: number | null) => call(StoredRuleSetSchema, "PUT", rules(app), { ruleSet, baseRevision }),
+    deleteRules: (app: string) => call<void>(null, "DELETE", rules(app)),
+    /** Every QA result of the session, computed by the agent with the app's current rules; `eventId` narrows to one event. */
+    findings: (sessionId: string, eventId?: string) =>
+      call(FindingsResponseSchema, "GET", `${ses(sessionId)}/findings${eventId ? `?eventId=${encodeURIComponent(eventId)}` : ""}`),
     startCapture: (deviceId: string, packageName: string, relaunch: boolean) =>
       call(StartCaptureResponseSchema, "POST", `${dev(deviceId)}/capture/start`, { packageName, relaunch }),
     stopCapture: (deviceId: string) => call(StopCaptureResponseSchema, "POST", `${dev(deviceId)}/capture/stop`, {}),

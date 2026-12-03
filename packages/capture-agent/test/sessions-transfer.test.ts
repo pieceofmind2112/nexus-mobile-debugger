@@ -107,7 +107,9 @@ describe("export", () => {
     expect(SessionExportSchema.safeParse(exported).success).toBe(true);
     expect(checkSessionExport(exported).ok).toBe(true);
     const listed = SessionListSchema.parse((await get("/api/sessions")).json()).sessions[0];
-    expect(exported).toMatchObject({ format: "ga4md.session", formatVersion: 1, eventModelVersion: 1, redaction: null, parserVersions: { android: "1.0.0" } });
+    expect(exported).toMatchObject({ format: "ga4md.session", formatVersion: 2, eventModelVersion: 1, redaction: null, parserVersions: { android: "1.0.0" } });
+    // No rules saved for the app: the defaults (duplicate heuristic only) were used.
+    expect(exported.qa).toMatchObject({ engineVersion: "1.0.0", rulesFormatVersion: 1, ruleSetRevision: null, ruleSet: { appIdentifier: PKG, events: [] } });
     expect(exported.rawRecords).toHaveLength(listed.raw_count);
     expect(exported.events).toHaveLength(26);
     expect(exported.rejectedEvents).toHaveLength(1);
@@ -176,7 +178,9 @@ describe("import (reopen locally)", () => {
     // And exporting again gives the same file, apart from when it was made and the import mark.
     const again = (await get(`/api/sessions/${sessionId}/export`)).json() as SessionExport;
     expect(again.session.imported_at).not.toBeNull();
-    expect({ ...again, exportedAt: "", session: { ...again.session, imported_at: null } }).toEqual({ ...exported, exportedAt: "" });
+    // The qa section is recomputed at export time (same rules here, so only computedAt differs).
+    const noTimes = (x: SessionExport) => ({ ...x, exportedAt: "", qa: x.qa ? { ...x.qa, computedAt: "" } : undefined });
+    expect(noTimes({ ...again, session: { ...again.session, imported_at: null } })).toEqual(noTimes(exported));
   });
 
   test("a file exported mid-capture is stored ended, never as an active capture, and never with a pending cleanup", async () => {

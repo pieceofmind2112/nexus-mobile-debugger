@@ -16,11 +16,20 @@
  */
 import { z } from "zod";
 import { AppIdentifierSchema, EVENT_MODEL_VERSION, jsonDepth, NormalizedEventSchema, PlatformSchema, type NormalizedEvent } from "./schemas.ts";
+import { RULES_FORMAT_VERSION, RuleSetSchema, type RuleSet } from "./qa/rules.ts";
+import type { QaResult, QaSummary } from "./qa/evaluate.ts";
 
 export const SESSION_EXPORT_FORMAT = "ga4md.session";
 export const EVENT_EXPORT_FORMAT = "ga4md.event";
-/** Bump on any incompatible change to the export files. */
-export const EXPORT_FORMAT_VERSION = 1;
+/**
+ * Bump on any incompatible change to the export files.
+ *  - 1: Milestone 3.
+ *  - 2: adds the optional `qa` section (rule set used and QA findings). Events
+ *    and everything else are unchanged, so version 1 files still import.
+ */
+export const EXPORT_FORMAT_VERSION = 2;
+/** Versions an import accepts. */
+export const IMPORTABLE_FORMAT_VERSIONS: readonly number[] = [1, 2];
 
 /** Limits for an import. The agent's body limit (64 MiB) bounds the total as well. */
 export const IMPORT_LIMITS = {
@@ -33,6 +42,7 @@ export const IMPORT_LIMITS = {
   textChars: 64 * 1024,
   /** Deepest allowed nesting anywhere in the file (the envelope itself uses about 8). */
   jsonDepth: 64,
+  qaFindings: 2_000_000,
 } as const;
 
 const SESSION_STATUSES = ["starting", "running", "device_disconnected", "restarting", "stopping", "stopped", "failed", "aborted"] as const;
@@ -150,8 +160,91 @@ export const RedactionInfoSchema = z
   .strict();
 export type RedactionInfo = z.infer<typeof RedactionInfoSchema>;
 
+// --- QA section (formatVersion 2) ----------------------------------------------
+
+const QaTargetSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("event") }).strict(),
+  z.object({ kind: z.literal("parameter"), name: text(1024), index: z.number().int().min(0).nullable() }).strict(),
+  z.object({ kind: z.literal("item"), parameter: text(1024), index: z.number().int().min(0), path: text(4096) }).strict(),
+]);
+
+export const QaResultSchema = z
+  .object({
+    id: text(8192),
+    eventId: text(128),
+    eventName: text(1024),
+    check: z.enum(["required", "type", "text_format", "allowed_values", "event_name", "items_structure", "duplicate"]),
+    status: z.enum(["pass", "fail", "warning", "not_checkable"]),
+    heuristic: z.boolean(),
+    rulePath: text(4096),
+    ruleLabel: text(4096),
+    target: QaTargetSchema,
+    message: text(),
+    /** Allowed-value lists can be long (up to 1000 values of 1000 characters). */
+    expected: text(1_100_000).optional(),
+    relatedEventIds: z.array(text(128)).max(IMPORT_LIMITS.events).optional(),
+  })
+  .strict();
+
+export const QaSummarySchema = z
+  .object({
+    events: z.number().int().min(0),
+    eventsWithFindings: z.number().int().min(0),
+    pass: z.number().int().min(0),
+    fail: z.number().int().min(0),
+    warning: z.number().int().min(0),
+    not_checkable: z.number().int().min(0),
+  })
+  .strict();
+
+const qaCommon = {
+  /** QA_ENGINE_VERSION that computed the results. */
+  engineVersion: text(32),
+  rulesFormatVersion: z.literal(RULES_FORMAT_VERSION),
+  computedAt: IsoSchema,
+  /** The rule set the results were computed with (the app's stored set, or the defaults). */
+  ruleSet: RuleSetSchema,
+  /** Stored revision of that rule set; null when the app had no stored rules (defaults). */
+  ruleSetRevision: z.number().int().min(1).nullable(),
+};
+
+/**
+ * Session export: the findings (every result that is not a pass) and counts
+ * of all results. Computed when the file was exported; an import validates
+ * this section but does not trust or store it (findings are recomputed with
+ * the importing machine's rules).
+ */
+export const SessionQaSchema = z
+  .object({ ...qaCommon, summary: QaSummarySchema, findings: z.array(QaResultSchema).max(IMPORT_LIMITS.qaFindings) })
+  .strict();
+export type SessionQa = z.infer<typeof SessionQaSchema>;
+
+/** Event export: every result for the event, passes included. */
+export const EventQaSchema = z.object({ ...qaCommon, results: z.array(QaResultSchema).max(100_000) }).strict();
+export type EventQa = z.infer<typeof EventQaSchema>;
+
+export interface QaSnapshot {
+  engineVersion: string;
+  computedAt: string;
+  ruleSet: RuleSet;
+  ruleSetRevision: number | null;
+}
+
+export function buildSessionQa(snap: QaSnapshot, results: readonly QaResult[], summary: QaSummary): SessionQa {
+  return { ...snapToQa(snap), summary, findings: results.filter((r) => r.status !== "pass") };
+}
+
+export function buildEventQa(snap: QaSnapshot, results: readonly QaResult[]): EventQa {
+  return { ...snapToQa(snap), results: [...results] };
+}
+
+function snapToQa(s: QaSnapshot) {
+  return { engineVersion: s.engineVersion, rulesFormatVersion: RULES_FORMAT_VERSION, computedAt: s.computedAt, ruleSet: s.ruleSet, ruleSetRevision: s.ruleSetRevision };
+}
+
 const envelope = {
-  formatVersion: z.literal(EXPORT_FORMAT_VERSION),
+  /** Exports write EXPORT_FORMAT_VERSION; imports accept IMPORTABLE_FORMAT_VERSIONS. */
+  formatVersion: z.union([z.literal(1), z.literal(2)]),
   eventModelVersion: z.literal(EVENT_MODEL_VERSION),
   exportedAt: IsoSchema,
   agentVersion: text(64),
@@ -171,8 +264,13 @@ export const SessionExportSchema = z
     events: z.array(ExportedEventSchema).max(IMPORT_LIMITS.events),
     rejectedEvents: z.array(ExportedRejectedSchema).max(IMPORT_LIMITS.rejectedEvents),
     diagnostics: z.array(ExportedDiagnosticSchema).max(IMPORT_LIMITS.diagnostics),
+    /** formatVersion 2 only. */
+    qa: SessionQaSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((x, ctx) => {
+    if (x.formatVersion === 1 && x.qa !== undefined) ctx.addIssue({ code: "custom", path: ["qa"], message: "formatVersion 1 files have no qa section" });
+  });
 export type SessionExport = z.infer<typeof SessionExportSchema>;
 
 export const EvidenceLineSchema = z.object({
@@ -191,6 +289,8 @@ export const EventExportSchema = z
     ...envelope,
     event: NormalizedEventSchema,
     evidence: z.array(EvidenceLineSchema.strict()),
+    /** formatVersion 2: QA results for this event. Absent when none were computed. */
+    qa: EventQaSchema.optional(),
   })
   .strict();
 export type EventExport = z.infer<typeof EventExportSchema>;
@@ -201,7 +301,7 @@ export interface ExportMeta {
   parserVersions: { android: string; ios: string };
 }
 
-export function buildEventExport(event: NormalizedEvent, evidence: readonly EvidenceLine[], meta: ExportMeta): EventExport {
+export function buildEventExport(event: NormalizedEvent, evidence: readonly EvidenceLine[], meta: ExportMeta, qa?: EventQa): EventExport {
   return {
     format: EVENT_EXPORT_FORMAT,
     formatVersion: EXPORT_FORMAT_VERSION,
@@ -212,6 +312,7 @@ export function buildEventExport(event: NormalizedEvent, evidence: readonly Evid
     redaction: null,
     event,
     evidence: evidence.map((l) => ({ rawRecordId: l.rawRecordId, role: l.role, rawText: l.rawText, receivedAt: l.receivedAt, parseStatus: l.parseStatus })),
+    ...(qa ? { qa } : {}),
   };
 }
 
@@ -243,8 +344,12 @@ export function checkSessionExport(data: unknown): SessionExportCheck {
     const hint = head.format === EVENT_EXPORT_FORMAT ? " (this is a single-event export; only session exports can be imported)" : "";
     return { ok: false, code: "not_a_session_export", issues: [`format is ${JSON.stringify(head.format)}, expected "${SESSION_EXPORT_FORMAT}"${hint}`] };
   }
-  if (head.formatVersion !== EXPORT_FORMAT_VERSION) {
-    return { ok: false, code: "unsupported_version", issues: [`formatVersion ${JSON.stringify(head.formatVersion)} is not supported (this agent reads ${EXPORT_FORMAT_VERSION})`] };
+  if (typeof head.formatVersion !== "number" || !IMPORTABLE_FORMAT_VERSIONS.includes(head.formatVersion)) {
+    return {
+      ok: false,
+      code: "unsupported_version",
+      issues: [`formatVersion ${JSON.stringify(head.formatVersion)} is not supported (this agent reads ${IMPORTABLE_FORMAT_VERSIONS.join(" and ")})`],
+    };
   }
   if (head.eventModelVersion !== EVENT_MODEL_VERSION) {
     return { ok: false, code: "unsupported_version", issues: [`eventModelVersion ${JSON.stringify(head.eventModelVersion)} is not supported (this agent reads ${EVENT_MODEL_VERSION})`] };
@@ -306,6 +411,15 @@ export function checkSessionExport(data: unknown): SessionExportCheck {
   for (const d of x.diagnostics) {
     unique(d.id);
     missing(d.rawRecordIds, `diagnostic ${d.id}`);
+  }
+  if (x.qa) {
+    if (x.qa.ruleSet.appIdentifier !== s.app_identifier) issues.push(`qa.ruleSet is for ${x.qa.ruleSet.appIdentifier}, but the session is ${s.app_identifier}`);
+    const eventIds = new Set(x.events.map((e) => e.event.id));
+    for (const [i, f] of x.qa.findings.entries()) {
+      if (!eventIds.has(f.eventId)) issues.push(`qa.findings[${i}] refers to event ${f.eventId}, which the file does not contain`);
+      for (const r of f.relatedEventIds ?? []) if (!eventIds.has(r)) issues.push(`qa.findings[${i}] refers to related event ${r}, which the file does not contain`);
+      if (issues.length > 50) break;
+    }
   }
   if (issues.length > 0) return { ok: false, code: "inconsistent_export", issues: issues.slice(0, 20) };
   return { ok: true, value: x };

@@ -69,7 +69,7 @@ describe("search within a session", () => {
   test("rejected events and diagnostics are searchable and can be hidden", () => {
     expect(filterTimeline(t.items, { ...defaultTimelineFilter, query: "will not be logged" }).map((i) => i.kind)).toEqual(["rejected"]);
     expect(itemMatches(t.items.find((i) => i.kind === "rejected")!, "will not be logged")).toBe(true);
-    expect(filterTimeline(t.items, { query: "", showRejected: false, showDiagnostics: false }).every((i) => i.kind === "event")).toBe(true);
+    expect(filterTimeline(t.items, { query: "", showRejected: false, showDiagnostics: false, qa: "any" }).every((i) => i.kind === "event")).toBe(true);
   });
 
   test("matchingParams marks which parameters matched", () => {

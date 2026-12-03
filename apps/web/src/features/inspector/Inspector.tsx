@@ -4,8 +4,8 @@
  * always on screen; types stay as stated (or "unknown").
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import type { EvidenceLine, JsonValue, NormalizedEvent } from "@ga4md/event-engine/protocol";
-import { useApi } from "../../app/context.tsx";
+import type { EvidenceLine, JsonValue, NormalizedEvent, QaResult } from "@ga4md/event-engine/protocol";
+import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { CopyButton } from "../../components/CopyButton.tsx";
 import { Badge, Button } from "../../components/ui.tsx";
@@ -13,6 +13,8 @@ import { createStore } from "../../lib/store.ts";
 import { ExportDialog } from "../export/ExportDialog.tsx";
 import { deviceTime } from "../live-events/format.ts";
 import { JsonTree } from "./JsonTree.tsx";
+import { failingItemRows, resultsForParam } from "../qa/model.ts";
+import { QaParamMarks, QaSection, type EventQaState } from "../qa/QaViews.tsx";
 import {
   ATTRIBUTION_NOTES,
   confidenceTone,
@@ -43,7 +45,23 @@ const viewStore = createStore<View>("table");
 
 type Detail = { id: string } & ({ state: "error"; message: string } | { state: "ok"; event: NormalizedEvent; evidence: EvidenceLine[] });
 
-export function Inspector({ eventId, liveEvent = null, showOpenLink = true }: { eventId: string | null; liveEvent?: NormalizedEvent | null; showOpenLink?: boolean }) {
+/**
+ * `qa`: the event's QA results as the list beside it computed them (Live
+ * stream, Timeline). Without it (the event's own page) the agent computes them.
+ */
+export function Inspector({
+  eventId,
+  liveEvent = null,
+  showOpenLink = true,
+  qa,
+  onSelectEvent,
+}: {
+  eventId: string | null;
+  liveEvent?: NormalizedEvent | null;
+  showOpenLink?: boolean;
+  qa?: EventQaState;
+  onSelectEvent?: (id: string) => void;
+}) {
   const api = useApi();
   const [fetched, setFetched] = useState<Detail | null>(null);
 
@@ -81,10 +99,44 @@ export function Inspector({ eventId, liveEvent = null, showOpenLink = true }: { 
   }
   const event = detail?.state === "ok" ? detail.event : liveEvent;
   if (!event) return <p className="p-4 text-neutral-500">Loading event…</p>;
-  return <InspectorBody event={event} evidence={detail?.state === "ok" ? detail.evidence : null} showOpenLink={showOpenLink} />;
+  return <InspectorBody event={event} evidence={detail?.state === "ok" ? detail.evidence : null} showOpenLink={showOpenLink} qa={qa} onSelectEvent={onSelectEvent} />;
 }
 
-function InspectorBody({ event: e, evidence, showOpenLink }: { event: NormalizedEvent; evidence: EvidenceLine[] | null; showOpenLink: boolean }) {
+/** The event's QA results computed by the agent over its whole session (used where no list computed them). */
+function useAgentQa(e: NormalizedEvent, skip: boolean): EventQaState {
+  const api = useApi();
+  const changed = useApp((s) => s.rulesChangedAt[e.app.packageName] ?? null);
+  const [qa, setQa] = useState<{ key: string; value: EventQaState } | null>(null);
+  const key = `${e.sessionId}|${e.id}|${changed ?? ""}`;
+  useEffect(() => {
+    if (skip) return;
+    let live = true;
+    api.findings(e.sessionId, e.id).then(
+      (f) =>
+        live &&
+        setQa({
+          key,
+          value: {
+            state: "ok",
+            results: f.results,
+            rules: { appIdentifier: f.appIdentifier, stored: f.ruleSetStored, revision: f.ruleSetRevision },
+            note: `Computed by the agent over all ${f.eventCount} stored events of this session.`,
+          },
+        }),
+      (err: unknown) => live && setQa({ key, value: { state: "error", message: err instanceof Error ? err.message : String(err) } }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, e.sessionId, e.id, key, skip]);
+  return qa && qa.key === key ? qa.value : { state: "loading" };
+}
+
+function InspectorBody(props: { event: NormalizedEvent; evidence: EvidenceLine[] | null; showOpenLink: boolean; qa?: EventQaState; onSelectEvent?: (id: string) => void }) {
+  const { event: e, evidence, showOpenLink, onSelectEvent } = props;
+  const agentQa = useAgentQa(e, props.qa !== undefined);
+  const qa = props.qa ?? agentQa;
+  const qaResults: QaResult[] = qa.state === "ok" ? qa.results : [];
   const view = useSyncExternalStore(viewStore.subscribe, viewStore.get);
   const rows = useMemo(() => paramRows(e), [e]);
   const items = useMemo(() => itemsView(e), [e]);
@@ -141,14 +193,16 @@ function InspectorBody({ event: e, evidence, showOpenLink }: { event: Normalized
         ))}
       </div>
 
-      {view === "table" && <ParamTable rows={rows} checks={checks} event={e} />}
+      <QaSection qa={qa} event={e} onSelectEvent={onSelectEvent} />
+
+      {view === "table" && <ParamTable rows={rows} checks={checks} event={e} qa={qaResults} />}
       {view === "compare" && <Compare event={e} rows={rows} checks={checks} evidence={evidence} focus={focusParam} onFocus={setFocusParam} />}
       {view === "tree" && <JsonTree value={e as unknown as JsonValue} rootLabel="event" initialDepth={2} />}
       {view === "json" && (
         <pre className="overflow-x-auto rounded border border-neutral-800 bg-black/30 p-2 font-mono text-[11.5px] whitespace-pre-wrap text-neutral-200">{eventJson(e)}</pre>
       )}
 
-      {items && <Items items={items} />}
+      {items && <Items items={items} failing={failingItemRows(qaResults, items.paramIndex)} />}
       {view !== "compare" && <Evidence event={e} evidence={evidence} />}
 
       <p className="rounded border border-neutral-800 px-2 py-1.5 text-[11px] text-neutral-500">
@@ -217,7 +271,7 @@ const CHECK_BADGE: Record<RawCheck, { text: string; tone: "ok" | "warn" | "neutr
   not_checked: { text: "", tone: "neutral", title: "" },
 };
 
-function ParamTable({ rows, checks, event }: { rows: ParamRow[]; checks: RawCheck[]; event: NormalizedEvent }) {
+function ParamTable({ rows, checks, event, qa }: { rows: ParamRow[]; checks: RawCheck[]; event: NormalizedEvent; qa: readonly QaResult[] }) {
   if (rows.length === 0) return <p className="text-neutral-500">No parameters were logged.</p>;
   return (
     <section aria-label="Parameters">
@@ -265,6 +319,7 @@ function ParamTable({ rows, checks, event }: { rows: ParamRow[]; checks: RawChec
                     </Badge>
                   </span>
                 )}
+                <QaParamMarks results={resultsForParam(qa, p.index)} />
               </td>
               <td className="py-1 text-right">
                 <Badge tone={p.type === "unknown" ? "neutral" : "info"} title={typeNote(p)}>
@@ -361,7 +416,7 @@ function Compare(props: { event: NormalizedEvent; rows: ParamRow[]; checks: RawC
   );
 }
 
-function Items({ items }: { items: ItemsView }) {
+function Items({ items, failing }: { items: ItemsView; failing: ReadonlySet<number> }) {
   return (
     <section aria-label="Ecommerce items">
       <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">items ({items.rows.length})</h3>
@@ -379,8 +434,11 @@ function Items({ items }: { items: ItemsView }) {
           </thead>
           <tbody>
             {items.rows.map((r, i) => (
-              <tr key={i} className="border-b border-neutral-900 align-top">
-                <td className="py-1 pr-3 text-neutral-500">{i}</td>
+              <tr key={i} className={`border-b border-neutral-900 align-top ${failing.has(i) ? "bg-red-950/30" : ""}`}>
+                <td className="py-1 pr-3 text-neutral-500" title={failing.has(i) ? "A QA rule failed on this item (see QA checks)" : undefined}>
+                  {failing.has(i) ? "✕ " : ""}
+                  {i}
+                </td>
                 {r.map((c, j) => (
                   <td key={j} className="py-1 pr-3 font-mono break-all whitespace-pre-wrap">
                     {c === null ? <span className="text-neutral-700">—</span> : <span title={c.kind}>{c.text}</span>}

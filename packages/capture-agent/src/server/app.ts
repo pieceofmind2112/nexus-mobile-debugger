@@ -27,6 +27,7 @@ import {
   AppIdentifierSchema,
   IOS_PARSER_VERSION,
   PROTOCOL_VERSION,
+  PutRuleSetBodySchema,
   injectTokenMeta,
   WS_PATH,
   WS_SUBPROTOCOL,
@@ -38,6 +39,7 @@ import type { Repository, SessionListRow } from "../db/repository.ts";
 import { CaptureError } from "../services/android-capture.ts";
 import { DEBUG_MODE_DESCRIPTION, type CaptureManager } from "../services/capture-manager.ts";
 import { exportSession, importSession, TransferError } from "../services/session-transfer.ts";
+import { RulesError, saveRuleSet, sessionFindings, storedRuleSet } from "../services/qa.ts";
 import { AgentBus, WsHub } from "./ws-hub.ts";
 
 export const AGENT_VERSION = "0.1.0";
@@ -69,6 +71,8 @@ const EnableDebugBody = z
     acknowledgeProductionImpact: z.literal(true),
   })
   .strict();
+/** Rule sets: 500 event rules with long allowed-value lists fit easily. */
+export const RULES_BODY_LIMIT = 4 * 1024 * 1024;
 /** Session export files hold every raw log line, so imports get a body limit of their own. */
 export const IMPORT_BODY_LIMIT = 64 * 1024 * 1024;
 const SessionPaging = z.object({
@@ -107,8 +111,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       }),
     };
   };
+  const bus = deps.bus ?? new AgentBus();
   const hub = new WsHub({
-    bus: deps.bus ?? new AgentBus(),
+    bus,
     agentVersion: AGENT_VERSION,
     agentStartedAt: startedAt,
     status: () => deps.manager.status(),
@@ -141,7 +146,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     if (given.length !== token.length || !timingSafeEqual(given, token)) {
       return fail(reply, 401, "unauthorized", "missing or invalid agent token (see the token file path printed at agent start)");
     }
-    if ((req.method === "POST" || req.method === "DELETE") && req.headers["content-length"] && !String(req.headers["content-type"]).startsWith("application/json")) {
+    if ((req.method === "POST" || req.method === "PUT" || req.method === "DELETE") && req.headers["content-length"] && !String(req.headers["content-type"]).startsWith("application/json")) {
       return fail(reply, 415, "json_required", "request bodies must be application/json");
     }
   });
@@ -162,7 +167,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   });
 
   app.setErrorHandler((err, _req, reply) => {
-    if (err instanceof CaptureError || err instanceof TransferError) return fail(reply, err.httpStatus, err.code, err.message, err.details);
+    if (err instanceof CaptureError || err instanceof TransferError || err instanceof RulesError) return fail(reply, err.httpStatus, err.code, err.message, err.details);
     if ((err as { code?: string }).code === "FST_ERR_CTP_BODY_TOO_LARGE") {
       return fail(reply, 413, "too_large", `the request body is larger than allowed (session imports: ${IMPORT_BODY_LIMIT / 1024 / 1024} MiB)`);
     }
@@ -301,6 +306,42 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     if (!row) return fail(reply, 500, "internal_error", "imported session not found after import");
     const { sessionId: _sessionId, ...rest } = r;
     return reply.code(201).send({ session: sessionView(row), ...rest });
+  });
+
+  // --- QA rules (Milestone 4) -------------------------------------------------------
+
+  app.get("/api/rules", async () => ({
+    ruleSets: deps.repo.listRuleSetRows().map((r) => ({
+      appIdentifier: r.app_identifier,
+      revision: r.revision,
+      updatedAt: r.updated_at,
+      eventRules: (JSON.parse(r.json) as { events?: unknown[] }).events?.length ?? 0,
+    })),
+  }));
+
+  app.get("/api/rules/:app", async (req) => storedRuleSet(deps.repo, AppIdentifierSchema.parse((req.params as { app: string }).app)));
+
+  app.put("/api/rules/:app", { bodyLimit: RULES_BODY_LIMIT }, async (req) => {
+    const appIdentifier = AppIdentifierSchema.parse((req.params as { app: string }).app);
+    const body = PutRuleSetBodySchema.parse(req.body ?? {});
+    const now = new Date().toISOString();
+    const saved = saveRuleSet(deps.repo, appIdentifier, body, now);
+    bus.publish({ type: "rules.updated", payload: { appIdentifier, revision: saved.revision, updatedAt: now, deleted: false } });
+    return saved;
+  });
+
+  app.delete("/api/rules/:app", async (req, reply) => {
+    const appIdentifier = AppIdentifierSchema.parse((req.params as { app: string }).app);
+    if (!deps.repo.deleteRuleSet(appIdentifier)) return fail(reply, 404, "not_found", "this app has no saved rules");
+    bus.publish({ type: "rules.updated", payload: { appIdentifier, revision: null, updatedAt: new Date().toISOString(), deleted: true } });
+    return reply.code(204).send();
+  });
+
+  app.get("/api/sessions/:id/findings", async (req, reply) => {
+    const q = z.object({ eventId: z.string().max(128).optional() }).strict().parse(req.query);
+    const f = sessionFindings(deps.repo, (req.params as { id: string }).id);
+    if (!f) return fail(reply, 404, "not_found", "no such session");
+    return q.eventId ? { ...f, results: f.results.filter((r) => r.eventId === q.eventId) } : f;
   });
 
   app.delete("/api/sessions/:id", async (req, reply) => {

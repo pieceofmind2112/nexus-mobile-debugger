@@ -316,6 +316,9 @@ function ImportBanner({ state, onDismiss, onCopy }: { state: ImportState; onDism
         {r.rawIdsRemapped ? "; raw line ids were renumbered" : ""}
         {r.redacted ? "; the file was redacted" : ""}
         {r.statusChanged ? `; it was exported mid-capture, so its status ${r.statusChanged.from} is stored as ${r.statusChanged.to}` : ""}.
+        {r.qaInFile
+          ? ` The file carried ${r.qaInFile.findings} QA finding${r.qaInFile.findings === 1 ? "" : "s"} from its own rules; they are not stored. Findings are recomputed with this computer's rules (QA Rules → Import file loads the file's rules).`
+          : ""}
       </span>
       <a href={href.session(r.session.id)} className="rounded border border-neutral-700 bg-neutral-800 px-2 py-0.5 text-xs text-neutral-200 hover:bg-neutral-700">
         Open
