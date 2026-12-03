@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
+import type { Api } from "../lib/api.ts";
 import { useStore, type Store } from "../lib/store.ts";
 import type { Actions } from "./actions.ts";
 import type { AgentClient } from "./sync.ts";
@@ -8,6 +9,7 @@ interface Runtime {
   store: Store<AppState>;
   actions: Actions;
   client: AgentClient;
+  api: Api;
 }
 
 const Ctx = createContext<Runtime | null>(null);
@@ -28,4 +30,8 @@ export function useApp<T>(selector: (s: AppState) => T): T {
 
 export function useActions(): Actions {
   return useRuntime().actions;
+}
+
+export function useApi(): Api {
+  return useRuntime().api;
 }

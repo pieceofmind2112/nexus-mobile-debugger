@@ -7,11 +7,14 @@
  * every message and response with these schemas before using it.
  */
 import { z } from "zod";
+import { EvidenceLineSchema } from "./export-format.ts";
 import { DeviceInfoSchema, DiagnosticSeveritySchema, NormalizedEventSchema } from "./schemas.ts";
 
 /** The UI imports only this module; these come along so it never needs the parser entry point. */
-export { NormalizedEventSchema, AppIdentifierSchema } from "./schemas.ts";
-export type { DeviceInfo, NormalizedEvent, Parameter, ParamType } from "./schemas.ts";
+export { NormalizedEventSchema, AppIdentifierSchema, EVENT_MODEL_VERSION, JsonValueSchema, jsonDepth } from "./schemas.ts";
+export type { DeviceInfo, JsonValue, NormalizedEvent, Parameter, ParamType } from "./schemas.ts";
+export * from "./export-format.ts";
+export * from "./redact.ts";
 
 /** Bump on any incompatible change to AgentMessage. The UI refuses versions it does not know. */
 export const PROTOCOL_VERSION = 1;
@@ -25,6 +28,16 @@ export const WS_SUBPROTOCOL = `ga4md.v${PROTOCOL_VERSION}`;
  */
 export const WS_TOKEN_PROTOCOL_PREFIX = "ga4md.token.";
 export { TOKEN_META_NAME, injectTokenMeta } from "./token-meta.ts";
+
+/** `GET /api/health` (no token needed). */
+export const HealthSchema = z.object({
+  ok: z.boolean(),
+  version: z.string(),
+  protocolVersion: z.number().int(),
+  parserVersions: z.object({ android: z.string(), ios: z.string() }),
+  startedAt: z.string(),
+});
+export type Health = z.infer<typeof HealthSchema>;
 
 // --- capture lifecycle --------------------------------------------------------
 
@@ -146,21 +159,99 @@ export const DebugModeResponseSchema = z.object({ debugMode: DebugModeStatusSche
 
 // --- sessions and events --------------------------------------------------------
 
-/** The fields of a `/api/sessions` entry the UI relies on; the agent sends more. */
+/** A `/api/sessions` entry. The agent sends the full session row; these are the fields the UI relies on. */
 export const SessionSummarySchema = z
   .object({
     id: z.string(),
     device_id: z.string(),
     platform: z.string(),
     app_identifier: z.string(),
+    app_version: z.string().nullable(),
+    app_version_code: z.string().nullable(),
     started_at: z.string(),
     ended_at: z.string().nullable(),
     status: SessionStatusSchema,
+    end_reason: z.string().nullable(),
+    parser_version: z.string(),
+    collector_command: z.array(z.string()),
+    /** From the agent's `devices` table; null when it never recorded them. */
+    device_model: z.string().nullable(),
+    device_os_version: z.string().nullable(),
+    event_count: z.number().int(),
+    rejected_count: z.number().int(),
+    raw_count: z.number().int(),
+    diagnostic_count: z.number().int(),
+    /** Set when the session was reopened from an export file. */
+    imported_at: z.string().nullable(),
   })
   .loose();
 export type SessionSummary = z.infer<typeof SessionSummarySchema>;
 
-export const SessionListSchema = z.object({ sessions: z.array(SessionSummarySchema) });
+/** `GET /api/sessions?limit&offset`: newest first. `total` counts every stored session. */
+export const SessionListSchema = z.object({
+  sessions: z.array(SessionSummarySchema),
+  total: z.number().int(),
+  limit: z.number().int(),
+  offset: z.number().int(),
+});
+export type SessionList = z.infer<typeof SessionListSchema>;
+
+/** `GET /api/sessions/:id`. */
+export const SessionDetailSchema = z.object({
+  session: SessionSummarySchema.extend({ rawRecordStatus: z.record(z.string(), z.number().int()), eventCount: z.number().int() }),
+});
+export type SessionDetail = z.infer<typeof SessionDetailSchema>["session"];
+
+/** `GET /api/events/:id`: the stored event and the raw log lines it was read from. */
+export const EventDetailSchema = z.object({ event: NormalizedEventSchema, evidence: z.array(EvidenceLineSchema) });
+export type EventDetail = z.infer<typeof EventDetailSchema>;
+
+/** An event the SDK itself refused (e.g. an invalid name), with its raw lines. */
+export const RejectedEventSchema = z.object({
+  id: z.string(),
+  capture_session_id: z.string(),
+  event_name: z.string(),
+  reason: z.string(),
+  app_identifier: z.string(),
+  device_timestamp: z.string().nullable(),
+  device_epoch_ms: z.number().nullable(),
+  received_timestamp: z.string(),
+  parser_version: z.string(),
+  evidence: z.array(z.object({ rawRecordId: z.number().int(), rawText: z.string() })),
+});
+export type RejectedEvent = z.infer<typeof RejectedEventSchema>;
+/** `GET /api/sessions/:id/rejected-events`. */
+export const RejectedEventListSchema = z.object({ rejectedEvents: z.array(RejectedEventSchema) });
+
+/** A stored parser or agent diagnostic, any severity. */
+export const SessionDiagnosticSchema = z.object({
+  id: z.string(),
+  capture_session_id: z.string(),
+  source: z.enum(["parser", "agent"]),
+  code: z.string(),
+  severity: DiagnosticSeveritySchema,
+  message: z.string(),
+  created_at: z.string(),
+  rawRecordIds: z.array(z.number().int()),
+});
+export type SessionDiagnostic = z.infer<typeof SessionDiagnosticSchema>;
+/** `GET /api/sessions/:id/diagnostics`. */
+export const SessionDiagnosticListSchema = z.object({ diagnostics: z.array(SessionDiagnosticSchema) });
+
+/** `POST /api/sessions/import` (201). */
+export const ImportResultSchema = z.object({
+  session: SessionSummarySchema,
+  imported: z.object({ rawRecords: z.number().int(), events: z.number().int(), rejectedEvents: z.number().int(), diagnostics: z.number().int() }),
+  /** `?as=copy`: the session, events, rejected events and diagnostics got new ids. */
+  copy: z.boolean(),
+  /** Raw record ids in the file were taken, so all of them got new ids and every reference was rewritten. */
+  rawIdsRemapped: z.boolean(),
+  /** The file held a capture that was still running when exported; it is stored as ended. */
+  statusChanged: z.object({ from: z.string(), to: z.string() }).nullable(),
+  /** Whether the file says it was redacted. */
+  redacted: z.boolean(),
+});
+export type ImportResult = z.infer<typeof ImportResultSchema>;
 
 /** `GET /api/sessions/:id/events`. `total` counts every stored event matching the same name filter. */
 export const EventPageSchema = z.object({

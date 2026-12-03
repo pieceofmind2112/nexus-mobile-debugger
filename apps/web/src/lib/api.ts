@@ -9,7 +9,14 @@ import {
   DebugModeResponseSchema,
   DebugModeStatusSchema,
   DeviceListingSchema,
+  EventDetailSchema,
   EventPageSchema,
+  HealthSchema,
+  ImportResultSchema,
+  RejectedEventListSchema,
+  SessionDetailSchema,
+  SessionDiagnosticListSchema,
+  SessionExportSchema,
   SessionListSchema,
   StartCaptureResponseSchema,
   StopCaptureResponseSchema,
@@ -33,18 +40,26 @@ interface Parser<T> {
 }
 
 export function createApi(token: string, fetchImpl: typeof fetch = (...a) => fetch(...a)) {
-  async function call<T>(schema: Parser<T>, method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  /** `body`: a value to JSON-encode, or `{ json: text }` to send JSON text as it is (a file the user picked). */
+  /**
+   * `original`: once the response validates, return it as the agent sent it
+   * rather than the schema's output (which lists object keys in schema order).
+   * Used where the exact stored JSON matters: the event's JSON view and exports.
+   */
+  async function call<T>(schema: Parser<T> | null, method: "GET" | "POST" | "DELETE", path: string, body?: unknown, opts: { original?: boolean } = {}): Promise<T> {
     let res: Response;
+    const raw = typeof body === "object" && body !== null && "json" in body && typeof (body as { json: unknown }).json === "string" ? (body as { json: string }).json : null;
     try {
       res = await fetchImpl(path, {
         method,
         headers: { authorization: `Bearer ${token}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined),
         cache: "no-store",
       });
     } catch (e) {
       throw new ApiError(0, "agent_unreachable", `The agent is not reachable (${e instanceof Error ? e.message : String(e)}).`);
     }
+    if (res.ok && schema === null) return undefined as T;
     let json: unknown = null;
     try {
       json = await res.json();
@@ -60,19 +75,30 @@ export function createApi(token: string, fetchImpl: typeof fetch = (...a) => fet
       }
       throw new ApiError(res.status, "http_error", `HTTP ${res.status} from ${path}`);
     }
-    const parsed = schema.safeParse(json);
+    const parsed = (schema as Parser<T>).safeParse(json);
     if (!parsed.success) throw new ApiError(res.status, "invalid_response", `Unexpected response from ${path}: ${parsed.error.message}`);
-    return parsed.data;
+    return opts.original ? (json as T) : parsed.data;
   }
 
   const dev = (id: string) => `/api/devices/${encodeURIComponent(id)}`;
+  const ses = (id: string) => `/api/sessions/${encodeURIComponent(id)}`;
 
   return {
     devices: () => call(DeviceListingSchema, "GET", "/api/devices"),
     captureStatus: () => call(CaptureStatusSchema, "GET", "/api/capture/status"),
-    sessions: () => call(SessionListSchema, "GET", "/api/sessions"),
-    recentEvents: (sessionId: string, limit = 1000) =>
-      call(EventPageSchema, "GET", `/api/sessions/${encodeURIComponent(sessionId)}/events?order=desc&limit=${limit}`),
+    health: () => call(HealthSchema, "GET", "/api/health"),
+    sessions: (limit = 200, offset = 0) => call(SessionListSchema, "GET", `/api/sessions?limit=${limit}&offset=${offset}`),
+    session: (id: string) => call(SessionDetailSchema, "GET", ses(id)),
+    recentEvents: (sessionId: string, limit = 1000) => call(EventPageSchema, "GET", `${ses(sessionId)}/events?order=desc&limit=${limit}`),
+    /** Oldest first (device time), as the Session Timeline shows them. */
+    eventPage: (sessionId: string, offset: number, limit = 1000) => call(EventPageSchema, "GET", `${ses(sessionId)}/events?order=asc&limit=${limit}&offset=${offset}`),
+    eventDetail: (eventId: string) => call(EventDetailSchema, "GET", `/api/events/${encodeURIComponent(eventId)}`, undefined, { original: true }),
+    rejectedEvents: (sessionId: string) => call(RejectedEventListSchema, "GET", `${ses(sessionId)}/rejected-events`),
+    diagnostics: (sessionId: string) => call(SessionDiagnosticListSchema, "GET", `${ses(sessionId)}/diagnostics`),
+    exportSession: (sessionId: string) => call(SessionExportSchema, "GET", `${ses(sessionId)}/export`, undefined, { original: true }),
+    /** `fileText`: the export file exactly as read from disk; the agent validates it. */
+    importSession: (fileText: string, asCopy: boolean) => call(ImportResultSchema, "POST", `/api/sessions/import${asCopy ? "?as=copy" : ""}`, { json: fileText }),
+    deleteSession: (sessionId: string) => call<void>(null, "DELETE", ses(sessionId)),
     startCapture: (deviceId: string, packageName: string, relaunch: boolean) =>
       call(StartCaptureResponseSchema, "POST", `${dev(deviceId)}/capture/start`, { packageName, relaunch }),
     stopCapture: (deviceId: string) => call(StopCaptureResponseSchema, "POST", `${dev(deviceId)}/capture/stop`, {}),

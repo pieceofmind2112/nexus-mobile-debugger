@@ -34,9 +34,10 @@ import {
 } from "@ga4md/event-engine";
 import { listAndroidDevices } from "../adb/devices.ts";
 import { cmd, locateAdb, type Adb } from "../adb/adb.ts";
-import type { Repository } from "../db/repository.ts";
+import type { Repository, SessionListRow } from "../db/repository.ts";
 import { CaptureError } from "../services/android-capture.ts";
 import { DEBUG_MODE_DESCRIPTION, type CaptureManager } from "../services/capture-manager.ts";
+import { exportSession, importSession, TransferError } from "../services/session-transfer.ts";
 import { AgentBus, WsHub } from "./ws-hub.ts";
 
 export const AGENT_VERSION = "0.1.0";
@@ -68,6 +69,13 @@ const EnableDebugBody = z
     acknowledgeProductionImpact: z.literal(true),
   })
   .strict();
+/** Session export files hold every raw log line, so imports get a body limit of their own. */
+export const IMPORT_BODY_LIMIT = 64 * 1024 * 1024;
+const SessionPaging = z.object({
+  limit: z.coerce.number().int().min(1).max(1000).default(200),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+const ImportQuery = z.object({ as: z.enum(["copy"]).optional() }).strict();
 const Paging = z.object({
   limit: z.coerce.number().int().min(1).max(1000).default(200),
   offset: z.coerce.number().int().min(0).default(0),
@@ -154,7 +162,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   });
 
   app.setErrorHandler((err, _req, reply) => {
-    if (err instanceof CaptureError) return fail(reply, err.httpStatus, err.code, err.message, err.details);
+    if (err instanceof CaptureError || err instanceof TransferError) return fail(reply, err.httpStatus, err.code, err.message, err.details);
+    if ((err as { code?: string }).code === "FST_ERR_CTP_BODY_TOO_LARGE") {
+      return fail(reply, 413, "too_large", `the request body is larger than allowed (session imports: ${IMPORT_BODY_LIMIT / 1024 / 1024} MiB)`);
+    }
     if (err instanceof z.ZodError) return fail(reply, 400, "invalid_request", "request validation failed", err.issues);
     const statusCode = (err as { statusCode?: number }).statusCode;
     if (statusCode && statusCode < 500) return fail(reply, statusCode, "bad_request", err instanceof Error ? err.message : String(err));
@@ -228,10 +239,13 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // --- sessions & events -------------------------------------------------------------
 
-  app.get("/api/sessions", async () => ({ sessions: deps.repo.listSessions().map(sessionView) }));
+  app.get("/api/sessions", async (req) => {
+    const q = SessionPaging.parse(req.query);
+    return { sessions: deps.repo.listSessions(q).map(sessionView), total: deps.repo.countSessions(), limit: q.limit, offset: q.offset };
+  });
 
   app.get("/api/sessions/:id", async (req, reply) => {
-    const s = deps.repo.getSession((req.params as { id: string }).id);
+    const s = deps.repo.getSessionListRow((req.params as { id: string }).id);
     if (!s) return fail(reply, 404, "not_found", "no such session");
     return { session: { ...sessionView(s), rawRecordStatus: deps.repo.rawStatusCounts(s.id), eventCount: deps.repo.countEvents(s.id) } };
   });
@@ -269,6 +283,24 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     const ev = deps.repo.getEvent(id);
     if (!ev) return fail(reply, 404, "not_found", "no such event");
     return { event: ev, evidence: deps.repo.eventEvidence(id) };
+  });
+
+  app.get("/api/sessions/:id/export", async (req, reply) => {
+    const id = (req.params as { id: string }).id;
+    const x = exportSession(deps.repo, id, { agentVersion: AGENT_VERSION, now: new Date().toISOString() });
+    if (!x) return fail(reply, 404, "not_found", "no such session");
+    const safeName = id.replace(/[^A-Za-z0-9_-]/g, "_");
+    return reply.header("content-disposition", `attachment; filename="ga4md-session-${safeName}.json"`).send(x);
+  });
+
+  app.post("/api/sessions/import", { bodyLimit: IMPORT_BODY_LIMIT }, async (req, reply) => {
+    const q = ImportQuery.parse(req.query);
+    if (req.body === undefined || req.body === null) return fail(reply, 400, "empty_body", "send the session export file as the JSON request body");
+    const r = importSession(deps.repo, req.body, { copy: q.as === "copy", now: new Date().toISOString() });
+    const row = deps.repo.getSessionListRow(r.sessionId);
+    if (!row) return fail(reply, 500, "internal_error", "imported session not found after import");
+    const { sessionId: _sessionId, ...rest } = r;
+    return reply.code(201).send({ session: sessionView(row), ...rest });
   });
 
   app.delete("/api/sessions/:id", async (req, reply) => {
@@ -321,7 +353,7 @@ function registerUi(app: FastifyInstance, deps: ServerDeps) {
   });
 }
 
-function sessionView(s: ReturnType<Repository["listSessions"]>[number] | NonNullable<ReturnType<Repository["getSession"]>>) {
+function sessionView(s: SessionListRow) {
   return {
     ...s,
     collector_command: JSON.parse(s.collector_command) as string[],

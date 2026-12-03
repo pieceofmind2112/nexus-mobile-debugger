@@ -1,0 +1,99 @@
+/**
+ * A main area with a resizable side panel on the right (the Event Inspector).
+ * Drag the divider, or focus it and use ←/→. The width is a UI preference,
+ * kept in localStorage; below the lg breakpoint the panel stacks underneath.
+ */
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+
+const KEY = "ga4md.layout.v1";
+const MIN = 320;
+const DEFAULT = 440;
+
+function loadWidth(name: string): number {
+  try {
+    const v = (JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>)[name];
+    return typeof v === "number" && Number.isFinite(v) ? Math.max(MIN, v) : DEFAULT;
+  } catch {
+    return DEFAULT;
+  }
+}
+
+function saveWidth(name: string, w: number) {
+  try {
+    const all = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
+    localStorage.setItem(KEY, JSON.stringify({ ...(typeof all === "object" && all ? all : {}), [name]: Math.round(w) }));
+  } catch {
+    // Storage unavailable: the width is a convenience only.
+  }
+}
+
+export function clampWidth(w: number, containerWidth: number): number {
+  const max = Math.max(MIN, containerWidth - 360);
+  return Math.min(max, Math.max(MIN, w));
+}
+
+export function SplitView({ main, side, name, sideLabel }: { main: ReactNode; side: ReactNode; name: string; sideLabel: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(() => loadWidth(name));
+  const drag = useRef<{ startX: number; startW: number } | null>(null);
+
+  const apply = useCallback(
+    (w: number) => {
+      const c = clampWidth(w, box.current?.clientWidth ?? 1200);
+      setWidth(c);
+      return c;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const onResize = () => setWidth((w) => clampWidth(w, box.current?.clientWidth ?? 1200));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    drag.current = { startX: e.clientX, startW: width };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (drag.current) apply(drag.current.startW + (drag.current.startX - e.clientX));
+  };
+  const onPointerUp = () => {
+    if (drag.current) saveWidth(name, width);
+    drag.current = null;
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 80 : 20;
+    if (e.key === "ArrowLeft") saveWidth(name, apply(width + step));
+    else if (e.key === "ArrowRight") saveWidth(name, apply(width - step));
+    else return;
+    e.preventDefault();
+  };
+
+  return (
+    <div ref={box} className="flex h-full min-h-0 flex-col lg:flex-row">
+      <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">{main}</div>
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={`Resize ${sideLabel}`}
+        aria-valuenow={Math.round(width)}
+        tabIndex={0}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onKeyDown={onKeyDown}
+        title="Drag to resize (or focus and use ← →)"
+        className="hidden w-1 shrink-0 cursor-col-resize bg-neutral-800 hover:bg-sky-700 lg:block"
+      />
+      <aside
+        aria-label={sideLabel}
+        style={{ "--side-w": `${width}px` } as CSSProperties}
+        className="h-2/5 shrink-0 overflow-y-auto border-t border-neutral-800 bg-neutral-950 lg:h-auto lg:w-[var(--side-w)] lg:border-t-0"
+      >
+        {side}
+      </aside>
+    </div>
+  );
+}

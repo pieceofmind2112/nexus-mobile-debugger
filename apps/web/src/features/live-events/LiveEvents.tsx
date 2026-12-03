@@ -4,7 +4,9 @@ import { activeCaptureFor } from "../../app/state.ts";
 import { CaptureBadge } from "../../app/App.tsx";
 import { Badge, Button, Kbd } from "../../components/ui.tsx";
 import { createStore } from "../../lib/store.ts";
-import { EventPanel } from "./EventPanel.tsx";
+import { SplitView } from "../../components/SplitView.tsx";
+import { href } from "../../app/route.ts";
+import { Inspector } from "../inspector/Inspector.tsx";
 import { eventNameCounts, filterIds, isFiltering, isTyped, noFilters, STATUS_FILTERS, STATUS_LABELS, type StatusFilter, type StreamFilters } from "./filters.ts";
 import { deviceTime } from "./format.ts";
 import { displayedIds, pendingWhilePaused } from "./stream.ts";
@@ -13,8 +15,8 @@ import { VirtualList } from "./VirtualList.tsx";
 /** Filters outlive the page component, so switching to Devices and back keeps them. */
 const filterStore = createStore<StreamFilters>(noFilters);
 const ROW_HEIGHT = 28;
-/** List columns; the Device column only shows on wide screens. */
-const COLS = "grid-cols-[88px_minmax(0,1fr)_60px_136px] xl:grid-cols-[96px_minmax(0,1fr)_64px_150px_130px]";
+/** List columns, by the list's own width (the inspector beside it is resizable); the Device column only shows when there is room. */
+const COLS = "grid-cols-[88px_minmax(0,1fr)_60px_136px] @4xl:grid-cols-[96px_minmax(0,1fr)_64px_150px_130px]";
 
 export function LiveEvents() {
   const actions = useActions();
@@ -78,7 +80,7 @@ export function LiveEvents() {
             )}
             {typed && <Badge tone="info" title="Parameter types applied from an upload batch dump">typed</Badge>}
           </span>
-          <span className="hidden truncate text-[11px] text-neutral-500 xl:block" title={`${e.device.model ?? e.device.id} · ${e.app.packageName}`}>
+          <span className="hidden truncate text-[11px] text-neutral-500 @4xl:block" title={`${e.device.model ?? e.device.id} · ${e.app.packageName}`}>
             {e.platform} · {e.device.model ?? e.device.id}
           </span>
         </div>
@@ -87,9 +89,8 @@ export function LiveEvents() {
     [stream.byId],
   );
 
-  return (
-    <div className="flex h-full min-h-0 flex-col lg:flex-row">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+  const main = (
+      <>
         <div className="flex flex-wrap items-center gap-2 border-b border-neutral-800 bg-neutral-900/50 px-3 py-2">
           <div className="relative">
             <input
@@ -172,11 +173,18 @@ export function LiveEvents() {
             {ids.length !== shown.length ? ` of ${shown.length}` : ""} event{ids.length === 1 ? "" : "s"}
             {stream.hidden.size > 0 ? ` · ${stream.hidden.size} cleared from view` : ""}
           </span>
-          {stream.sessionId && <span className="ml-auto font-mono">{stream.sessionId}</span>}
+          {stream.sessionId && (
+            <a href={href.session(stream.sessionId)} className="ml-auto font-mono hover:text-sky-400" title="Open this session in the timeline">
+              {stream.sessionId}
+            </a>
+          )}
         </div>
-        {stream.notLoaded > 0 && (
+        {stream.notLoaded > 0 && stream.sessionId && (
           <div className="border-b border-neutral-800 bg-neutral-900 px-3 py-1 text-[11px] text-neutral-400">
-            {stream.notLoaded} older events of this session are stored but not loaded here (session history arrives in Milestone 3).
+            {stream.notLoaded} older events of this session are stored but not loaded here.{" "}
+            <a href={href.session(stream.sessionId)} className="text-sky-400 hover:underline">
+              Open the full session in the timeline →
+            </a>
           </div>
         )}
 
@@ -185,7 +193,7 @@ export function LiveEvents() {
           <span>Event</span>
           <span className="text-right">Params</span>
           <span>Parse status</span>
-          <span className="hidden xl:block">Device</span>
+          <span className="hidden @4xl:block">Device</span>
         </div>
 
         {ids.length === 0 ? (
@@ -193,12 +201,9 @@ export function LiveEvents() {
         ) : (
           <VirtualList ids={ids} rowHeight={ROW_HEIGHT} selectedId={selectedEventId} onSelect={actions.selectEvent} renderRow={renderRow} label="Captured events, newest first" />
         )}
-      </div>
-      <aside className="h-2/5 shrink-0 overflow-y-auto border-t border-neutral-800 bg-neutral-950 lg:h-auto lg:w-[400px] lg:border-t-0 lg:border-l">
-        <EventPanel event={selected} />
-      </aside>
-    </div>
+      </>
   );
+  return <SplitView name="live" sideLabel="Event inspector" main={main} side={<Inspector eventId={selected ? selected.id : null} liveEvent={selected} />} />;
 }
 
 function EmptyState(props: { hasSession: boolean; anyShown: boolean; cleared: boolean; live: boolean; capturing: boolean }) {
