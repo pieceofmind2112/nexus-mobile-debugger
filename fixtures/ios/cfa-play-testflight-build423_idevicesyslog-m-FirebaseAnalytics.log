@@ -1,0 +1,2690 @@
+Dec  3 12:23:01.951454 CFAPlay(UnityFramework)[1005] <Notice>: 12.12.0 - [FirebaseAnalytics][I-ACS023007] Analytics v.12.12.0 started
+Dec  3 12:23:01.959822 CFAPlay(UnityFramework)[1005] <Notice>: 12.12.0 - [FirebaseAnalytics][I-ACS023008] To disable debug logging set the following application argument: -noFIRAnalyticsDebugEnabled (see http://goo.gl/RfcP7r)
+Dec  3 12:23:01.959859 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023009] Debug logging enabled
+Dec  3 12:23:01.959952 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023207] To enable verbose logging set the following application argument: -FIRAnalyticsVerboseLoggingEnabled (see http://goo.gl/RfcP7r)
+Dec  3 12:23:01.961677 CFAPlay(UnityFramework)[1005] <Notice>: 12.12.0 - [FirebaseAnalytics][I-ACS025036] App Delegate Proxy is disabled
+Dec  3 12:23:01.961843 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: menu_featured, UnityDefaultViewController
+Dec  3 12:23:01.961874 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS044000] GoogleAppMeasurementIdentitySupport dependency is linked.
+Dec  3 12:23:01.961902 CFAPlay(UnityFramework)[1005] <Notice>: 12.12.0 - [FirebaseAnalytics][I-ACS044002] The AdSupport Framework is not currently linked. Some features will not function properly. Learn more at http://goo.gl/9vSsPb
+Dec  3 12:23:01.962014 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] APMExperimentAlarm scheduled to fire in approx. (s): 10125.19490909576
+Dec  3 12:23:01.965012 CFAPlay(UnityFramework)[1005] <Notice>: 12.12.0 - [FirebaseAnalytics][I-ACS800023] No pending snapshot to activate. SDK name: app_measurement
+Dec  3 12:23:01.965358 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS029014] Successfully parsed a configuration. Version: 1794963387865656
+Dec  3 12:23:01.965803 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023016] Analytics is ready to receive events
+Dec  3 12:23:01.965928 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023253] On-device conversion measurement is ready to initiate
+Dec  3 12:23:02.024247 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023278] Conversion service GoogleAdsOnDeviceConversion framework is linked
+Dec  3 12:23:02.024816 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023280] Conversion service will not attempt a fetch
+Dec  3 12:23:02.042494 CFAPlay(UnityFramework)[1005] <Notice>: 12.12.0 - [FirebaseAnalytics][I-ACS023308] Failed to initiate on-device conversion measurement for retrieving aggregate first-party data. Ads account not linked to Google Analytics.
+Dec  3 12:23:02.042549 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS032014] AdServices framework is not linked. Search Ad Attribution Reporter is disabled.
+Dec  3 12:23:02.043901 CFAPlay(UnityFramework)[1005] <Notice>: 12.12.0 - [FirebaseAnalytics][I-ACS023012] Analytics collection enabled
+Dec  3 12:23:02.044130 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, startup, {
+    build = 423;
+    ga_event_origin (_o) = app;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.045446 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: startup, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.322115 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Engagement timer scheduled to fire in approx. (s): 3600
+Dec  3 12:23:02.322130 CFAPlay(UnityFramework)[1005] <Error>: 12.12.0 - [FirebaseAnalytics][I-ACS013002] Event name must contain only letters, numbers, or underscores: age-requested
+Dec  3 12:23:02.323533 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: startup, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.323656 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.7284350395202637
+Dec  3 12:23:02.325519 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.325572 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.325637 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.325714 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, activity_start, {
+    build = 423;
+    component = ;
+    content_type = ;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    index = ;
+    module = ;
+    name = HomeLibrary;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.325807 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: activity_start, {
+    build = 423;
+    component = ;
+    content_type = ;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    index = ;
+    module = ;
+    name = HomeLibrary;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.325911 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: activity_start, {
+    build = 423;
+    component = ;
+    content_type = ;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    index = ;
+    module = ;
+    name = HomeLibrary;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.326021 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: auto, error (_err), {
+    ga_error (_err) = InvalidEventName (2);
+    ga_error_value (_ev) = age-requested;
+    ga_event_origin (_o) = auto;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+}
+Dec  3 12:23:02.326101 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: error (_err), {
+    ga_debug (_dbg) = 1;
+    ga_error (_err) = InvalidEventName (2);
+    ga_error_value (_ev) = age-requested;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+}
+Dec  3 12:23:02.326182 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: error (_err), {
+    ga_debug (_dbg) = 1;
+    ga_error (_err) = InvalidEventName (2);
+    ga_error_value (_ev) = age-requested;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+}
+Dec  3 12:23:02.955408 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:23:02.957268 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:23:02.960242 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 757
+Dec  3 12:23:02.960303 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39049, 1796322152205
+Dec  3 12:23:02.964190 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: startup, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.971740 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 522
+Dec  3 12:23:02.976327 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39050, 1796322181952
+Dec  3 12:23:02.978330 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.978384 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: activity_start, {
+    build = 423;
+    component = ;
+    content_type = ;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    index = ;
+    module = ;
+    name = HomeLibrary;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:23:02.978416 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: error (_err), {
+    ga_debug (_dbg) = 1;
+    ga_error (_err) = InvalidEventName (2);
+    ga_error_value (_ev) = age-requested;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+}
+Dec  3 12:23:02.978446 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 754
+Dec  3 12:23:02.978518 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39053, 1796322182127
+Dec  3 12:23:02.990646 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322182990, <APMPBMeasurementBatch: 0x140227560>
+Dec  3 12:23:02.992151 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:23:03.040439 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:23:03.099236 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:23:03.099378 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.0327141284942627
+Dec  3 12:23:03.099417 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:26:58.544700 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, cdn_files_parsed, {
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    time = 1.048;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:26:58.545796 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: cdn_files_parsed, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    time = 1.048;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:26:58.551107 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: cdn_files_parsed, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    time = 1.048;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:26:58.552227 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9897799491882324
+Dec  3 12:26:59.545442 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:26:59.545920 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:26:59.546729 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: cdn_files_parsed, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    time = 1.048;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:26:59.547938 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 634
+Dec  3 12:26:59.548082 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39054, 1796322418541
+Dec  3 12:26:59.557559 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322419557, <APMPBMeasurementBatch: 0x140227c80>
+Dec  3 12:26:59.559128 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:26:59.614684 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:26:59.684118 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:26:59.684465 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.1428850889205933
+Dec  3 12:26:59.688275 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:00.399044 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, element_click, {
+    build = 423;
+    category = carousel;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    id = c20ad4d76f;
+    module = featured;
+    name = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:00.399876 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = carousel;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    id = c20ad4d76f;
+    module = featured;
+    name = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:00.402643 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: element_click, {
+    build = 423;
+    category = carousel;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    id = c20ad4d76f;
+    module = featured;
+    name = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:00.404443 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9927411079406738
+Dec  3 12:27:00.404706 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, activity_click, {
+    build = 423;
+    component = carousel_nav;
+    content_type = library_page;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    id = c20ad4d76f;
+    index = 1;
+    module = featured;
+    name = library_page;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:00.405177 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: menu_Videos, UnityDefaultViewController
+Dec  3 12:27:00.405408 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: activity_click, {
+    build = 423;
+    component = carousel_nav;
+    content_type = library_page;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    id = c20ad4d76f;
+    index = 1;
+    module = featured;
+    name = library_page;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:00.405470 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Engagement timer canceled
+Dec  3 12:27:00.405517 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Engagement timer scheduled to fire in approx. (s): 3600
+Dec  3 12:27:00.407227 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: activity_click, {
+    build = 423;
+    component = carousel_nav;
+    content_type = library_page;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    id = c20ad4d76f;
+    index = 1;
+    module = featured;
+    name = library_page;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:00.408661 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, element_click, {
+    build = 423;
+    category = content_nav;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    name = Videos;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:00.409116 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = content_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    name = Videos;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:00.413514 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: element_click, {
+    build = 423;
+    category = content_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    name = Videos;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:00.415881 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: auto, user_engagement (_e), {
+    engagement_time_msec (_et) = 238334;
+    ga_event_origin (_o) = auto;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+}
+Dec  3 12:27:00.416376 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 238334;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+}
+Dec  3 12:27:00.418446 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: user_engagement (_e), {
+    engagement_time_msec (_et) = 238334;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+}
+Dec  3 12:27:00.420187 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883514;
+    ga_previous_screen (_pn) = menu_featured;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883515;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:00.420601 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883514;
+    ga_previous_screen (_pn) = menu_featured;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883515;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:00.422400 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883514;
+    ga_previous_screen (_pn) = menu_featured;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883515;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:01.399916 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:27:01.399936 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:01.401297 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = carousel;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    id = c20ad4d76f;
+    module = featured;
+    name = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:01.401371 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: activity_click, {
+    build = 423;
+    component = carousel_nav;
+    content_type = library_page;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    id = c20ad4d76f;
+    index = 1;
+    module = featured;
+    name = library_page;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:01.401709 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = content_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+    name = Videos;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:01.401732 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 238334;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883514;
+}
+Dec  3 12:27:01.401766 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883514;
+    ga_previous_screen (_pn) = menu_featured;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883515;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:01.403094 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: lifetime_user_engagement (_lte), 85989547
+Dec  3 12:27:01.403669 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: session_user_engagement (_se), 300110
+Dec  3 12:27:01.405608 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 953
+Dec  3 12:27:01.405938 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39059, 1796322420405
+Dec  3 12:27:01.423684 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322421423, <APMPBMeasurementBatch: 0x140227fb0>
+Dec  3 12:27:01.425415 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:27:01.495488 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:27:01.580455 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:27:01.583616 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.1741399765014648
+Dec  3 12:27:01.584513 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:03.723603 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: menu_Featured, UnityDefaultViewController
+Dec  3 12:27:03.725539 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Engagement timer canceled
+Dec  3 12:27:03.726213 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Engagement timer scheduled to fire in approx. (s): 3600
+Dec  3 12:27:03.727023 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: auto, user_engagement (_e), {
+    engagement_time_msec (_et) = 3246;
+    ga_event_origin (_o) = auto;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883515;
+}
+Dec  3 12:27:03.727868 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 3246;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883515;
+}
+Dec  3 12:27:03.728173 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: user_engagement (_e), {
+    engagement_time_msec (_et) = 3246;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883515;
+}
+Dec  3 12:27:03.733703 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9253089427947998
+Dec  3 12:27:03.735034 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883515;
+    ga_previous_screen (_pn) = menu_Videos;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:03.735656 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883515;
+    ga_previous_screen (_pn) = menu_Videos;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:03.736355 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883515;
+    ga_previous_screen (_pn) = menu_Videos;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:03.736541 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:03.736885 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.916563868522644
+Dec  3 12:27:03.737307 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, element_click, {
+    build = 423;
+    category = menu_nav;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    name = featured;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:03.737348 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = menu_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    name = featured;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:03.738151 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: element_click, {
+    build = 423;
+    category = menu_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    name = featured;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.231460 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, activity_click, {
+    build = 423;
+    component = carousel_nav;
+    content_type = library_page;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    id = c20ad4d76f;
+    index = 1;
+    module = featured;
+    name = library_page;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.231915 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: activity_click, {
+    build = 423;
+    component = carousel_nav;
+    content_type = library_page;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    id = c20ad4d76f;
+    index = 1;
+    module = featured;
+    name = library_page;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.233147 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: menu_Videos, UnityDefaultViewController
+Dec  3 12:27:04.233565 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: activity_click, {
+    build = 423;
+    component = carousel_nav;
+    content_type = library_page;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    id = c20ad4d76f;
+    index = 1;
+    module = featured;
+    name = library_page;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.234689 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, element_click, {
+    build = 423;
+    category = content_nav;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    name = Videos;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.235064 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = content_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    name = Videos;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.236301 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: element_click, {
+    build = 423;
+    category = content_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    name = Videos;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.237455 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883516;
+    ga_previous_screen (_pn) = menu_Featured;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.237768 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883516;
+    ga_previous_screen (_pn) = menu_Featured;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.238947 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883516;
+    ga_previous_screen (_pn) = menu_Featured;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.240089 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, element_click, {
+    build = 423;
+    category = carousel;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+    id = c20ad4d76f;
+    module = featured;
+    name = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.240202 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = carousel;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+    id = c20ad4d76f;
+    module = featured;
+    name = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.241303 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: element_click, {
+    build = 423;
+    category = carousel;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+    id = c20ad4d76f;
+    module = featured;
+    name = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.653487 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:27:04.653575 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:04.656104 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 3246;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883515;
+}
+Dec  3 12:27:04.656182 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883515;
+    ga_previous_screen (_pn) = menu_Videos;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.656305 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = menu_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    name = featured;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.656432 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: activity_click, {
+    build = 423;
+    component = carousel_nav;
+    content_type = library_page;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    id = c20ad4d76f;
+    index = 1;
+    module = featured;
+    name = library_page;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.656568 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = content_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883516;
+    name = Videos;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.656893 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883516;
+    ga_previous_screen (_pn) = menu_Featured;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.656942 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = carousel;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+    id = c20ad4d76f;
+    module = featured;
+    name = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:04.658184 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: lifetime_user_engagement (_lte), 85992793
+Dec  3 12:27:04.658449 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: session_user_engagement (_se), 303356
+Dec  3 12:27:04.661497 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 998
+Dec  3 12:27:04.668747 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39066, 1796322424233
+Dec  3 12:27:04.677233 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322424676, <APMPBMeasurementBatch: 0x15d258920>
+Dec  3 12:27:04.681996 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:27:04.747229 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:27:04.835944 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:27:04.837065 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.4017159938812256
+Dec  3 12:27:04.840570 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:06.194381 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: menu_Featured, UnityDefaultViewController
+Dec  3 12:27:06.195441 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Engagement timer canceled
+Dec  3 12:27:06.195582 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Engagement timer scheduled to fire in approx. (s): 3600
+Dec  3 12:27:06.195878 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: auto, user_engagement (_e), {
+    engagement_time_msec (_et) = 2534;
+    ga_event_origin (_o) = auto;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+}
+Dec  3 12:27:06.196092 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 2534;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+}
+Dec  3 12:27:06.198920 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: user_engagement (_e), {
+    engagement_time_msec (_et) = 2534;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+}
+Dec  3 12:27:06.200222 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9909200668334961
+Dec  3 12:27:06.200260 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883517;
+    ga_previous_screen (_pn) = menu_Videos;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:06.200625 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883517;
+    ga_previous_screen (_pn) = menu_Videos;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:06.201292 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883517;
+    ga_previous_screen (_pn) = menu_Videos;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:06.219058 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:06.219085 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9838420152664185
+Dec  3 12:27:06.219132 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, element_click, {
+    build = 423;
+    category = menu_nav;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    name = featured;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:06.219692 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = menu_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    name = featured;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:06.221053 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: element_click, {
+    build = 423;
+    category = menu_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    name = featured;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:07.203541 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:27:07.205044 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:07.206577 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 2534;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Videos;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883517;
+}
+Dec  3 12:27:07.206636 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883517;
+    ga_previous_screen (_pn) = menu_Videos;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:07.206656 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = menu_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    name = featured;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:07.206771 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: lifetime_user_engagement (_lte), 85995327
+Dec  3 12:27:07.207065 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: session_user_engagement (_se), 305890
+Dec  3 12:27:07.207956 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 778
+Dec  3 12:27:07.208102 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39069, 1796322426196
+Dec  3 12:27:07.219844 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322427219, <APMPBMeasurementBatch: 0x15d258900>
+Dec  3 12:27:07.221106 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:27:07.452449 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:27:07.545416 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, -1
+Dec  3 12:27:07.547403 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.3512009382247925
+Dec  3 12:27:07.549494 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:09.416550 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, element_click, {
+    build = 423;
+    category = content_nav;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    name = Games;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:09.417181 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = content_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    name = Games;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:09.417886 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: menu_Games, UnityDefaultViewController
+Dec  3 12:27:09.418826 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Engagement timer canceled
+Dec  3 12:27:09.418872 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Engagement timer scheduled to fire in approx. (s): 3600
+Dec  3 12:27:09.425996 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: element_click, {
+    build = 423;
+    category = content_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    name = Games;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:09.427761 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.988705039024353
+Dec  3 12:27:09.428028 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: auto, user_engagement (_e), {
+    engagement_time_msec (_et) = 3231;
+    ga_event_origin (_o) = auto;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+}
+Dec  3 12:27:09.432469 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 3231;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+}
+Dec  3 12:27:09.434699 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: user_engagement (_e), {
+    engagement_time_msec (_et) = 3231;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+}
+Dec  3 12:27:09.436420 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883518;
+    ga_previous_screen (_pn) = menu_Featured;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:09.436722 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883518;
+    ga_previous_screen (_pn) = menu_Featured;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:09.438304 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883518;
+    ga_previous_screen (_pn) = menu_Featured;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:10.418173 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:27:10.418206 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:10.419751 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = content_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+    name = Games;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:10.419812 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 3231;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Featured;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883518;
+}
+Dec  3 12:27:10.419846 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883518;
+    ga_previous_screen (_pn) = menu_Featured;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:10.421779 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: lifetime_user_engagement (_lte), 85998558
+Dec  3 12:27:10.421849 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: session_user_engagement (_se), 309121
+Dec  3 12:27:10.423558 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 780
+Dec  3 12:27:10.423641 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39072, 1796322429417
+Dec  3 12:27:10.440774 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322430440, <APMPBMeasurementBatch: 0x15d259860>
+Dec  3 12:27:10.442370 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:27:10.608281 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:27:10.721794 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:27:10.722360 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.3009439706802368
+Dec  3 12:27:10.723129 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:13.168208 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, activity_click, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    id = 35;
+    index = 5;
+    module = Games;
+    name = Go Go Cow;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:13.173316 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: activity_click, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    id = 35;
+    index = 5;
+    module = Games;
+    name = Go Go Cow;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:13.174845 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: activity_click, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    id = 35;
+    index = 5;
+    module = Games;
+    name = Go Go Cow;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:13.174939 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9944180250167847
+Dec  3 12:27:13.306347 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: go_go_cow, UnityDefaultViewController
+Dec  3 12:27:13.310074 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Engagement timer canceled
+Dec  3 12:27:13.310185 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Engagement timer scheduled to fire in approx. (s): 3600
+Dec  3 12:27:13.310516 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, gogocow_load, {
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    url = https://gogocow.chick-fil-a-play.com/?app=1;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:13.310616 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: gogocow_load, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    url = https://gogocow.chick-fil-a-play.com/?app=1;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:13.310641 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: gogocow_load, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    url = https://gogocow.chick-fil-a-play.com/?app=1;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:13.310676 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: auto, user_engagement (_e), {
+    engagement_time_msec (_et) = 3854;
+    ga_event_origin (_o) = auto;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+}
+Dec  3 12:27:13.310703 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 3854;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+}
+Dec  3 12:27:13.312837 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: user_engagement (_e), {
+    engagement_time_msec (_et) = 3854;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+}
+Dec  3 12:27:13.313637 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883519;
+    ga_previous_screen (_pn) = menu_Games;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:13.314857 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883519;
+    ga_previous_screen (_pn) = menu_Games;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:13.316624 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883519;
+    ga_previous_screen (_pn) = menu_Games;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:13.318210 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, activity_start, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    index = 5;
+    module = Games;
+    name = GoGoCow;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:13.318474 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: activity_start, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    index = 5;
+    module = Games;
+    name = GoGoCow;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:13.320491 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: activity_start, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    index = 5;
+    module = Games;
+    name = GoGoCow;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:14.168575 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:27:14.168609 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:14.170016 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: activity_click, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    id = 35;
+    index = 5;
+    module = Games;
+    name = Go Go Cow;
+    series = ;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:14.170040 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: gogocow_load, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+    url = https://gogocow.chick-fil-a-play.com/?app=1;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:14.170056 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 3854;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883519;
+}
+Dec  3 12:27:14.170311 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883519;
+    ga_previous_screen (_pn) = menu_Games;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:14.170355 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: activity_start, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    index = 5;
+    module = Games;
+    name = GoGoCow;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:14.171206 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: lifetime_user_engagement (_lte), 86002412
+Dec  3 12:27:14.171226 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: session_user_engagement (_se), 312975
+Dec  3 12:27:14.172565 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 958
+Dec  3 12:27:14.172583 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39077, 1796322433274
+Dec  3 12:27:14.193359 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322434192, <APMPBMeasurementBatch: 0x15d25a9f0>
+Dec  3 12:27:14.194761 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:27:14.251324 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:27:14.306383 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:27:14.311615 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.0330350399017334
+Dec  3 12:27:14.311655 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:21.866113 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, gogocow_close, {
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:21.866471 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: gogocow_close, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:21.880726 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: menu_Games, UnityDefaultViewController
+Dec  3 12:27:21.881669 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Engagement timer canceled
+Dec  3 12:27:21.882412 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Engagement timer scheduled to fire in approx. (s): 3600
+Dec  3 12:27:21.886403 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: gogocow_close, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:21.887594 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9739969968795776
+Dec  3 12:27:21.887843 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, activity_end, {
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    name = GoGoCow;
+    time = 8.60871410369873;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:21.888270 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: activity_end, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    name = GoGoCow;
+    time = 8.60871410369873;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:21.890792 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: activity_end, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    name = GoGoCow;
+    time = 8.60871410369873;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:21.892420 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: auto, user_engagement (_e), {
+    engagement_time_msec (_et) = 8608;
+    ga_event_origin (_o) = auto;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+}
+Dec  3 12:27:21.893073 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 8608;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+}
+Dec  3 12:27:22.022742 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: user_engagement (_e), {
+    engagement_time_msec (_et) = 8608;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+}
+Dec  3 12:27:22.026486 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883520;
+    ga_previous_screen (_pn) = go_go_cow;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:22.026554 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883520;
+    ga_previous_screen (_pn) = go_go_cow;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:22.026577 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883520;
+    ga_previous_screen (_pn) = go_go_cow;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:22.895081 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:27:22.895139 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:22.895168 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: gogocow_close, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:22.895235 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: activity_end, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+    name = GoGoCow;
+    time = 8.60871410369873;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:22.895253 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 8608;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = go_go_cow;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883520;
+}
+Dec  3 12:27:22.895289 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883520;
+    ga_previous_screen (_pn) = go_go_cow;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:22.895339 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: lifetime_user_engagement (_lte), 86011020
+Dec  3 12:27:22.895382 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: session_user_engagement (_se), 321583
+Dec  3 12:27:22.895611 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 822
+Dec  3 12:27:22.896140 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39081, 1796322441880
+Dec  3 12:27:22.912353 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322442911, <APMPBMeasurementBatch: 0x15d258f00>
+Dec  3 12:27:22.945216 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:27:23.004310 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:27:23.224331 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:27:23.224382 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.3389358520507812
+Dec  3 12:27:23.224473 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:24.718100 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, element_click, {
+    build = 423;
+    category = utility_nav;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    name = cowz_world;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:24.718258 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = utility_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    name = cowz_world;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:24.720269 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: element_click, {
+    build = 423;
+    category = utility_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    name = cowz_world;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:24.722218 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.991935133934021
+Dec  3 12:27:24.830244 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, activity_end, {
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    name = HomeLibrary;
+    time = 11.55731391906738;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:24.830433 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: activity_end, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    name = HomeLibrary;
+    time = 11.55731391906738;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:24.831913 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: activity_end, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    name = HomeLibrary;
+    time = 11.55731391906738;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:24.835027 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: cowz_world_loader, UnityDefaultViewController
+Dec  3 12:27:24.835383 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Engagement timer canceled
+Dec  3 12:27:24.835474 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Engagement timer scheduled to fire in approx. (s): 3600
+Dec  3 12:27:24.836719 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: auto, user_engagement (_e), {
+    engagement_time_msec (_et) = 2954;
+    ga_event_origin (_o) = auto;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+}
+Dec  3 12:27:24.838259 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 2954;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+}
+Dec  3 12:27:24.839484 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: user_engagement (_e), {
+    engagement_time_msec (_et) = 2954;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+}
+Dec  3 12:27:24.841337 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883521;
+    ga_previous_screen (_pn) = menu_Games;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883522;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:24.841712 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883521;
+    ga_previous_screen (_pn) = menu_Games;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883522;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:24.844391 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883521;
+    ga_previous_screen (_pn) = menu_Games;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883522;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:25.715366 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:27:25.715397 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:25.717348 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: element_click, {
+    build = 423;
+    category = utility_nav;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    name = cowz_world;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:25.718181 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: activity_end, {
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+    name = HomeLibrary;
+    time = 11.55731391906738;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:25.718251 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 2954;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = menu_Games;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883521;
+}
+Dec  3 12:27:25.718322 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883521;
+    ga_previous_screen (_pn) = menu_Games;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883522;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:25.719211 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: lifetime_user_engagement (_lte), 86013974
+Dec  3 12:27:25.719603 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: session_user_engagement (_se), 324537
+Dec  3 12:27:25.720953 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 845
+Dec  3 12:27:25.721035 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39085, 1796322444835
+Dec  3 12:27:25.748767 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322445747, <APMPBMeasurementBatch: 0x15d25ac30>
+Dec  3 12:27:25.751990 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:27:25.797676 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:27:25.870366 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:27:25.870565 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.03344893455505371
+Dec  3 12:27:25.870858 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:26.054260 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: cowz_world_start_up, UnityDefaultViewController
+Dec  3 12:27:26.054309 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Engagement timer canceled
+Dec  3 12:27:26.054367 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Engagement timer scheduled to fire in approx. (s): 3600
+Dec  3 12:27:26.054389 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: auto, user_engagement (_e), {
+    engagement_time_msec (_et) = 1218;
+    ga_event_origin (_o) = auto;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883522;
+}
+Dec  3 12:27:26.055268 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 1218;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883522;
+}
+Dec  3 12:27:26.056450 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: user_engagement (_e), {
+    engagement_time_msec (_et) = 1218;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883522;
+}
+Dec  3 12:27:26.057487 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9966728687286377
+Dec  3 12:27:26.057646 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883522;
+    ga_previous_screen (_pn) = cowz_world_loader;
+    ga_screen (_sn) = cowz_world_start_up;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883523;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:26.058025 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883522;
+    ga_previous_screen (_pn) = cowz_world_loader;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_start_up;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883523;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:26.059157 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883522;
+    ga_previous_screen (_pn) = cowz_world_loader;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_start_up;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883523;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:26.060197 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:26.060244 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9939708709716797
+Dec  3 12:27:26.117833 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: cowz_world_loader, UnityDefaultViewController
+Dec  3 12:27:26.118042 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883523;
+    ga_previous_screen (_pn) = cowz_world_start_up;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883524;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:26.118459 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883523;
+    ga_previous_screen (_pn) = cowz_world_start_up;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883524;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:26.120168 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883523;
+    ga_previous_screen (_pn) = cowz_world_start_up;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883524;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:27.059182 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:27:27.059198 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:27.060473 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 1218;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883522;
+}
+Dec  3 12:27:27.060688 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883522;
+    ga_previous_screen (_pn) = cowz_world_loader;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_start_up;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883523;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:27.060918 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883523;
+    ga_previous_screen (_pn) = cowz_world_start_up;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883524;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:27.061492 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: lifetime_user_engagement (_lte), 86015192
+Dec  3 12:27:27.061879 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: session_user_engagement (_se), 325755
+Dec  3 12:27:27.062765 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 754
+Dec  3 12:27:27.062905 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39088, 1796322446116
+Dec  3 12:27:27.069772 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322447069, <APMPBMeasurementBatch: 0x15d25b500>
+Dec  3 12:27:27.070630 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:27:27.084506 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS031029] Logging screen view with screen name and screen class: build_only_winter, UnityDefaultViewController
+Dec  3 12:27:27.084552 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Engagement timer canceled
+Dec  3 12:27:27.084586 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Engagement timer scheduled to fire in approx. (s): 3600
+Dec  3 12:27:27.084674 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: auto, user_engagement (_e), {
+    engagement_time_msec (_et) = 1030;
+    ga_event_origin (_o) = auto;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883524;
+}
+Dec  3 12:27:27.085315 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 1030;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883524;
+}
+Dec  3 12:27:27.094173 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: user_engagement (_e), {
+    engagement_time_msec (_et) = 1030;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883524;
+}
+Dec  3 12:27:27.095117 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.989380955696106
+Dec  3 12:27:27.095251 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883524;
+    ga_previous_screen (_pn) = cowz_world_loader;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:27.095629 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883524;
+    ga_previous_screen (_pn) = cowz_world_loader;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:27.096765 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883524;
+    ga_previous_screen (_pn) = cowz_world_loader;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:27.097824 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:27.097899 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.986670970916748
+Dec  3 12:27:27.097991 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, activity_start, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    index = 5;
+    module = Games;
+    name = BuildOnly_winter;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:27.098363 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: activity_start, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    index = 5;
+    module = Games;
+    name = BuildOnly_winter;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:27.099569 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: activity_start, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    index = 5;
+    module = Games;
+    name = BuildOnly_winter;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:27.126571 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:27:27.187703 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:27:27.187958 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: user_engagement (_e), {
+    engagement_time_msec (_et) = 1030;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = auto;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = cowz_world_loader;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883524;
+}
+Dec  3 12:27:27.188042 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: screen_view (_vs), {
+    _mst = 1;
+    build = 423;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_previous_class (_pc) = UnityDefaultViewController;
+    ga_previous_id (_pi) = 2955724039469883524;
+    ga_previous_screen (_pn) = cowz_world_loader;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:27.188124 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: activity_start, {
+    build = 423;
+    component = ;
+    content_type = games;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    index = 5;
+    module = Games;
+    name = BuildOnly_winter;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:27.189681 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: lifetime_user_engagement (_lte), 86016222
+Dec  3 12:27:27.189761 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023087] User property set. Name, value: session_user_engagement (_se), 326785
+Dec  3 12:27:27.191370 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 819
+Dec  3 12:27:27.191412 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39091, 1796322447084
+Dec  3 12:27:27.194180 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322447193, <APMPBMeasurementBatch: 0x15d25ba00>
+Dec  3 12:27:27.195411 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:27:27.320207 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:27:27.381062 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:27:27.381144 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:27.381160 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.7073391675949097
+Dec  3 12:27:27.381541 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:31.775932 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, cowz_world_start, {
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    number_of_players = 1;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:31.775967 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: cowz_world_start, {
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    number_of_players = 1;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:31.776706 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: cowz_world_start, {
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    number_of_players = 1;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:31.777901 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9861730337142944
+Dec  3 12:27:32.765249 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:27:32.765321 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:32.766621 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: cowz_world_start, {
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    number_of_players = 1;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:32.768248 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 798
+Dec  3 12:27:32.768518 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39092, 1796322451763
+Dec  3 12:27:32.777293 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322452777, <APMPBMeasurementBatch: 0x15d25bd70>
+Dec  3 12:27:32.778685 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:27:32.851454 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:27:32.919788 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:27:32.921528 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.1562479734420776
+Dec  3 12:27:32.924063 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:35.404505 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, cowz_world_character_select, {
+    build = 423;
+    character = Sarge;
+    event_count = 1;
+    first_time_user = False;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:35.405059 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: cowz_world_character_select, {
+    build = 423;
+    character = Sarge;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:35.411350 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: cowz_world_character_select, {
+    build = 423;
+    character = Sarge;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:35.412845 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9912840127944946
+Dec  3 12:27:36.412456 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:27:36.412785 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:27:36.414075 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: cowz_world_character_select, {
+    build = 423;
+    character = Sarge;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:27:36.420803 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 778
+Dec  3 12:27:36.421181 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39093, 1796322455403
+Dec  3 12:27:36.445385 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322456438, <APMPBMeasurementBatch: 0x15d25a800>
+Dec  3 12:27:36.445442 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:27:36.521036 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:27:36.603662 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:27:36.605364 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.2009718418121338
+Dec  3 12:27:36.608573 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:28:12.093781 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, cowz_world_fast_travel, {
+    build = 423;
+    event_count = 1;
+    first_time_user = False;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    location = Race Track;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:28:12.094494 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: cowz_world_fast_travel, {
+    build = 423;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    location = Race Track;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:28:12.104763 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: cowz_world_fast_travel, {
+    build = 423;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    location = Race Track;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:28:12.106367 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9871009588241577
+Dec  3 12:28:13.094608 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:28:13.094769 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:28:13.095936 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: cowz_world_fast_travel, {
+    build = 423;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    location = Race Track;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+}
+Dec  3 12:28:13.098324 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 785
+Dec  3 12:28:13.098348 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39094, 1796322492093
+Dec  3 12:28:13.105189 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322493104, <APMPBMeasurementBatch: 0x15d25bd40>
+Dec  3 12:28:13.107508 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:28:13.174820 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:28:13.261562 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:28:13.263330 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.1700910329818726
+Dec  3 12:28:13.265597 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:28:17.921859 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, cowz_world_activity_start, {
+    activity_name = Kart Racing;
+    activity_type = Racing Activities;
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    golden_acorns_found = False;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+    vehicle_selection = Moped;
+}
+Dec  3 12:28:17.922455 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: cowz_world_activity_start, {
+    activity_name = Kart Racing;
+    activity_type = Racing Activities;
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    golden_acorns_found = False;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+    vehicle_selection = Moped;
+}
+Dec  3 12:28:17.936362 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: cowz_world_activity_start, {
+    activity_name = Kart Racing;
+    activity_type = Racing Activities;
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    golden_acorns_found = False;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+    vehicle_selection = Moped;
+}
+Dec  3 12:28:17.937637 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9840569496154785
+Dec  3 12:28:18.922996 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:28:18.923077 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:28:18.925087 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: cowz_world_activity_start, {
+    activity_name = Kart Racing;
+    activity_type = Racing Activities;
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    golden_acorns_found = False;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+    vehicle_selection = Moped;
+}
+Dec  3 12:28:18.928493 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 860
+Dec  3 12:28:18.928870 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39095, 1796322497921
+Dec  3 12:28:18.937923 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322498937, <APMPBMeasurementBatch: 0x15d25bbb0>
+Dec  3 12:28:18.939131 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:28:19.009331 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:28:19.093812 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:28:19.094183 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.1729450225830078
+Dec  3 12:28:19.096986 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:28:32.197114 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023051] Logging event: origin, name, params: app, cowz_world_activity_bail, {
+    activity_name = Kart Racing;
+    activity_type = Racing Activities;
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_event_origin (_o) = app;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    golden_acorns_found = False;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    time = 10;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+    vehicle_selection = Moped;
+}
+Dec  3 12:28:32.197536 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023073] Debug mode is enabled. Marking event as debug and real-time. Event name, parameters: cowz_world_activity_bail, {
+    activity_name = Kart Racing;
+    activity_type = Racing Activities;
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    golden_acorns_found = False;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    time = 10;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+    vehicle_selection = Moped;
+}
+Dec  3 12:28:32.239665 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023072] Event logged. Event name, event params: cowz_world_activity_bail, {
+    activity_name = Kart Racing;
+    activity_type = Racing Activities;
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    golden_acorns_found = False;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    time = 10;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+    vehicle_selection = Moped;
+}
+Dec  3 12:28:32.240882 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): 0.9528050422668457
+Dec  3 12:28:33.195056 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002001] Measurement timer fired
+Dec  3 12:28:33.195459 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
+Dec  3 12:28:33.196627 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023105] Event is not subject to real-time event count daily limit. Marking an event as real-time. Event name, parameters: cowz_world_activity_bail, {
+    activity_name = Kart Racing;
+    activity_type = Racing Activities;
+    build = 423;
+    entry_point = utility nav;
+    event_count = 1;
+    first_time_user = False;
+    ga_debug (_dbg) = 1;
+    ga_event_origin (_o) = app;
+    ga_realtime (_r) = 1;
+    ga_screen (_sn) = build_only_winter;
+    ga_screen_class (_sc) = UnityDefaultViewController;
+    ga_screen_id (_si) = 2955724039469883525;
+    golden_acorns_found = False;
+    session_id = 00000000-0000-4000-8000-000000000002;
+    time = 10;
+    timestamp = 1/1/0001 12:00:00 AM +00:00;
+    user_id = 00000000-0000-4000-8000-000000000001;
+    userDeviceCategory = mobile;
+    vehicle_selection = Moped;
+}
+Dec  3 12:28:33.197992 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS012018] Saving bundle. size (bytes): 868
+Dec  3 12:28:33.198296 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023116] Bundle added to the upload queue. BundleID, timestamp (ms): 39096, 1796322512193
+Dec  3 12:28:33.209666 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023039] Measurement data sent to network. Timestamp (ms), data: 1796322513209, <APMPBMeasurementBatch: 0x15d25a8e0>
+Dec  3 12:28:33.211406 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS900000] Uploading data. Host: https://app-analytics-services.com/a
+Dec  3 12:28:33.296435 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS901006] Received SSL challenge for host. Host: https://app-analytics-services.com/a
+Dec  3 12:28:33.379992 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS023044] Successful upload. Got network response. Code, size: 204, 0
+Dec  3 12:28:33.380353 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002002] Measurement timer scheduled to fire in approx. (s): -0.187161922454834
+Dec  3 12:28:33.382342 CFAPlay(UnityFramework)[1005] <Debug>: 12.12.0 - [FirebaseAnalytics][I-ACS002003] Measurement timer canceled
