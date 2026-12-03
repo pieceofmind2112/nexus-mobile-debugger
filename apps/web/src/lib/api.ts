@@ -4,15 +4,16 @@
  * Every response is validated with the shared schemas before use.
  */
 import {
+  AnyDebugModeStatusSchema,
   ApiErrorSchema,
   CaptureStatusSchema,
   DebugModeResponseSchema,
-  DebugModeStatusSchema,
   DeviceListingSchema,
   EventDetailSchema,
   EventPageSchema,
   FindingsResponseSchema,
   HealthSchema,
+  IosLaunchResultSchema,
   ImportResultSchema,
   RejectedEventListSchema,
   RuleSetListSchema,
@@ -23,7 +24,12 @@ import {
   SessionListSchema,
   StartCaptureResponseSchema,
   StopCaptureResponseSchema,
+  type IosCaptureMode,
 } from "@ga4md/event-engine/protocol";
+
+export type StartCaptureBody =
+  | { packageName: string; relaunch: boolean }
+  | { platform: "ios"; packageName: string; mode: IosCaptureMode; acknowledgeProductionImpact?: true };
 
 export class ApiError extends Error {
   /** HTTP status; 0 when the agent could not be reached at all. */
@@ -112,14 +118,22 @@ export function createApi(token: string, fetchImpl: typeof fetch = (...a) => fet
     /** Every QA result of the session, computed by the agent with the app's current rules; `eventId` narrows to one event. */
     findings: (sessionId: string, eventId?: string) =>
       call(FindingsResponseSchema, "GET", `${ses(sessionId)}/findings${eventId ? `?eventId=${encodeURIComponent(eventId)}` : ""}`),
-    startCapture: (deviceId: string, packageName: string, relaunch: boolean) =>
-      call(StartCaptureResponseSchema, "POST", `${dev(deviceId)}/capture/start`, { packageName, relaunch }),
+    /** iOS mode "launch_debug" needs acknowledgeProductionImpact, sent only after the user ticked it in the dialog. */
+    startCapture: (deviceId: string, body: StartCaptureBody) => call(StartCaptureResponseSchema, "POST", `${dev(deviceId)}/capture/start`, body),
     stopCapture: (deviceId: string) => call(StopCaptureResponseSchema, "POST", `${dev(deviceId)}/capture/stop`, {}),
-    debugMode: (deviceId: string) => call(DebugModeStatusSchema, "GET", `${dev(deviceId)}/debug-mode`),
+    /** iOS: pass the bundle id to get what the log showed for that app. */
+    debugMode: (deviceId: string, bundleId?: string) =>
+      call(AnyDebugModeStatusSchema, "GET", `${dev(deviceId)}/debug-mode${bundleId ? `?bundleId=${encodeURIComponent(bundleId)}` : ""}`),
     /** Only call after the user confirmed the production impact in the dialog. */
     enableDebugMode: (deviceId: string, packageName: string, acknowledgeProductionImpact: true) =>
       call(DebugModeResponseSchema, "POST", `${dev(deviceId)}/debug-mode/enable`, { packageName, acknowledgeProductionImpact }),
     disableDebugMode: (deviceId: string) => call(DebugModeResponseSchema, "POST", `${dev(deviceId)}/debug-mode/disable`, {}),
+    /** iOS: relaunch with -FIRDebugEnabled. Only after the user ticked both acknowledgements in the dialog. */
+    iosEnableDebug: (deviceId: string, bundleId: string, acks: { acknowledgeProductionImpact: true; acknowledgeRelaunch: true }) =>
+      call(IosLaunchResultSchema, "POST", `${dev(deviceId)}/debug-mode/enable`, { packageName: bundleId, ...acks }),
+    /** iOS: relaunch once with -FIRDebugDisabled (off for that launch only on SDK 12.12.0). */
+    iosLaunchDebugOff: (deviceId: string, bundleId: string, acks: { acknowledgeRelaunch: true }) =>
+      call(IosLaunchResultSchema, "POST", `${dev(deviceId)}/debug-mode/disable`, { packageName: bundleId, ...acks }),
   };
 }
 

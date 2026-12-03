@@ -25,6 +25,7 @@ import {
   type ParserOutput,
 } from "@ga4md/event-engine";
 import { newId, type Repository } from "../db/repository.ts";
+import { IngestCore } from "./ingest-core.ts";
 
 export interface IngestTarget {
   sessionId: string;
@@ -36,22 +37,13 @@ export interface IngestTarget {
 
 export type { IngestCounts };
 
-export class SessionIngest {
-  readonly counts: IngestCounts = {
-    rawLines: 0, events: 0, rejected: 0, diagnostics: 0, otherAppEvents: 0, typedUpgrades: 0, lastEventName: null, lastEventAt: null,
-  };
+export class SessionIngest extends IngestCore {
   private readonly parser = new AndroidLogcatParser();
-  private seq = 0;
-  private readonly repo: Repository;
   private readonly target: IngestTarget;
-  private readonly notify: (n: AgentNotification) => void;
-  private txDepth = 0;
-  private queued: AgentNotification[] = [];
 
   constructor(repo: Repository, target: IngestTarget, notify?: (n: AgentNotification) => void) {
-    this.repo = repo;
+    super(repo, target.sessionId, "logcat", notify);
     this.target = target;
-    this.notify = notify ?? (() => {});
   }
 
   /** Complete lines from one stdout chunk, in one transaction. */
@@ -62,70 +54,14 @@ export class SessionIngest {
     });
   }
 
-  /** Runs `fn` in a transaction; queued notifications go out after COMMIT and are dropped on ROLLBACK. */
-  private tx(fn: () => void) {
-    this.txDepth++;
-    try {
-      this.repo.transaction(fn);
-    } catch (e) {
-      if (this.txDepth === 1) this.queued = [];
-      throw e;
-    } finally {
-      this.txDepth--;
-    }
-    if (this.txDepth === 0) {
-      const out = this.queued;
-      this.queued = [];
-      for (const n of out) {
-        try {
-          this.notify(n);
-        } catch {
-          // A broken listener must never break ingest.
-        }
-      }
-    }
-  }
-
-  private send(n: AgentNotification) {
-    if (this.txDepth > 0) this.queued.push(n);
-    else {
-      try {
-        this.notify(n);
-      } catch {
-        // see tx()
-      }
-    }
-  }
-
-  /** An unterminated line left when the collector exited. Kept as evidence, not parsed. */
-  handlePartial(text: string, receivedAt = new Date().toISOString()) {
-    const id = this.repo.insertRaw(this.target.sessionId, ++this.seq, receivedAt, "logcat", text, "partial_line");
-    this.counts.rawLines++;
-    this.agentDiagnostic("partial_line", "warning", "collector exited in the middle of a line; it is kept raw and not parsed", [id], receivedAt);
-  }
-
   /** End of capture: report anything the parser still had open. */
   flush(at = new Date().toISOString()) {
     this.tx(() => this.apply(this.parser.flush(), at));
   }
 
-  /** Lifecycle notes (start, disconnect, restart, stop) shown alongside parser diagnostics. */
-  agentDiagnostic(code: string, severity: "info" | "warning" | "error", message: string, rawIds: number[] = [], at = new Date().toISOString()) {
-    this.diagnostic("agent", code, severity, message, rawIds, at);
-  }
-
-  private diagnostic(source: "parser" | "agent", code: string, severity: "info" | "warning" | "error", message: string, rawIds: number[], at: string) {
-    const id = this.repo.insertDiagnostic({ sessionId: this.target.sessionId, source, code, severity, message, rawIds, at });
-    this.counts.diagnostics++;
-    if (severity !== "info") {
-      this.send({ type: "parser.warning", payload: { id, sessionId: this.target.sessionId, source, code, severity, message, rawRecordIds: rawIds, at } });
-    }
-  }
-
   private handleLine(text: string, receivedAt: string) {
     // 1. Persist before parsing.
-    const rawId = this.repo.insertRaw(this.target.sessionId, ++this.seq, receivedAt, "logcat", text, "pending");
-    this.counts.rawLines++;
+    const rawId = this.insertRaw(text, receivedAt, "pending");
     // 2. Parse.
     let res;
     try {
@@ -234,9 +170,5 @@ export class SessionIngest {
     this.send({ type: "event.updated", payload: upgraded });
     for (const id of b.rawIds) this.repo.setRawStatus(id, "batch_typed");
     this.counts.typedUpgrades++;
-  }
-
-  private parserDiagnostic(code: string, severity: "info" | "warning" | "error", message: string, rawIds: number[], at: string) {
-    this.diagnostic("parser", code, severity, message, rawIds, at);
   }
 }

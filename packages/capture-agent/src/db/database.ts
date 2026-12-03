@@ -146,6 +146,18 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 4,
+    name: "ios capture sessions",
+    // capture_mode: iOS "stream" (no relaunch) or "launch_debug" (relaunched
+    // with -FIRDebugEnabled); NULL for Android sessions. platform_details: JSON
+    // with what the capture depended on (tool versions, DEVELOPER_DIR, the
+    // devicectl identifier, where the device time and zone came from).
+    sql: `
+      ALTER TABLE capture_sessions ADD COLUMN capture_mode TEXT;
+      ALTER TABLE capture_sessions ADD COLUMN platform_details TEXT;
+    `,
+  },
 ];
 
 export function openDatabase(path: string): DatabaseSync {

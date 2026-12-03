@@ -3,7 +3,7 @@
  * lines from the agent. Every captured value renders as text; `rawValue` is
  * always on screen; types stay as stated (or "unknown").
  */
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { EvidenceLine, JsonValue, NormalizedEvent, QaResult } from "@ga4md/event-engine/protocol";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
@@ -17,6 +17,7 @@ import { failingItemRows, resultsForParam } from "../qa/model.ts";
 import { QaParamMarks, QaSection, type EventQaState } from "../qa/QaViews.tsx";
 import {
   ATTRIBUTION_NOTES,
+  iosFacts,
   confidenceTone,
   eventJson,
   highlightRanges,
@@ -225,7 +226,7 @@ function Header({ event: e }: { event: NormalizedEvent }) {
         <Badge tone={confidenceTone(e.capture.confidence)} title="Parse confidence">
           confidence {e.capture.confidence}
         </Badge>
-        <Badge tone={e.capture.attribution === "unknown" ? "warn" : "neutral"} title={ATTRIBUTION_NOTES[e.capture.attribution]}>
+        <Badge tone={e.capture.attribution === "unknown" || e.capture.attribution === "ambiguous" ? "warn" : "neutral"} title={ATTRIBUTION_NOTES[e.capture.attribution]}>
           attribution {e.capture.attribution}
         </Badge>
         <Badge title="Which kind of log record this event was read from">{e.capture.recordKind}</Badge>
@@ -261,13 +262,49 @@ function Header({ event: e }: { event: NormalizedEvent }) {
         <dt className="text-neutral-500">Event id</dt>
         <dd className="font-mono break-all">{e.id}</dd>
       </dl>
+      <IosSection event={e} />
     </div>
   );
 }
 
+function IosSection({ event: e }: { event: NormalizedEvent }) {
+  const facts = iosFacts(e);
+  if (facts.length === 0) return null;
+  const logged = e.capture.ios?.sdkLoggedParameters;
+  return (
+    <section aria-label="iOS record" className="mt-3 rounded border border-neutral-800 px-2 py-1.5">
+      <div className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">iOS record</div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px]">
+        {facts.map((f) => (
+          <Fragment key={f.label}>
+            <dt className="text-neutral-500">{f.label}</dt>
+            <dd className={`break-all ${f.tone === "warn" ? "text-amber-300" : f.tone === "info" ? "text-sky-300" : ""}`} title={f.note}>
+              {f.value}
+              {f.note && <span className="block text-[11px] break-words text-neutral-500">{f.note}</span>}
+            </dd>
+          </Fragment>
+        ))}
+      </dl>
+      {logged && logged.length > 0 && (
+        <details className="mt-1 text-[12px]">
+          <summary className="cursor-pointer text-neutral-400">SDK “Event logged” parameters (I-ACS023072): {logged.length}</summary>
+          <ul className="mt-1 font-mono text-[11px]">
+            {logged.map((p, i) => (
+              <li key={`${p.name}-${i}`} className="break-all">
+                {p.name}
+                {p.shortName ? ` (${p.shortName})` : ""} = {p.rawValue}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
 const CHECK_BADGE: Record<RawCheck, { text: string; tone: "ok" | "warn" | "neutral"; title: string }> = {
-  found: { text: "in log ✓", tone: "ok", title: "name=value appears verbatim in the event line" },
-  not_found: { text: "not found", tone: "warn", title: "name=value was not found verbatim in the event line" },
+  found: { text: "in log ✓", tone: "ok", title: "The parameter appears verbatim in the logged record (Android: name=value; iOS: name = value;)" },
+  not_found: { text: "not found", tone: "warn", title: "The parameter was not found verbatim in the logged record" },
   not_checked: { text: "", tone: "neutral", title: "" },
 };
 
@@ -408,7 +445,7 @@ function Compare(props: { event: NormalizedEvent; rows: ParamRow[]; checks: RawC
             </tbody>
           </table>
         )}
-        {e.capture.recordKind !== "logging_event_line" && (
+        {e.capture.recordKind === "upload_batch" && (
           <p className="mt-2 text-[11px] text-neutral-500">Upload-batch events print parameters in another layout, so they are not matched against the raw text.</p>
         )}
       </div>

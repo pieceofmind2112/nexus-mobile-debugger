@@ -20,7 +20,8 @@ export const REDACTION_RULES = {
   uuid: "UUIDs (advertising id, app-generated ids, …)",
   ga_session_id: "GA session id values (ga_session_id / _sid)",
   instance_ids: "Upload-batch identity fields (app_instance_id, firebase_instance_id, resettable_device_id, dev_cert_hash, consent_*)",
-  device_serial: "The device serial (exports only)",
+  device_serial: "The device serial or iOS UDID (exports only)",
+  user_id: "user_id parameter values that are not UUIDs (UUID-shaped ones are counted under uuid)",
 } as const;
 export type RedactionRule = keyof typeof REDACTION_RULES;
 
@@ -40,6 +41,12 @@ const pad = (n: number, w: number) => String(n).padStart(w, "0");
 const GMP_RE = /\b1:\d{6,}:(android|ios):[0-9a-f]+\b/g;
 const UUID_RE = /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g;
 const SID_RE = /(ga_session_id\(_sid\)[=,] ?)(\d+)/g;
+/** iOS NSDictionary text: `    ga_session_id (_sid) = 1764782340;` */
+const SID_IOS_RE = /(ga_session_id \(_sid\) = )(\d+)(?=;)/g;
+/** Android Bundle text `user_id=VALUE` and iOS `    user_id = VALUE;`. Applied after the UUID rule. */
+const USER_ID_ANDROID_RE = /(\buser_id(?:\(_uid\))?=)([^,}\]]*)/g;
+const USER_ID_IOS_RE = /(^ {4}user_id(?: \(_uid\))? = )(.*)(?=;$)/gm;
+const REDACTED_UUID = /^00000000-0000-4000-8000-\d{12}$/;
 const INSTANCE_RE = /((?:app_instance_id|firebase_instance_id|resettable_device_id|dev_cert_hash|consent_signals|consent_diagnostics): )(\S+)/g;
 
 export interface Redactor {
@@ -47,6 +54,8 @@ export interface Redactor {
   text(s: string): string;
   /** A GA session id value on its own (a parameter value, not log text). */
   gaSessionId(v: string): string;
+  /** A user_id parameter value on its own: UUIDs as by the uuid rule, anything else replaced too. */
+  userId(v: string): string;
   /** Registers device serials to replace (exports only). */
   addSerial(serial: string): void;
   serial(v: string): string;
@@ -54,13 +63,25 @@ export interface Redactor {
 }
 
 export function createRedactor(): Redactor {
-  const gmp = counterMap((n) => `1:${pad(n, 12)}:android:${pad(n, 16)}`);
+  const gmpIds = new Map<string, string>();
+  // Keeps the platform word, so an iOS app id stays an iOS app id.
+  const gmp = (m: string) => {
+    let v = gmpIds.get(m);
+    if (v === undefined) {
+      const n = gmpIds.size + 1;
+      v = `1:${pad(n, 12)}:${m.includes(":ios:") ? "ios" : "android"}:${pad(n, 16)}`;
+      gmpIds.set(m, v);
+    }
+    return v;
+  };
+  const userId = counterMap((n) => `REDACTED-USER-${n}`);
+  const user = (p: string, v: string) => (v === "" || REDACTED_UUID.test(v) ? p + v : (counts.user_id++, p + userId(v)));
   const uuid = counterMap((n) => `00000000-0000-4000-8000-${pad(n, 12)}`);
   const sid = counterMap((n) => String(1000000000 + n));
   const opaque = counterMap((n) => `REDACTED${pad(n, 4)}`);
   const serialMap = counterMap((n) => `REDACTED-DEVICE-${n}`);
   const serials = new Set<string>();
-  const counts: Record<RedactionRule, number> = { gmp_app_id: 0, uuid: 0, ga_session_id: 0, instance_ids: 0, device_serial: 0 };
+  const counts: Record<RedactionRule, number> = { gmp_app_id: 0, uuid: 0, ga_session_id: 0, instance_ids: 0, device_serial: 0, user_id: 0 };
   const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   let serialRe: RegExp | null = null;
 
@@ -71,13 +92,20 @@ export function createRedactor(): Redactor {
         .replace(GMP_RE, (m) => (counts.gmp_app_id++, gmp(m)))
         .replace(UUID_RE, (m) => (counts.uuid++, uuid(m.toLowerCase())))
         .replace(SID_RE, (_m, p: string, v: string) => (counts.ga_session_id++, p + sid(v)))
-        .replace(INSTANCE_RE, (_m, p: string, v: string) => (counts.instance_ids++, p + opaque(v)));
+        .replace(SID_IOS_RE, (_m, p: string, v: string) => (counts.ga_session_id++, p + sid(v)))
+        .replace(INSTANCE_RE, (_m, p: string, v: string) => (counts.instance_ids++, p + opaque(v)))
+        .replace(USER_ID_ANDROID_RE, (_m, p: string, v: string) => user(p, v))
+        .replace(USER_ID_IOS_RE, (_m, p: string, v: string) => user(p, v));
       if (serialRe) out = out.replace(serialRe, (m) => (counts.device_serial++, serialMap(m)));
       return out;
     },
     gaSessionId(v) {
       counts.ga_session_id++;
       return sid(v);
+    },
+    userId(v) {
+      const t = this.text(v);
+      return user("", t);
     },
     addSerial(serial) {
       if (!serial || serials.has(serial)) return;
@@ -93,6 +121,7 @@ export function createRedactor(): Redactor {
 }
 
 const isSessionIdParam = (p: Parameter) => p.name === "ga_session_id" || p.shortName === "_sid";
+const isUserIdParam = (p: Parameter) => p.name === "user_id";
 
 function redactJson(v: JsonValue, r: Redactor): JsonValue {
   if (typeof v === "string") return r.text(v);
@@ -108,6 +137,12 @@ function redactParameter(p: Parameter, r: Redactor): Parameter {
     if (p.value !== undefined) out.value = typeof p.value === "number" ? Number(rawValue) : typeof p.value === "string" ? rawValue : redactJson(p.value, r);
     return out;
   }
+  if (isUserIdParam(p)) {
+    const rawValue = r.userId(p.rawValue);
+    const out: Parameter = { ...p, rawValue };
+    if (p.value !== undefined) out.value = typeof p.value === "string" ? rawValue : redactJson(p.value, r);
+    return out;
+  }
   const out: Parameter = { ...p, rawValue: r.text(p.rawValue) };
   if (p.value !== undefined) out.value = redactJson(p.value, r);
   return out;
@@ -120,6 +155,9 @@ export function redactEvent(e: NormalizedEvent, r: Redactor): NormalizedEvent {
     app: { ...e.app, ...(e.app.gmpAppId !== undefined ? { gmpAppId: r.text(e.app.gmpAppId) } : {}) },
     parameters: e.parameters.map((p) => redactParameter(p, r)),
     warnings: e.warnings.map((w) => r.text(w)),
+    ...(e.capture.ios?.sdkLoggedParameters
+      ? { capture: { ...e.capture, ios: { ...e.capture.ios, sdkLoggedParameters: e.capture.ios.sdkLoggedParameters.map((p) => redactParameter(p, r)) } } }
+      : {}),
   };
 }
 

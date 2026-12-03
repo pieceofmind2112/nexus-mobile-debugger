@@ -12,8 +12,8 @@ import { RuleSetSchema } from "./qa/rules.ts";
 import { DeviceInfoSchema, DiagnosticSeveritySchema, NormalizedEventSchema } from "./schemas.ts";
 
 /** The UI imports only this module; these come along so it never needs the parser entry point. */
-export { NormalizedEventSchema, AppIdentifierSchema, EVENT_MODEL_VERSION, JsonValueSchema, jsonDepth } from "./schemas.ts";
-export type { DeviceInfo, JsonValue, NormalizedEvent, Parameter, ParamType } from "./schemas.ts";
+export { NormalizedEventSchema, AppIdentifierSchema, AndroidPackageSchema, IosBundleIdSchema, EVENT_MODEL_VERSION, JsonValueSchema, jsonDepth } from "./schemas.ts";
+export type { DeviceInfo, JsonValue, NormalizedEvent, Parameter, ParamType, Platform } from "./schemas.ts";
 export * from "./export-format.ts";
 export * from "./redact.ts";
 export * from "./qa/rules.ts";
@@ -67,10 +67,73 @@ export const IngestCountsSchema = z.object({
   typedUpgrades: z.number().int(),
   lastEventName: z.string().nullable(),
   lastEventAt: z.string().nullable(),
+  /** iOS: parsed events whose pid is not resolved to an app yet (held, not stored). */
+  pendingAttribution: z.number().int().optional(),
+  /** iOS: stored events whose app could not be resolved (attribution `ambiguous`). */
+  ambiguousEvents: z.number().int().optional(),
 });
 export type IngestCounts = z.infer<typeof IngestCountsSchema>;
 
+/** One app process (pid) seen in an iOS capture, and what the agent knows about it. */
+export const IosProcessInfoSchema = z.object({
+  pid: z.number().int(),
+  processName: z.string(),
+  /** Bundle id the pid resolved to; null while pending, ambiguous or unresolvable. */
+  bundleId: z.string().nullable(),
+  executable: z.string().nullable(),
+  /**
+   * launch_pid: the agent launched it with devicectl. pid_process_list: resolved
+   * via devicectl. pending: not resolved yet. ambiguous: could not be resolved
+   * (devicectl unavailable, or the process exited first).
+   */
+  attribution: z.enum(["launch_pid", "pid_process_list", "pending", "ambiguous"]),
+  isTarget: z.boolean().nullable(),
+  /** Saw the SDK start in this pid (I-ACS023007). */
+  started: z.boolean(),
+  /** From I-ACS023008 / I-ACS023009; null when the SDK has not said. */
+  debugLogging: z.boolean().nullable(),
+  /** Events were marked debug + real-time (I-ACS023073). */
+  debugModeMarked: z.boolean(),
+  sdkVersion: z.string(),
+  firstSeenAt: z.string(),
+});
+export type IosProcessInfo = z.infer<typeof IosProcessInfoSchema>;
+
+export const IosCaptureModeSchema = z.enum(["stream", "launch_debug"]);
+export type IosCaptureMode = z.infer<typeof IosCaptureModeSchema>;
+
+/**
+ * What the log says about Firebase debug mode for the target app. iOS has no
+ * device setting to read: this is only ever what the SDK printed.
+ *  on: the target's latest launch logged debug logging on or marked events debug.
+ *  off: the target's latest launch said debug logging is off (no events will appear).
+ *  unknown: no launch of the target has been seen in this capture yet.
+ */
+export const IosObservedDebugSchema = z.object({
+  state: z.enum(["on", "off", "unknown"]),
+  pid: z.number().int().nullable(),
+  detail: z.string(),
+  /** When this was observed (host time). */
+  at: z.string().nullable(),
+});
+export type IosObservedDebug = z.infer<typeof IosObservedDebugSchema>;
+
+export const IosCaptureInfoSchema = z.object({
+  mode: IosCaptureModeSchema,
+  processes: z.array(IosProcessInfoSchema),
+  debug: IosObservedDebugSchema,
+  /** devicectl could be used for attribution (otherwise every event is `ambiguous`). */
+  devicectlAvailable: z.boolean(),
+  /** Times the relay connection was lost and re-opened; records logged in between are not recoverable. */
+  gaps: z.number().int(),
+  /** pid devicectl launched (launch_debug), if any. */
+  launchedPid: z.number().int().nullable(),
+});
+export type IosCaptureInfo = z.infer<typeof IosCaptureInfoSchema>;
+
 export const CaptureStatusInfoSchema = z.object({
+  /** Absent from older agents: android. */
+  platform: z.enum(["android", "ios"]).optional(),
   sessionId: z.string(),
   deviceId: z.string(),
   packageName: z.string(),
@@ -83,6 +146,8 @@ export const CaptureStatusInfoSchema = z.object({
   lastError: z.string().nullable(),
   stderrTail: z.string(),
   counts: IngestCountsSchema,
+  /** iOS captures only. */
+  ios: IosCaptureInfoSchema.optional(),
 });
 export type CaptureStatusInfo = z.infer<typeof CaptureStatusInfoSchema>;
 
@@ -107,13 +172,23 @@ export const StopReportSchema = z.object({
   sessionId: z.string(),
   status: SessionStatusSchema,
   reason: z.string(),
+  /**
+   * Android: the log tag restore. iOS: `notApplicable: true` (with restored
+   * false, after null): an iOS capture sets nothing on the device.
+   */
   logTags: z.object({
     restored: z.boolean(),
     after: z.record(z.string(), z.string()).nullable(),
     cleanupPending: z.boolean(),
     manualCommands: z.array(z.string()).optional(),
+    notApplicable: z.literal(true).optional(),
   }),
+  /**
+   * Android: the debug.firebase.analytics.app property. iOS: `value` is null and
+   * `enabled` is what the log last showed for the target app (it persists in the app).
+   */
   debugMode: z.object({ value: z.string().nullable(), enabled: z.boolean(), warning: z.string().optional() }),
+  ios: z.object({ debug: IosObservedDebugSchema, collectorStillRunning: z.boolean() }).optional(),
   counts: IngestCountsSchema,
 });
 export type StopReport = z.infer<typeof StopReportSchema>;
@@ -126,6 +201,37 @@ export const StopCaptureResponseSchema = z.object({ stopped: StopReportSchema })
 // --- devices ------------------------------------------------------------------
 
 export const DeviceListStatusSchema = z.enum(["adb_missing", "adb_error", "no_device", "ok"]);
+
+/** How the agent runs devicectl (never by changing xcode-select). */
+export const DevicectlAvailabilitySchema = z.object({
+  available: z.boolean(),
+  /** DEVELOPER_DIR the agent sets for devicectl only; null when xcrun finds it without one. */
+  developerDir: z.string().nullable(),
+  /** env: GA4MD_DEVELOPER_DIR / DEVELOPER_DIR; xcode_select: the active developer directory works; fallback: /Applications/Xcode.app because xcode-select points at the Command Line Tools. */
+  how: z.enum(["env", "xcode_select", "fallback", "none"]),
+  xcodeSelectPath: z.string().nullable(),
+  version: z.string().nullable(),
+  explanation: z.string(),
+});
+export type DevicectlAvailability = z.infer<typeof DevicectlAvailabilitySchema>;
+
+export const IosToolsSchema = z.object({
+  /** libimobiledevice tools: path, or null when not found. */
+  idevicesyslog: z.string().nullable(),
+  ideviceId: z.string().nullable(),
+  idevicepair: z.string().nullable(),
+  ideviceinfo: z.string().nullable(),
+  version: z.string().nullable(),
+});
+export type IosTools = z.infer<typeof IosToolsSchema>;
+
+export const IosListingSchema = z.object({
+  status: z.enum(["tools_missing", "error", "no_device", "ok"]),
+  tools: IosToolsSchema,
+  devicectl: DevicectlAvailabilitySchema,
+  message: z.string().optional(),
+});
+export type IosListing = z.infer<typeof IosListingSchema>;
 export type DeviceListStatus = z.infer<typeof DeviceListStatusSchema>;
 
 export const AdbAvailabilitySchema = z.discriminatedUnion("available", [
@@ -145,6 +251,8 @@ export const DeviceListingSchema = z.object({
   adb: AdbAvailabilitySchema,
   devices: z.array(ListedDeviceSchema),
   message: z.string().optional(),
+  /** iOS tooling and its status (devices are in `devices`, with platform "ios"). Absent from older agents. */
+  ios: IosListingSchema.optional(),
 });
 export type DeviceListing = z.infer<typeof DeviceListingSchema>;
 
@@ -159,6 +267,45 @@ export const DebugModeStatusSchema = z.object({
 export type DebugModeStatus = z.infer<typeof DebugModeStatusSchema>;
 /** `POST /api/devices/:id/debug-mode/enable` and `/disable`. */
 export const DebugModeResponseSchema = z.object({ debugMode: DebugModeStatusSchema });
+
+/**
+ * `GET /api/devices/:id/debug-mode?bundleId=` for an iOS device. There is no
+ * device setting to read: `observed` is what the SDK printed in the latest
+ * capture of that app on this device.
+ */
+export const IosDebugModeStatusSchema = z.object({
+  platform: z.literal("ios"),
+  bundleId: z.string().nullable(),
+  observed: IosObservedDebugSchema,
+  /** Relaunching needs devicectl and Developer Mode. */
+  canLaunch: z.boolean(),
+  cannotLaunchReason: z.string().nullable(),
+  description: z.string(),
+  /** The exact commands the agent runs (shown to the user). */
+  commands: z.object({ enable: z.array(z.string()), disableOnce: z.array(z.string()) }),
+});
+export type IosDebugModeStatus = z.infer<typeof IosDebugModeStatusSchema>;
+/** What `GET /api/devices/:id/debug-mode` returns for either platform. */
+export const AnyDebugModeStatusSchema = z.union([IosDebugModeStatusSchema, DebugModeStatusSchema]);
+export type AnyDebugModeStatus = z.infer<typeof AnyDebugModeStatusSchema>;
+export const isIosDebugStatus = (s: AnyDebugModeStatus | null | undefined): s is IosDebugModeStatus => !!s && "platform" in s && s.platform === "ios";
+
+/**
+ * `POST /api/devices/:id/debug-mode/enable` (relaunch with -FIRDebugEnabled) and
+ * `/disable` (relaunch once with -FIRDebugDisabled) on iOS.
+ */
+export const IosLaunchResultSchema = z.object({
+  launch: z.object({
+    bundleId: z.string(),
+    argument: z.enum(["-FIRDebugEnabled", "-FIRDebugDisabled"]),
+    pid: z.number().int().nullable(),
+    executable: z.string().nullable(),
+    command: z.array(z.string()),
+    output: z.string(),
+  }),
+  debugMode: IosDebugModeStatusSchema,
+});
+export type IosLaunchResult = z.infer<typeof IosLaunchResultSchema>;
 
 // --- sessions and events --------------------------------------------------------
 
@@ -186,6 +333,10 @@ export const SessionSummarySchema = z
     diagnostic_count: z.number().int(),
     /** Set when the session was reopened from an export file. */
     imported_at: z.string().nullable(),
+    /** iOS (Milestone 5): "stream" or "launch_debug"; null for Android. Optional for older agents. */
+    capture_mode: IosCaptureModeSchema.nullable().optional(),
+    /** iOS: tool versions, devicectl id, Developer Mode, clock used for year/zone inference. */
+    platform_details: z.record(z.string(), z.unknown()).nullable().optional(),
   })
   .loose();
 export type SessionSummary = z.infer<typeof SessionSummarySchema>;

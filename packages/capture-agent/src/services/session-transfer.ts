@@ -18,10 +18,12 @@ import {
   summarize,
   EVENT_MODEL_VERSION,
   EXPORT_FORMAT_VERSION,
+  EXPORT_FORMAT_VERSION_IOS,
   IOS_PARSER_VERSION,
   isTerminalStatus,
   SESSION_EXPORT_FORMAT,
   type ImportResult,
+  type JsonValue,
   type NormalizedEvent,
   type SessionExport,
   type SessionStatus,
@@ -52,9 +54,15 @@ export function exportSession(repo: Repository, sessionId: string, meta: { agent
   const rules = storedRuleSet(repo, s.app_identifier);
   const results = evaluateEvents(events.map((e) => e.event), rules.ruleSet);
   const qa = buildSessionQa(snapshotOf(rules, meta.now), results, summarize(results, events.length));
+  const mode = s.capture_mode === "stream" || s.capture_mode === "launch_debug" ? s.capture_mode : null;
+  const iosFields: Pick<SessionExport["session"], "capture_mode" | "platform_details"> = {
+    ...(mode ? { capture_mode: mode } : {}),
+    ...(s.platform_details ? { platform_details: JSON.parse(s.platform_details) as Record<string, JsonValue> } : {}),
+  };
   return {
     format: SESSION_EXPORT_FORMAT,
-    formatVersion: EXPORT_FORMAT_VERSION,
+    // Version 3 only when the session carries its fields: Android exports stay version 2.
+    formatVersion: Object.keys(iosFields).length > 0 ? EXPORT_FORMAT_VERSION_IOS : EXPORT_FORMAT_VERSION,
     eventModelVersion: EVENT_MODEL_VERSION,
     exportedAt: meta.now,
     agentVersion: meta.agentVersion,
@@ -81,6 +89,7 @@ export function exportSession(repo: Repository, sessionId: string, meta: { agent
       log_tags_restored: s.log_tags_restored === null ? null : Number(s.log_tags_restored) === 1 ? 1 : 0,
       cleanup_pending: Number(s.cleanup_pending) === 1 ? 1 : 0,
       imported_at: s.imported_at ?? null,
+      ...iosFields,
     },
     device: device
       ? {
@@ -182,6 +191,8 @@ export function importSession(repo: Repository, data: unknown, opts: { copy: boo
     // Never: a pending cleanup makes the agent run adb against the device at startup.
     cleanup_pending: 0,
     imported_at: opts.now,
+    capture_mode: s.capture_mode ?? null,
+    platform_details: s.platform_details ? JSON.stringify(s.platform_details) : null,
   };
 
   repo.transaction(() => {

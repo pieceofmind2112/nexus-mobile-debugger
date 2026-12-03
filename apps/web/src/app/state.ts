@@ -8,9 +8,11 @@ import type {
   AgentError,
   AgentMessage,
   CaptureStatus,
+  AnyDebugModeStatus,
   CaptureStatusInfo,
-  DebugModeStatus,
   DeviceListing,
+  IosCaptureMode,
+  ListedDevice,
   EventPage,
   NormalizedEvent,
   StopReport,
@@ -41,8 +43,12 @@ export interface AppState {
   capture: CaptureStatus | null;
   selectedDeviceId: string | null;
   packageName: string;
+  /** Android: force-stop and relaunch on start. */
   relaunch: boolean;
-  debugMode: { deviceId: string; status: DebugModeStatus | null; error: string | null } | null;
+  /** iOS: "stream" (default; no relaunch) or "launch_debug" (opt-in, relaunches with -FIRDebugEnabled). */
+  iosMode: IosCaptureMode;
+  /** Android: the debug.firebase.analytics.app property. iOS: what the log showed, plus whether a relaunch is possible. */
+  debugMode: { deviceId: string; status: AnyDebugModeStatus | null; error: string | null } | null;
   busy: null | "start" | "stop" | "debug_enable" | "debug_disable";
   actionError: ActionError | null;
   lastStop: StopReport | null;
@@ -69,6 +75,7 @@ export function initialState(prefs: { packageName?: string; deviceId?: string | 
     selectedDeviceId: prefs.deviceId ?? null,
     packageName: prefs.packageName ?? "",
     relaunch: true,
+    iosMode: "stream",
     debugMode: null,
     busy: null,
     actionError: null,
@@ -80,6 +87,13 @@ export function initialState(prefs: { packageName?: string; deviceId?: string | 
     rulesChangedAt: {},
   };
 }
+
+export function selectedDevice(s: Pick<AppState, "devices" | "selectedDeviceId">): ListedDevice | null {
+  return s.devices?.devices.find((d) => d.id === s.selectedDeviceId) ?? null;
+}
+
+/** The platform of the selected device (Android when none is selected). */
+export const selectedPlatform = (s: Pick<AppState, "devices" | "selectedDeviceId">) => selectedDevice(s)?.platform ?? "android";
 
 export const isActive = (c: CaptureStatusInfo) => ACTIVE_SESSION_STATUSES.includes(c.state);
 

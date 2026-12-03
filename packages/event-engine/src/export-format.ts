@@ -28,8 +28,14 @@ export const EVENT_EXPORT_FORMAT = "ga4md.event";
  *    and everything else are unchanged, so version 1 files still import.
  */
 export const EXPORT_FORMAT_VERSION = 2;
+/**
+ *  - 3: adds the optional session fields `capture_mode` and `platform_details`
+ *    (iOS captures). A session that has neither is still written as version 2,
+ *    so Android exports are unchanged and older builds keep reading them.
+ */
+export const EXPORT_FORMAT_VERSION_IOS = 3;
 /** Versions an import accepts. */
-export const IMPORTABLE_FORMAT_VERSIONS: readonly number[] = [1, 2];
+export const IMPORTABLE_FORMAT_VERSIONS: readonly number[] = [1, 2, 3];
 
 /** Limits for an import. The agent's body limit (64 MiB) bounds the total as well. */
 export const IMPORT_LIMITS = {
@@ -83,6 +89,10 @@ export const ExportedSessionSchema = z
     cleanup_pending: z.union([z.literal(0), z.literal(1)]),
     /** Set when the session itself came from an import. Replaced on the next import. */
     imported_at: IsoSchema.nullable().optional(),
+    /** formatVersion 3: iOS "stream" or "launch_debug". */
+    capture_mode: z.enum(["stream", "launch_debug"]).optional(),
+    /** formatVersion 3: what an iOS capture depended on (tool versions, DEVELOPER_DIR, device clock source). */
+    platform_details: z.record(z.string().max(128), z.json()).optional(),
   })
   .strict();
 export type ExportedSession = z.infer<typeof ExportedSessionSchema>;
@@ -244,7 +254,7 @@ function snapToQa(s: QaSnapshot) {
 
 const envelope = {
   /** Exports write EXPORT_FORMAT_VERSION; imports accept IMPORTABLE_FORMAT_VERSIONS. */
-  formatVersion: z.union([z.literal(1), z.literal(2)]),
+  formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   eventModelVersion: z.literal(EVENT_MODEL_VERSION),
   exportedAt: IsoSchema,
   agentVersion: text(64),
@@ -270,6 +280,9 @@ export const SessionExportSchema = z
   .strict()
   .superRefine((x, ctx) => {
     if (x.formatVersion === 1 && x.qa !== undefined) ctx.addIssue({ code: "custom", path: ["qa"], message: "formatVersion 1 files have no qa section" });
+    for (const k of ["capture_mode", "platform_details"] as const) {
+      if (x.formatVersion < 3 && x.session[k] !== undefined) ctx.addIssue({ code: "custom", path: ["session", k], message: `formatVersion ${x.formatVersion} files have no ${k}` });
+    }
   });
 export type SessionExport = z.infer<typeof SessionExportSchema>;
 

@@ -38,7 +38,7 @@ function AppPicker({ recentPackages }: { recentPackages: () => string[] }) {
     <>
       <h1 className="text-[15px] font-semibold text-neutral-100">QA Rules</h1>
       <p className="mt-1 max-w-3xl text-[12px] text-neutral-400">
-        Rules are kept per app package on this computer. Choose an app to edit its rules. An app without saved rules uses the defaults: only the duplicate-event heuristic, as a warning.
+        Rules are kept per app (Android package or iOS bundle ID) on this computer. Choose an app to edit its rules. An app without saved rules uses the defaults: only the duplicate-event heuristic, as a warning.
       </p>
       {error && (
         <p role="alert" className="mt-2 text-red-300">
@@ -87,7 +87,7 @@ function AppPicker({ recentPackages }: { recentPackages: () => string[] }) {
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
           placeholder="com.example.app"
-          aria-label="App package name"
+          aria-label="App package or bundle ID"
           spellCheck={false}
           className="w-72 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 font-mono text-[12px]"
         />

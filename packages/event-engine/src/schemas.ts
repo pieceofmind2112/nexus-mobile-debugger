@@ -86,6 +86,13 @@ export const NormalizedEventSchema = z.object({
     deviceEpochMs: z.number().nullable(),
     /** Host time the raw line was received by the agent. */
     received: z.string(),
+    /**
+     * iOS: the syslog header has no year and no zone. When `device` was
+     * computed anyway, this says which parts were inferred and from what.
+     */
+    deviceTimeInferred: z
+      .object({ year: z.boolean(), zone: z.boolean(), source: z.enum(["device_clock", "host_clock"]), utcOffsetMinutes: z.number().int() })
+      .optional(),
   }),
   eventName: z.string(),
   eventShortName: z.string().optional(),
@@ -94,16 +101,41 @@ export const NormalizedEventSchema = z.object({
   parameters: z.array(ParameterSchema),
   capture: z.object({
     source: z.literal("firebase_analytics_log"),
-    recordKind: z.enum(["logging_event_line", "upload_batch"]),
+    /** `logging_event_record`: an iOS multi-line `I-ACS023051 Logging event` record. */
+    recordKind: z.enum(["logging_event_line", "upload_batch", "logging_event_record"]),
     parserVersion: z.string(),
     confidence: ConfidenceSchema,
-    attribution: z.enum(["service_context", "batch_app_id", "unknown"]),
+    /**
+     * How the event was tied to the app. Android: `service_context`, `batch_app_id`.
+     * iOS (by pid, never by process name): `launch_pid` (the pid devicectl
+     * launched), `pid_process_list` (pid -> executable -> app container ->
+     * bundle id via devicectl), `ambiguous` (could not be resolved; the event
+     * may belong to another app with the same executable).
+     */
+    attribution: z.enum(["service_context", "batch_app_id", "unknown", "launch_pid", "pid_process_list", "ambiguous"]),
     /** Raw records this event was parsed from (context lines + the event line). */
     rawRecordIds: z.array(z.number().int()),
     /** Raw records of an upload batch dump that supplied parameter types. */
     typedFromRawRecordIds: z.array(z.number().int()).optional(),
     /** `timestamp_millis` of the matching upload batch event, when one was matched. */
     batchTimestampMillis: z.number().optional(),
+    /** iOS only: the process that logged the event, as the syslog header printed it. */
+    ios: z
+      .object({
+        pid: z.number().int(),
+        processName: z.string(),
+        library: z.string().optional(),
+        level: z.string(),
+        sdkVersion: z.string(),
+        /** The SDK printed "Debug mode is enabled. Marking event as debug and real-time." (I-ACS023073). */
+        debugMarked: z.boolean(),
+        /** Params of the SDK's own "Event logged" record (I-ACS023072), incl. ga_debug (_dbg) and ga_realtime (_r). */
+        sdkLoggedParameters: z.array(ParameterSchema).optional(),
+        /** The bundle id the pid was resolved to, and the executable path devicectl reported. */
+        resolvedBundleId: z.string().optional(),
+        executable: z.string().optional(),
+      })
+      .optional(),
   }),
   warnings: z.array(z.string()),
 });
@@ -130,10 +162,44 @@ export const DeviceInfoSchema = z.object({
   rawState: z.string(),
   model: z.string().optional(),
   osVersion: z.string().optional(),
+  /** iOS only: what the capture depends on, each read from the device tools. */
+  ios: z
+    .object({
+      /** `idevicepair validate`: trusted means this Mac is paired and the pairing is valid. */
+      trust: z.enum(["trusted", "not_trusted", "unknown"]),
+      /** The tool's own words (e.g. "SUCCESS: Validated pairing with device …"). */
+      trustDetail: z.string(),
+      /** From `devicectl list devices`; "unknown" when devicectl is not usable. */
+      developerMode: z.enum(["enabled", "disabled", "unknown"]),
+      /** devicectl's identifier for this device (not the UDID); null when devicectl does not list it. */
+      devicectlId: z.string().nullable(),
+      /** devicectl's pairingState, as printed. */
+      pairingState: z.string().nullable(),
+    })
+    .optional(),
 });
 export type DeviceInfo = z.infer<typeof DeviceInfoSchema>;
 
-/** Android package / iOS bundle id. Also guards every value passed to `adb shell`. */
-export const AppIdentifierSchema = z
+/** Android package name. Guards every value passed to `adb shell`. */
+export const AndroidPackageSchema = z
   .string()
   .regex(/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/, "must be a package name such as com.example.app");
+
+/**
+ * iOS bundle id (CFBundleIdentifier): letters, digits, "-" and ".", at least
+ * two parts. Only ever passed to devicectl as one argv element.
+ */
+export const IosBundleIdSchema = z
+  .string()
+  .max(255)
+  .regex(/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/, "must be a bundle ID such as com.example.app");
+
+/** An app identifier on either platform: an Android package or an iOS bundle id. Used for storage and QA rules. */
+export const AppIdentifierSchema = z
+  .string()
+  .max(255)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+$/, "must be a package name or bundle ID such as com.example.app");
+
+export function appIdentifierSchemaFor(platform: Platform) {
+  return platform === "ios" ? IosBundleIdSchema : AndroidPackageSchema;
+}

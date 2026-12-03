@@ -1,12 +1,21 @@
 /**
- * Owns all captures. Guarantees one collector per device, restores log tags
- * left behind by a previous agent process, and stops everything on shutdown.
+ * Owns all captures, on every platform. Guarantees one collector per device,
+ * restores Android log tags left behind by a previous agent process, and stops
+ * everything on shutdown. It only sees the DeviceCapture contract; adb and
+ * Apple tooling stay in their adapters.
  */
-import type { AgentNotification, CaptureStatus, CaptureStatusInfo } from "@ga4md/event-engine";
+import type { AgentNotification, CaptureStatus, CaptureStatusInfo, IosDebugModeStatus, IosLaunchResult, Platform } from "@ga4md/event-engine";
 import { cmd, DEBUG_PROP, FA_TAGS, locateAdb, type Adb } from "../adb/adb.ts";
 import { parseAdbDevices } from "../adb/devices.ts";
+import type { ResolverTiming } from "../adapters/ios/attribution.ts";
+import { listIosDevices, parseDevicectlDevices, parseUdids, type IosDeviceListing } from "../adapters/ios/devices.ts";
+import { IOS_DEBUG_DESCRIPTION, IosCapture, launchApp, observedDebug, type IosCaptureOptions } from "../adapters/ios/ios-capture.ts";
+import { devicectlDisplay, iosCmd, type IosLaunchArgument, type IosToolbox } from "../adapters/ios/tools.ts";
+import type { DeviceCapture } from "../adapters/types.ts";
 import type { Repository } from "../db/repository.ts";
 import { AndroidCapture, CaptureError, type CaptureOptions, type CaptureTiming, type StopReport } from "./android-capture.ts";
+
+export type AnyCaptureOptions = CaptureOptions | IosCaptureOptions;
 
 export const DEBUG_MODE_DESCRIPTION =
   "Firebase Analytics debug mode (adb shell setprop debug.firebase.analytics.app <package>) makes the app's SDK upload events " +
@@ -21,13 +30,16 @@ export interface ManagerDeps {
   repo: Repository;
   timing?: Partial<CaptureTiming>;
   cleanupPollMs?: number;
+  /** Apple device tooling. Absent: iOS support is off (no iOS devices are listed). */
+  ios?: IosToolbox;
+  resolverTiming?: Partial<ResolverTiming>;
   /** Receives event, diagnostic and capture-state notifications (the WebSocket hub listens here). */
   notify?: (n: AgentNotification) => void;
   log?: (msg: string) => void;
 }
 
 export class CaptureManager {
-  private readonly captures = new Map<string, AndroidCapture>();
+  private readonly captures = new Map<string, DeviceCapture>();
   /** Last capture that ended on each device, so a failure stays visible after it leaves `captures`. */
   private readonly ended = new Map<string, CaptureStatusInfo>();
   private readonly starting = new Map<string, Promise<void>>();
@@ -53,7 +65,25 @@ export class CaptureManager {
     this.scheduleCleanup(0);
   }
 
-  start(opts: CaptureOptions): Promise<AndroidCapture> {
+  get iosTools(): IosToolbox | null {
+    return this.deps.ios ?? null;
+  }
+
+  /** Which platform a device id belongs to: a running capture's, else iOS if an iPhone with that UDID is on USB. */
+  async platformOf(deviceId: string): Promise<Platform> {
+    const c = this.captures.get(deviceId);
+    if (c) return c.platform;
+    const tb = this.deps.ios;
+    if (!tb) return "android";
+    const r = await tb.run("idevice_id", iosCmd.listUdids(), { timeoutMs: 5_000 });
+    return r.code === 0 && parseUdids(r.stdout).includes(deviceId) ? "ios" : "android";
+  }
+
+  async listIos(): Promise<IosDeviceListing | null> {
+    return this.deps.ios ? listIosDevices(this.deps.ios) : null;
+  }
+
+  start(opts: AnyCaptureOptions): Promise<DeviceCapture> {
     const existing = this.captures.get(opts.serial);
     if (existing || this.starting.has(opts.serial)) {
       return Promise.reject(
@@ -66,7 +96,32 @@ export class CaptureManager {
     return p.finally(() => this.starting.delete(opts.serial));
   }
 
-  private async startInner(opts: CaptureOptions): Promise<AndroidCapture> {
+  private onCaptureChange = (c: DeviceCapture) => {
+    if (c.state === "stopped" || c.state === "failed") {
+      if (this.captures.get(c.serial) === c) this.captures.delete(c.serial);
+      this.ended.set(c.serial, c.status());
+      this.scheduleCleanup(0);
+    }
+    this.publishStatus();
+  };
+
+  private async startInner(opts: AnyCaptureOptions): Promise<DeviceCapture> {
+    if (opts.platform === "ios") {
+      const tb = this.deps.ios;
+      if (!tb) throw new CaptureError("ios_unsupported", 501, "iOS support is not enabled in this agent");
+      const capture = new IosCapture({
+        tb, repo: this.deps.repo, options: opts, timing: this.deps.timing, resolverTiming: this.deps.resolverTiming,
+        notify: this.deps.notify, onChange: this.onCaptureChange,
+      });
+      this.captures.set(opts.serial, capture);
+      try {
+        await capture.start();
+        return capture;
+      } catch (e) {
+        if (this.captures.get(opts.serial) === capture) this.captures.delete(opts.serial);
+        throw e;
+      }
+    }
     const adb = this.adb();
     // Restore anything an earlier crashed agent left on this device before reading "before" values.
     await this.runCleanups(adb, opts.serial);
@@ -76,14 +131,7 @@ export class CaptureManager {
       options: opts,
       timing: this.deps.timing,
       notify: this.deps.notify,
-      onChange: (c) => {
-        if (c.state === "stopped" || c.state === "failed") {
-          if (this.captures.get(c.serial) === c) this.captures.delete(c.serial);
-          this.ended.set(c.serial, c.status());
-          this.scheduleCleanup(0);
-        }
-        this.publishStatus();
-      },
+      onChange: this.onCaptureChange,
     });
     this.captures.set(opts.serial, capture);
     try {
@@ -164,6 +212,80 @@ export class CaptureManager {
     const after = await this.debugModeStatus(serial);
     if (after.enabledFor !== null) throw new CaptureError("setprop_failed", 500, `debug mode still set: property is "${after.value}"`);
     return after;
+  }
+
+  // --- iOS debug mode: observed from the log; changed only by relaunching (explicit opt-in) ---------
+
+  private async iosDevice(udid: string) {
+    const tb = this.deps.ios;
+    if (!tb) throw new CaptureError("ios_unsupported", 501, "iOS support is not enabled in this agent");
+    const avail = await tb.devicectlAvailability();
+    let devicectlId: string | null = null;
+    let developerMode: string | null = null;
+    if (avail.available) {
+      const d = parseDevicectlDevices((await tb.devicectl(iosCmd.listDevices(), { timeoutMs: 15_000 })).json).find((x) => x.udid === udid);
+      devicectlId = d?.identifier ?? null;
+      developerMode = d?.developerModeStatus ?? null;
+    }
+    return { tb, avail, devicectlId, developerMode };
+  }
+
+  /** The target's debug state in the running capture, else the last ended one on this device. */
+  private observedFor(udid: string, bundleId: string | null) {
+    const running = this.captures.get(udid);
+    const info = running?.platform === "ios" ? running.status() : this.ended.get(udid);
+    const pick = bundleId ?? info?.packageName ?? null;
+    if (info?.ios && pick && info.packageName === pick) return observedDebug(info.ios.processes, pick);
+    return {
+      state: "unknown" as const, pid: null, at: null,
+      detail: "iOS has no setting to read: debug mode is only visible in the log. Start a capture and open the app (or relaunch it with debug mode) to see it.",
+    };
+  }
+
+  async iosDebugModeStatus(udid: string, bundleId: string | null): Promise<IosDebugModeStatus> {
+    const { avail, devicectlId, developerMode } = await this.iosDevice(udid);
+    const cannot = !avail.available
+      ? avail.explanation
+      : !devicectlId
+        ? "devicectl does not list this iPhone (is it connected and trusted?)"
+        : developerMode !== "enabled"
+          ? "Developer Mode is not enabled on the iPhone (Settings › Privacy & Security › Developer Mode, then restart the phone)."
+          : null;
+    const b = bundleId ?? "<bundle-id>";
+    const id = devicectlId ?? "<device>";
+    return {
+      platform: "ios",
+      bundleId,
+      observed: this.observedFor(udid, bundleId),
+      // Device-level: the UI checks the bundle id it would send.
+      canLaunch: cannot === null,
+      cannotLaunchReason: cannot,
+      description: IOS_DEBUG_DESCRIPTION,
+      commands: {
+        enable: [devicectlDisplay(["device", "process", "launch", "--terminate-existing", "--device", id, b, "--", "-FIRDebugEnabled"], avail)],
+        disableOnce: [devicectlDisplay(["device", "process", "launch", "--terminate-existing", "--device", id, b, "--", "-FIRDebugDisabled"], avail)],
+      },
+    };
+  }
+
+  /** Relaunches the app with -FIRDebugEnabled or (once) -FIRDebugDisabled. Terminates the running app. */
+  async iosLaunch(udid: string, bundleId: string, arg: IosLaunchArgument): Promise<IosLaunchResult> {
+    const running = this.captures.get(udid);
+    let res: { pid: number | null; executable: string | null; command: string[]; output: string };
+    if (running instanceof IosCapture && running.packageName === bundleId && running.state === "running") {
+      // Through the capture, so the new pid is attributed as launch_pid at once.
+      res = await running.launch(arg);
+    } else {
+      const { tb, avail, devicectlId, developerMode } = await this.iosDevice(udid);
+      if (!avail.available || !devicectlId) throw new CaptureError("devicectl_unavailable", 409, `cannot relaunch the app: ${avail.available ? "devicectl does not list this iPhone" : avail.explanation}`);
+      if (developerMode !== "enabled") throw new CaptureError("developer_mode_disabled", 409, "cannot relaunch the app: Developer Mode is not enabled on the iPhone");
+      const r = await launchApp(tb, avail, devicectlId, bundleId, arg);
+      if (!r.ok) throw new CaptureError("launch_failed", 502, `devicectl could not launch ${bundleId}: ${r.output}`);
+      res = { pid: r.pid, executable: r.executable, command: r.command, output: r.output };
+      this.log(`launched ${bundleId} with ${arg} (pid ${r.pid ?? "?"}) on ${udid}`);
+    }
+    this.publishStatus();
+    return { launch: { bundleId, argument: arg, ...res }, debugMode: await this.iosDebugModeStatus(udid, bundleId) };
   }
 
   // --- pending tag restores -------------------------------------------------

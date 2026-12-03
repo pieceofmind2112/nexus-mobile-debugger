@@ -5,24 +5,7 @@
  */
 import { deviceTime, parseLogcatLine } from "./logcat-line.ts";
 
-/** Splits arbitrary text chunks into complete lines. Keeps the unterminated tail. */
-export class LineSplitter {
-  private tail = "";
-
-  push(chunk: string): string[] {
-    const text = this.tail + chunk;
-    const parts = text.split("\n");
-    this.tail = parts.pop() ?? "";
-    return parts.map((l) => (l.endsWith("\r") ? l.slice(0, -1) : l));
-  }
-
-  /** The unterminated tail (e.g. when the process exits mid-line); clears it. */
-  takeTail(): string | null {
-    const t = this.tail;
-    this.tail = "";
-    return t === "" ? null : t;
-  }
-}
+export { LineSplitter } from "../stream/line-splitter.ts";
 
 /**
  * `logcat -T <t>` prints every line with time >= t, so lines at exactly the
