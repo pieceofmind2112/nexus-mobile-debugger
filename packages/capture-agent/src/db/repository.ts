@@ -73,6 +73,13 @@ export interface RejectedEventRow {
   evidence: Array<{ rawRecordId: number; rawText: string }>;
 }
 
+export interface RuleSetRow {
+  app_identifier: string;
+  json: string;
+  revision: number;
+  updated_at: string;
+}
+
 export interface DiagnosticRow {
   id: string;
   capture_session_id: string;
@@ -444,6 +451,45 @@ export class Repository {
   insertImportedDiagnostic(d: { id: string; sessionId: string; source: string; code: string; severity: string; message: string; at: string; rawIds: number[] }) {
     this.s.insertDiag.run(d.id, d.sessionId, d.source, d.code, d.severity, d.message, d.at);
     for (const r of d.rawIds) this.s.linkDiag.run(d.id, r);
+  }
+
+  // --- QA rule sets ------------------------------------------------------------
+
+  getRuleSetRow(appIdentifier: string): RuleSetRow | undefined {
+    const r = this.db.prepare("SELECT * FROM rule_sets WHERE app_identifier = ?").get(appIdentifier) as Row | undefined;
+    return r ? { app_identifier: String(r.app_identifier), json: String(r.json), revision: Number(r.revision), updated_at: String(r.updated_at) } : undefined;
+  }
+
+  listRuleSetRows(): RuleSetRow[] {
+    return (this.db.prepare("SELECT * FROM rule_sets ORDER BY app_identifier").all() as Row[]).map((r) => ({
+      app_identifier: String(r.app_identifier),
+      json: String(r.json),
+      revision: Number(r.revision),
+      updated_at: String(r.updated_at),
+    }));
+  }
+
+  /**
+   * Compare-and-set: writes only if the stored revision is still `baseRevision`
+   * (null: no row yet). Returns the new revision, or null when it changed meanwhile.
+   */
+  putRuleSet(appIdentifier: string, json: string, baseRevision: number | null, now: string): number | null {
+    return this.transaction(() => {
+      const current = this.getRuleSetRow(appIdentifier);
+      if ((current?.revision ?? null) !== baseRevision) return null;
+      const revision = (current?.revision ?? 0) + 1;
+      this.db
+        .prepare(
+          `INSERT INTO rule_sets (app_identifier, json, revision, updated_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT(app_identifier) DO UPDATE SET json = excluded.json, revision = excluded.revision, updated_at = excluded.updated_at`,
+        )
+        .run(appIdentifier, json, revision, now);
+      return revision;
+    });
+  }
+
+  deleteRuleSet(appIdentifier: string): boolean {
+    return Number(this.db.prepare("DELETE FROM rule_sets WHERE app_identifier = ?").run(appIdentifier).changes) > 0;
   }
 
   // --- rejected events & diagnostics -----------------------------------------

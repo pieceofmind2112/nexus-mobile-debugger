@@ -3,6 +3,7 @@ import { Badge, Button } from "../components/ui.tsx";
 import { DeviceManager } from "../features/devices/DeviceManager.tsx";
 import { EventPage } from "../features/inspector/EventPage.tsx";
 import { LiveEvents } from "../features/live-events/LiveEvents.tsx";
+import { RulesPage } from "../features/qa/RulesPage.tsx";
 import { SessionHistory } from "../features/sessions/SessionHistory.tsx";
 import { SessionTimeline } from "../features/sessions/SessionTimeline.tsx";
 import { useActions, useApp, useRuntime } from "./context.tsx";
@@ -15,7 +16,7 @@ const NAV: Array<{ section: Section | null; label: string; note?: string; title?
   { section: "devices", label: "Devices" },
   { section: "live", label: "Live Events" },
   { section: "sessions", label: "Sessions", title: "Session history, timelines, export and import" },
-  { section: null, label: "QA Rules", note: "Milestone 4" },
+  { section: "rules", label: "QA Rules", title: "Rules per app, checked against captured events" },
 ];
 
 function useRoute(): Route {
@@ -39,6 +40,8 @@ function Page({ route, recentPackages }: { route: Route; recentPackages: () => s
       return <SessionTimeline key={route.sessionId} sessionId={route.sessionId} eventId={route.eventId} />;
     case "event":
       return <EventPage key={route.eventId} eventId={route.eventId} />;
+    case "rules":
+      return <RulesPage app={route.app} recentPackages={recentPackages} />;
     case "devices":
       return <DeviceManager recentPackages={recentPackages} />;
   }

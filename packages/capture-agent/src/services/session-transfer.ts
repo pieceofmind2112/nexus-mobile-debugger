@@ -12,7 +12,10 @@
  */
 import {
   ANDROID_PARSER_VERSION,
+  buildSessionQa,
   checkSessionExport,
+  evaluateEvents,
+  summarize,
   EVENT_MODEL_VERSION,
   EXPORT_FORMAT_VERSION,
   IOS_PARSER_VERSION,
@@ -24,6 +27,7 @@ import {
   type SessionStatus,
 } from "@ga4md/event-engine";
 import { newId, type Repository, type SessionRow } from "../db/repository.ts";
+import { snapshotOf, storedRuleSet } from "./qa.ts";
 
 export class TransferError extends Error {
   readonly httpStatus: number;
@@ -43,6 +47,11 @@ export function exportSession(repo: Repository, sessionId: string, meta: { agent
   const s = repo.getSession(sessionId);
   if (!s) return null;
   const device = repo.getDevice(s.device_id);
+  const events = repo.eventsForExport(sessionId);
+  // QA findings with the app's current rules, computed now. They hold no captured values (see qa/evaluate.ts).
+  const rules = storedRuleSet(repo, s.app_identifier);
+  const results = evaluateEvents(events.map((e) => e.event), rules.ruleSet);
+  const qa = buildSessionQa(snapshotOf(rules, meta.now), results, summarize(results, events.length));
   return {
     format: SESSION_EXPORT_FORMAT,
     formatVersion: EXPORT_FORMAT_VERSION,
@@ -91,7 +100,7 @@ export function exportSession(repo: Repository, sessionId: string, meta: { agent
       raw_text: r.raw_text,
       parse_status: r.parse_status,
     })),
-    events: repo.eventsForExport(sessionId),
+    events,
     rejectedEvents: repo.listRejected(sessionId).map((r) => ({
       id: r.id,
       event_name: r.event_name,
@@ -112,6 +121,7 @@ export function exportSession(repo: Repository, sessionId: string, meta: { agent
       created_at: d.created_at,
       rawRecordIds: d.rawRecordIds,
     })),
+    qa,
   };
 }
 
@@ -228,5 +238,7 @@ export function importSession(repo: Repository, data: unknown, opts: { copy: boo
     rawIdsRemapped: remapRaw,
     statusChanged: terminal ? null : { from: x.session.status, to: status },
     redacted: x.redaction !== null,
+    // Validated by checkSessionExport, not stored: findings are recomputed with this machine's rules.
+    qaInFile: x.qa ? { findings: x.qa.findings.length, engineVersion: x.qa.engineVersion, ruleSetRevision: x.qa.ruleSetRevision } : null,
   };
 }

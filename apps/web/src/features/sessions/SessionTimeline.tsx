@@ -4,7 +4,7 @@
  * the Event Inspector beside it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { NormalizedEvent, RejectedEvent, SessionDetail, SessionDiagnostic } from "@ga4md/event-engine/protocol";
+import type { NormalizedEvent, QaResult, RejectedEvent, SessionDetail, SessionDiagnostic } from "@ga4md/event-engine/protocol";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { SplitView } from "../../components/SplitView.tsx";
@@ -15,6 +15,9 @@ import { ExportDialog } from "../export/ExportDialog.tsx";
 import { Inspector } from "../inspector/Inspector.tsx";
 import { deviceTime } from "../live-events/format.ts";
 import { formatLocal, isSessionActive, statusTone } from "./history.ts";
+import { checkLabel, findingsFor, QA_FILTER_LABELS, QA_FILTERS, sortForDisplay, targetText, totals, type QaFilter } from "../qa/model.ts";
+import { QaRowBadges, QaStatusBadge, type EventQaState } from "../qa/QaViews.tsx";
+import { useRules, type RulesLoad } from "../qa/useRules.ts";
 import { buildTimeline, defaultTimelineFilter, durationText, eventsOf, filterTimeline, loadAllEvents, matchingParams, type TimelineFilter, type TimelineItem } from "./timeline.ts";
 
 interface Data {
@@ -94,18 +97,41 @@ export function SessionTimeline({ sessionId, eventId }: { sessionId: string; eve
       </div>
     );
   }
-  const selectedEvent = selected ? (load.data.events.find((e) => e.id === selected) ?? null) : null;
+  return <Loaded data={load.data} selected={selected} onSelect={select} onReload={reload} />;
+}
+
+function Loaded({ data, selected, onSelect, onReload }: { data: Data; selected: string | null; onSelect: (id: string | null) => void; onReload: () => void }) {
+  const rules = useRules(data.session.app_identifier);
+  const ruleSet = rules.state === "ok" ? rules.data.ruleSet : null;
+  // Every stored event of the session, with the app's current rules: the same results the agent exports.
+  const qa = useMemo(() => findingsFor(data.events, ruleSet), [data.events, ruleSet]);
+  const selectedEvent = selected ? (data.events.find((e) => e.id === selected) ?? null) : null;
+  const selectedQa: EventQaState | undefined = !selected
+    ? undefined
+    : rules.state === "ok"
+      ? { state: "ok", results: qa.get(selected) ?? [], rules: { appIdentifier: rules.data.ruleSet.appIdentifier, stored: rules.data.stored, revision: rules.data.revision } }
+      : rules.state === "error"
+        ? { state: "error", message: rules.message }
+        : { state: "loading" };
   return (
     <SplitView
       name="timeline"
       sideLabel="Event inspector"
-      main={<TimelineMain data={load.data} selected={selected} onSelect={select} onReload={reload} />}
-      side={<Inspector eventId={selected} liveEvent={selectedEvent} />}
+      main={<TimelineMain data={data} selected={selected} onSelect={onSelect} onReload={onReload} qa={qa} rules={rules} />}
+      side={<Inspector eventId={selected} liveEvent={selectedEvent} qa={selectedQa} onSelectEvent={onSelect} />}
     />
   );
 }
 
-function TimelineMain({ data, selected, onSelect, onReload }: { data: Data; selected: string | null; onSelect: (id: string | null) => void; onReload: () => void }) {
+function TimelineMain(props: {
+  data: Data;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  onReload: () => void;
+  qa: ReadonlyMap<string, QaResult[]>;
+  rules: RulesLoad;
+}) {
+  const { data, selected, onSelect, onReload, qa, rules } = props;
   const capture = useApp((s) => s.capture);
   const [filter, setFilter] = useState<TimelineFilter>(defaultTimelineFilter);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -115,7 +141,8 @@ function TimelineMain({ data, selected, onSelect, onReload }: { data: Data; sele
   const listRef = useRef<HTMLOListElement>(null);
 
   const timeline = useMemo(() => buildTimeline(data.events, data.rejected, data.diagnostics), [data]);
-  const items = useMemo(() => filterTimeline(timeline.items, filter), [timeline, filter]);
+  const items = useMemo(() => filterTimeline(timeline.items, filter, qa), [timeline, filter, qa]);
+  const qaTotals = useMemo(() => totals(qa), [qa]);
   const visibleEvents = useMemo(() => eventsOf(items), [items]);
   const active = isSessionActive(data.session, capture);
   const s = data.session;
@@ -207,6 +234,18 @@ function TimelineMain({ data, selected, onSelect, onReload }: { data: Data; sele
           <input type="checkbox" checked={filter.showDiagnostics} onChange={(e) => setFilter((f) => ({ ...f, showDiagnostics: e.target.checked }))} />
           diagnostics ({data.diagnostics.length})
         </label>
+        <select
+          value={filter.qa}
+          onChange={(e) => setFilter((f) => ({ ...f, qa: e.target.value as QaFilter }))}
+          aria-label="Filter by QA result"
+          className="rounded border border-neutral-700 bg-neutral-950 px-1.5 py-1 text-[12px]"
+        >
+          {QA_FILTERS.map((q) => (
+            <option key={q} value={q}>
+              {QA_FILTER_LABELS[q]}
+            </option>
+          ))}
+        </select>
         <Button kind="ghost" onClick={() => setExpanded(new Set(items.map((i) => i.key)))}>
           Expand all
         </Button>
@@ -222,8 +261,27 @@ function TimelineMain({ data, selected, onSelect, onReload }: { data: Data; sele
           </Button>
         </div>
       </div>
-      <div className="border-b border-neutral-800 px-3 py-1 text-[11px] text-neutral-500">
-        {visibleEvents.length} of {data.events.length} events{filter.query.trim() ? " match" : ""} · oldest first, by device time
+      <div className="flex flex-wrap gap-x-3 border-b border-neutral-800 px-3 py-1 text-[11px] text-neutral-500">
+        <span>
+          {visibleEvents.length} of {data.events.length} events{filter.query.trim() || filter.qa !== "any" ? " match" : ""} · oldest first, by device time
+        </span>
+        <span>
+          QA:{" "}
+          {rules.state === "ok" ? (
+            <>
+              {rules.data.stored ? `rules rev ${rules.data.revision}` : "default rules"} · <span className={qaTotals.fail ? "text-red-300" : ""}>{qaTotals.fail} failed</span> ·{" "}
+              <span className={qaTotals.warning ? "text-amber-300" : ""}>{qaTotals.warning} possible duplicate (heuristic)</span> · {qaTotals.not_checkable} not checkable · {qaTotals.events} events with
+              findings
+            </>
+          ) : rules.state === "error" ? (
+            <span className="text-red-300">rules could not be read: {rules.message}</span>
+          ) : (
+            "reading rules…"
+          )}{" "}
+          <a href={href.rules(s.app_identifier)} className="text-sky-400 hover:underline">
+            Edit rules →
+          </a>
+        </span>
       </div>
       {items.length === 0 ? (
         <p className="p-6 text-center text-neutral-500">{data.events.length === 0 ? "This session has no events." : "Nothing matches the search."}</p>
@@ -231,7 +289,15 @@ function TimelineMain({ data, selected, onSelect, onReload }: { data: Data; sele
         <ol ref={listRef} className="min-h-0 flex-1 overflow-y-auto" aria-label="Session timeline">
           {items.map((it) => (
             <li key={it.key} className="border-b border-neutral-900 [contain-intrinsic-size:auto_30px] [content-visibility:auto]">
-              <Row item={it} expanded={expanded.has(it.key)} onToggle={() => toggle(it.key)} selected={it.kind === "event" && it.event.id === selected} onSelect={onSelect} query={filter.query} />
+              <Row
+                item={it}
+                expanded={expanded.has(it.key)}
+                onToggle={() => toggle(it.key)}
+                selected={it.kind === "event" && it.event.id === selected}
+                onSelect={onSelect}
+                query={filter.query}
+                qa={it.kind === "event" ? qa.get(it.event.id) : undefined}
+              />
             </li>
           ))}
         </ol>
@@ -296,8 +362,8 @@ function SessionHeader({ session: s, active, onReload }: { session: SessionDetai
   );
 }
 
-function Row(props: { item: TimelineItem; expanded: boolean; onToggle: () => void; selected: boolean; onSelect: (id: string) => void; query: string }) {
-  const { item: it, expanded, onToggle, selected, onSelect, query } = props;
+function Row(props: { item: TimelineItem; expanded: boolean; onToggle: () => void; selected: boolean; onSelect: (id: string) => void; query: string; qa?: readonly QaResult[] }) {
+  const { item: it, expanded, onToggle, selected, onSelect, query, qa } = props;
   const chevron = (
     <button type="button" onClick={(e) => (e.stopPropagation(), onToggle())} aria-expanded={expanded} aria-label={expanded ? "Collapse" : "Expand"} className="w-4 text-neutral-500 hover:text-neutral-200">
       {expanded ? "▾" : "▸"}
@@ -323,7 +389,25 @@ function Row(props: { item: TimelineItem; expanded: boolean; onToggle: () => voi
           )}
           {e.capture.confidence !== "high" && <Badge tone="warn">{e.capture.confidence}</Badge>}
           {e.capture.typedFromRawRecordIds && <Badge tone="info">typed</Badge>}
+          <QaRowBadges results={qa} />
         </div>
+        {open && qa && qa.some((r) => r.status === "fail" || r.status === "warning") && (
+          <ul className="flex flex-col gap-0.5 pr-3 pb-1 pl-[8.5rem] text-[11.5px]" aria-label="QA findings">
+            {sortForDisplay(qa)
+              .filter((r) => r.status === "fail" || r.status === "warning")
+              .map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center gap-1.5">
+                  <QaStatusBadge status={r.status} />
+                  <span className="text-neutral-400">{checkLabel(r)}</span>
+                  <span className="font-mono text-neutral-300">{targetText(r)}</span>
+                  <span className="text-neutral-400">— {r.message}</span>
+                  <span className="font-mono text-[10.5px] text-neutral-600" title={r.rulePath}>
+                    ({r.ruleLabel})
+                  </span>
+                </li>
+              ))}
+          </ul>
+        )}
         {open && (
           <dl className="grid grid-cols-[minmax(0,14rem)_1fr_auto] gap-x-3 pr-3 pb-1.5 pl-[8.5rem] font-mono text-[11.5px]">
             {e.parameters.length === 0 && <dd className="col-span-3 text-neutral-500">no parameters</dd>}

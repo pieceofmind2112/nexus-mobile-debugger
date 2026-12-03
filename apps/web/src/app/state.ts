@@ -51,6 +51,11 @@ export interface AppState {
   agentErrors: Array<AgentError & { at: string }>;
   stream: StreamState;
   selectedEventId: string | null;
+  /**
+   * Last `rules.updated` time per app package. Views that show findings
+   * re-read the app's rules when its entry changes.
+   */
+  rulesChangedAt: Readonly<Record<string, string>>;
 }
 
 export const MAX_WARNINGS = 100;
@@ -72,6 +77,7 @@ export function initialState(prefs: { packageName?: string; deviceId?: string | 
     agentErrors: [],
     stream: emptyStream,
     selectedEventId: null,
+    rulesChangedAt: {},
   };
 }
 
@@ -164,6 +170,8 @@ export function applyMessage(s: AppState, m: AgentMessage): AppState {
       return { ...s, warnings: [m.payload, ...s.warnings].slice(0, MAX_WARNINGS) };
     case "agent.error":
       return { ...s, agentErrors: [{ ...m.payload, at: m.at }, ...s.agentErrors].slice(0, 20) };
+    case "rules.updated":
+      return { ...s, rulesChangedAt: { ...s.rulesChangedAt, [m.payload.appIdentifier]: `${m.payload.updatedAt}#${m.seq}` } };
   }
 }
 

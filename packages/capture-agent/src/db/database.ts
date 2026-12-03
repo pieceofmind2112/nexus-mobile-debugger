@@ -131,6 +131,21 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX capture_sessions_started ON capture_sessions(started_at);
     `,
   },
+  {
+    version: 3,
+    name: "qa rule sets",
+    // One rule set per app package (a ga4md.rules document, validated on every
+    // write and read). Findings are never stored: they are computed from the
+    // events and the current rules whenever they are read.
+    sql: `
+      CREATE TABLE rule_sets (
+        app_identifier TEXT PRIMARY KEY,
+        json           TEXT NOT NULL,
+        revision       INTEGER NOT NULL,
+        updated_at     TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 export function openDatabase(path: string): DatabaseSync {

@@ -6,6 +6,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   buildEventExport,
+  buildEventQa,
+  QA_ENGINE_VERSION,
   redactEventExport,
   redactSessionExport,
   REDACTION_RULES,
@@ -35,8 +37,15 @@ export function ExportDialog({ source, onClose }: { source: Source; onClose: () 
           const x = await api.exportSession(source.sessionId);
           if (live) setData(x);
         } else {
-          const h = await api.health();
-          if (live) setData(buildEventExport(source.event, source.evidence, { exportedAt: new Date().toISOString(), agentVersion: h.version, parserVersions: h.parserVersions }));
+          const e = source.event;
+          const [h, rules, findings] = await Promise.all([api.health(), api.rules(e.app.packageName), api.findings(e.sessionId, e.id)]);
+          const now = new Date().toISOString();
+          // The agent's results over the whole session, with the rules read alongside (same revision, or the file says nothing it cannot back up).
+          const qa =
+            rules.revision === findings.ruleSetRevision
+              ? buildEventQa({ engineVersion: QA_ENGINE_VERSION, computedAt: now, ruleSet: rules.ruleSet, ruleSetRevision: rules.revision }, findings.results)
+              : undefined;
+          if (live) setData(buildEventExport(e, source.evidence, { exportedAt: now, agentVersion: h.version, parserVersions: h.parserVersions }, qa));
         }
       } catch (e) {
         if (live) setError(e instanceof Error ? e.message : String(e));
@@ -130,6 +139,11 @@ function Contents({ data }: { data: SessionExport | EventExport }) {
           The event as stored ({data.event.parameters.length} parameters), its {data.evidence.length} raw log line{data.evidence.length === 1 ? "" : "s"}, the parser version (
           <span className="font-mono">{data.event.capture.parserVersion}</span>) and the event model version ({data.eventModelVersion}).
         </p>
+        <p className="text-neutral-400">
+          {data.qa
+            ? `QA: ${data.qa.results.length} result${data.qa.results.length === 1 ? "" : "s"} for this event (passes included), with the rules they were computed with (${data.qa.ruleSetRevision === null ? "defaults" : `revision ${data.qa.ruleSetRevision}`}).`
+            : "QA results are not included: the rules changed while the export was read. Close and export again."}
+        </p>
         <RawWarning />
       </div>
     );
@@ -151,6 +165,12 @@ function Contents({ data }: { data: SessionExport | EventExport }) {
         <dd>{data.rejectedEvents.length}</dd>
         <dt className="text-neutral-500">Diagnostics</dt>
         <dd>{data.diagnostics.length}</dd>
+        <dt className="text-neutral-500">QA findings</dt>
+        <dd>
+          {data.qa
+            ? `${data.qa.summary.fail} failed · ${data.qa.summary.warning} possible duplicate (heuristic) · ${data.qa.summary.not_checkable} not checkable, with the rules used (${data.qa.ruleSetRevision === null ? "defaults" : `revision ${data.qa.ruleSetRevision}`}), computed now`
+            : "none in this file"}
+        </dd>
         <dt className="text-neutral-500">Versions</dt>
         <dd>
           format {data.formatVersion}, event model {data.eventModelVersion}, parser {data.session.parser_version}

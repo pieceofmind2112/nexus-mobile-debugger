@@ -7,7 +7,8 @@
  * every message and response with these schemas before using it.
  */
 import { z } from "zod";
-import { EvidenceLineSchema } from "./export-format.ts";
+import { EvidenceLineSchema, QaResultSchema, QaSummarySchema } from "./export-format.ts";
+import { RuleSetSchema } from "./qa/rules.ts";
 import { DeviceInfoSchema, DiagnosticSeveritySchema, NormalizedEventSchema } from "./schemas.ts";
 
 /** The UI imports only this module; these come along so it never needs the parser entry point. */
@@ -15,6 +16,8 @@ export { NormalizedEventSchema, AppIdentifierSchema, EVENT_MODEL_VERSION, JsonVa
 export type { DeviceInfo, JsonValue, NormalizedEvent, Parameter, ParamType } from "./schemas.ts";
 export * from "./export-format.ts";
 export * from "./redact.ts";
+export * from "./qa/rules.ts";
+export * from "./qa/evaluate.ts";
 
 /** Bump on any incompatible change to AgentMessage. The UI refuses versions it does not know. */
 export const PROTOCOL_VERSION = 1;
@@ -250,6 +253,11 @@ export const ImportResultSchema = z.object({
   statusChanged: z.object({ from: z.string(), to: z.string() }).nullable(),
   /** Whether the file says it was redacted. */
   redacted: z.boolean(),
+  /**
+   * The file's QA section (formatVersion 2), if any. It was validated but not
+   * stored: findings are always recomputed with this machine's rules.
+   */
+  qaInFile: z.object({ findings: z.number().int(), engineVersion: z.string(), ruleSetRevision: z.number().int().nullable() }).nullable(),
 });
 export type ImportResult = z.infer<typeof ImportResultSchema>;
 
@@ -262,6 +270,58 @@ export const EventPageSchema = z.object({
   total: z.number().int(),
 });
 export type EventPage = z.infer<typeof EventPageSchema>;
+
+// --- QA rules (Milestone 4) -------------------------------------------------------
+
+/**
+ * `GET /api/rules/:app` and the `PUT` answer. `stored: false` with
+ * `revision: null`: the app has no saved rules and these are the defaults.
+ */
+export const StoredRuleSetSchema = z.object({
+  ruleSet: RuleSetSchema,
+  stored: z.boolean(),
+  revision: z.number().int().min(1).nullable(),
+  updatedAt: z.string().nullable(),
+});
+export type StoredRuleSet = z.infer<typeof StoredRuleSetSchema>;
+
+/** `GET /api/rules`: apps that have saved rules. */
+export const RuleSetListSchema = z.object({
+  ruleSets: z.array(
+    z.object({ appIdentifier: z.string(), revision: z.number().int(), updatedAt: z.string(), eventRules: z.number().int() }),
+  ),
+});
+export type RuleSetList = z.infer<typeof RuleSetListSchema>;
+
+/**
+ * `PUT /api/rules/:app` body. `baseRevision`: the revision being replaced
+ * (null when the app has no saved rules yet). A stale one gets 409
+ * `rules_changed`, so two editors cannot silently overwrite each other.
+ */
+export const PutRuleSetBodySchema = z.object({ ruleSet: z.unknown(), baseRevision: z.number().int().min(1).nullable() }).strict();
+
+/** `GET /api/sessions/:id/findings`: every result (passes included), computed now with the app's current rules. */
+export const FindingsResponseSchema = z.object({
+  sessionId: z.string(),
+  appIdentifier: z.string(),
+  engineVersion: z.string(),
+  ruleSetStored: z.boolean(),
+  ruleSetRevision: z.number().int().nullable(),
+  /** Events the results were computed over (the whole session). */
+  eventCount: z.number().int(),
+  summary: QaSummarySchema,
+  results: z.array(QaResultSchema),
+});
+export type FindingsResponse = z.infer<typeof FindingsResponseSchema>;
+
+export const RulesUpdatedSchema = z.object({
+  appIdentifier: z.string(),
+  /** null after a delete (the app is back on the defaults). */
+  revision: z.number().int().nullable(),
+  updatedAt: z.string(),
+  deleted: z.boolean(),
+});
+export type RulesUpdated = z.infer<typeof RulesUpdatedSchema>;
 
 export const ApiErrorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string(), details: z.unknown().optional() }),
@@ -316,6 +376,8 @@ export const AgentMessageSchema = z.discriminatedUnion("type", [
   message("event.updated", NormalizedEventSchema),
   message("parser.warning", AgentDiagnosticSchema),
   message("agent.error", AgentErrorSchema),
+  /** A rule set was saved or deleted. Clients re-read it and recompute findings. */
+  message("rules.updated", RulesUpdatedSchema),
 ]);
 export type AgentMessage = z.infer<typeof AgentMessageSchema>;
 export type AgentMessageType = AgentMessage["type"];

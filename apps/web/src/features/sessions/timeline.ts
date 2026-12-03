@@ -10,7 +10,8 @@
  *    no raw lines are listed for the session as a whole.
  *  - Nothing here infers a GA4 session: a session is one local capture.
  */
-import type { EventPage, NormalizedEvent, RejectedEvent, SessionDiagnostic } from "@ga4md/event-engine/protocol";
+import type { EventPage, NormalizedEvent, QaResult, RejectedEvent, SessionDiagnostic } from "@ga4md/event-engine/protocol";
+import { matchesQaFilter, resultMatches, type QaFilter } from "../qa/model.ts";
 
 export type TimelineItem =
   | { kind: "event"; key: string; event: NormalizedEvent }
@@ -74,8 +75,12 @@ export function buildTimeline(events: readonly NormalizedEvent[], rejected: read
   return { items, sessionDiagnostics };
 }
 
-/** Case-insensitive text search inside one item: names, parameter names, exact raw values, typed values, reasons, raw lines. */
-export function itemMatches(it: TimelineItem, query: string): boolean {
+/**
+ * Case-insensitive text search inside one item: names, parameter names, exact
+ * raw values, typed values, reasons, raw lines, and the event's QA findings
+ * (rule, check, target, message; passes are not searched).
+ */
+export function itemMatches(it: TimelineItem, query: string, qa?: readonly QaResult[]): boolean {
   const q = query.trim().toLowerCase();
   if (q === "") return true;
   const has = (s: string | undefined | null) => !!s && s.toLowerCase().includes(q);
@@ -86,7 +91,8 @@ export function itemMatches(it: TimelineItem, query: string): boolean {
         has(e.eventName) ||
         has(e.eventShortName) ||
         e.parameters.some((p) => has(p.name) || has(p.shortName) || has(p.rawValue) || (p.value !== undefined && has(JSON.stringify(p.value)))) ||
-        e.warnings.some(has)
+        e.warnings.some(has) ||
+        (qa ?? []).some((r) => r.status !== "pass" && resultMatches(r, q))
       );
     }
     case "rejected":
@@ -111,15 +117,18 @@ export interface TimelineFilter {
   query: string;
   showRejected: boolean;
   showDiagnostics: boolean;
+  /** QA results of events; rejected events and diagnostics are hidden by any value but `any`. */
+  qa: QaFilter;
 }
 
-export const defaultTimelineFilter: TimelineFilter = { query: "", showRejected: true, showDiagnostics: true };
+export const defaultTimelineFilter: TimelineFilter = { query: "", showRejected: true, showDiagnostics: true, qa: "any" };
 
-export function filterTimeline(items: readonly TimelineItem[], f: TimelineFilter): TimelineItem[] {
+export function filterTimeline(items: readonly TimelineItem[], f: TimelineFilter, qa: ReadonlyMap<string, QaResult[]> = new Map()): TimelineItem[] {
   return items.filter((it) => {
     if (it.kind === "rejected" && !f.showRejected) return false;
     if (it.kind === "diagnostic" && !f.showDiagnostics) return false;
-    return itemMatches(it, f.query);
+    if (f.qa !== "any" && (it.kind !== "event" || !matchesQaFilter(qa.get(it.event.id), f.qa))) return false;
+    return itemMatches(it, f.query, it.kind === "event" ? qa.get(it.event.id) : undefined);
   });
 }
 

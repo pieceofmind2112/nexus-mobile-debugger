@@ -2,7 +2,8 @@
  * Search and filters for the Live Event Stream. Applied to what is displayed;
  * they never change the stream state itself.
  */
-import type { NormalizedEvent } from "@ga4md/event-engine/protocol";
+import type { NormalizedEvent, QaResult } from "@ga4md/event-engine/protocol";
+import { matchesQaFilter, type QaFilter } from "../qa/model.ts";
 
 /**
  * Capture status of an event:
@@ -28,16 +29,19 @@ export interface StreamFilters {
   /** Exact event name, or null for all. */
   eventName: string | null;
   status: StatusFilter;
+  /** QA results (computed with the app's rules). */
+  qa: QaFilter;
 }
 
-export const noFilters: StreamFilters = { search: "", eventName: null, status: "all" };
+export const noFilters: StreamFilters = { search: "", eventName: null, status: "all", qa: "any" };
 
 export function isTyped(e: NormalizedEvent): boolean {
   return (e.capture.typedFromRawRecordIds?.length ?? 0) > 0 || e.parameters.some((p) => p.typeSource === "upload_batch");
 }
 
-export function matchesFilters(e: NormalizedEvent, f: StreamFilters): boolean {
+export function matchesFilters(e: NormalizedEvent, f: StreamFilters, qa?: readonly QaResult[]): boolean {
   const q = f.search.trim().toLowerCase();
+  if (!matchesQaFilter(qa, f.qa)) return false;
   if (q && !e.eventName.toLowerCase().includes(q)) return false;
   if (f.eventName !== null && e.eventName !== f.eventName) return false;
   switch (f.status) {
@@ -55,15 +59,15 @@ export function matchesFilters(e: NormalizedEvent, f: StreamFilters): boolean {
 }
 
 export function isFiltering(f: StreamFilters): boolean {
-  return f.search.trim() !== "" || f.eventName !== null || f.status !== "all";
+  return f.search.trim() !== "" || f.eventName !== null || f.status !== "all" || f.qa !== "any";
 }
 
 /** Ids passing the filters, keeping order. */
-export function filterIds(ids: readonly string[], byId: ReadonlyMap<string, NormalizedEvent>, f: StreamFilters): string[] {
+export function filterIds(ids: readonly string[], byId: ReadonlyMap<string, NormalizedEvent>, f: StreamFilters, qa: ReadonlyMap<string, QaResult[]> = new Map()): string[] {
   if (!isFiltering(f)) return [...ids];
   return ids.filter((id) => {
     const e = byId.get(id);
-    return e !== undefined && matchesFilters(e, f);
+    return e !== undefined && matchesFilters(e, f, qa.get(id));
   });
 }
 

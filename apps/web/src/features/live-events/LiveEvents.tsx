@@ -7,6 +7,9 @@ import { createStore } from "../../lib/store.ts";
 import { SplitView } from "../../components/SplitView.tsx";
 import { href } from "../../app/route.ts";
 import { Inspector } from "../inspector/Inspector.tsx";
+import { findingsFor, QA_FILTER_LABELS, QA_FILTERS, totals, type QaFilter } from "../qa/model.ts";
+import { QaRowBadges, type EventQaState } from "../qa/QaViews.tsx";
+import { useRules } from "../qa/useRules.ts";
 import { eventNameCounts, filterIds, isFiltering, isTyped, noFilters, STATUS_FILTERS, STATUS_LABELS, type StatusFilter, type StreamFilters } from "./filters.ts";
 import { deviceTime } from "./format.ts";
 import { displayedIds, pendingWhilePaused } from "./stream.ts";
@@ -16,7 +19,7 @@ import { VirtualList } from "./VirtualList.tsx";
 const filterStore = createStore<StreamFilters>(noFilters);
 const ROW_HEIGHT = 28;
 /** List columns, by the list's own width (the inspector beside it is resizable); the Device column only shows when there is room. */
-const COLS = "grid-cols-[88px_minmax(0,1fr)_60px_136px] @4xl:grid-cols-[96px_minmax(0,1fr)_64px_150px_130px]";
+const COLS = "grid-cols-[88px_minmax(7rem,3fr)_60px_minmax(0,2fr)] @4xl:grid-cols-[96px_minmax(10rem,3fr)_64px_minmax(0,2fr)_130px]";
 
 export function LiveEvents() {
   const actions = useActions();
@@ -30,8 +33,15 @@ export function LiveEvents() {
   const searchRef = useRef<HTMLInputElement>(null);
   const active = activeCaptureFor(capture, deviceId);
 
+  // QA: the rules of the app this session captures, applied to every loaded event of the session.
+  const app = useMemo(() => stream.byId.values().next().value?.app.packageName ?? (active?.packageName ?? null), [stream.byId, active?.packageName]);
+  const rules = useRules(app);
+  const ruleSet = rules.state === "ok" ? rules.data.ruleSet : null;
+  const qa = useMemo(() => findingsFor(stream.byId.values(), ruleSet), [stream.byId, ruleSet]);
+  const qaTotals = useMemo(() => totals(qa), [qa]);
+
   const shown = useMemo(() => displayedIds(stream), [stream]);
-  const ids = useMemo(() => filterIds(shown, stream.byId, filters), [shown, stream.byId, filters]);
+  const ids = useMemo(() => filterIds(shown, stream.byId, filters, qa), [shown, stream.byId, filters, qa]);
   const names = useMemo(() => eventNameCounts(stream.byId), [stream.byId]);
   const pending = useMemo(() => pendingWhilePaused(stream), [stream]);
   const selected = selectedEventId ? (stream.byId.get(selectedEventId) ?? null) : null;
@@ -69,16 +79,17 @@ export function LiveEvents() {
           <span className="truncate font-mono text-neutral-100" title={e.eventName}>
             {e.eventName}
           </span>
-          <span className="text-right text-neutral-400 tabular-nums" title={`${e.parameters.length} parameters`}>
+          <span className="text-right whitespace-nowrap text-neutral-400 tabular-nums" title={`${e.parameters.length} parameters`}>
             {e.parameters.length} params
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex min-w-0 items-center gap-1 overflow-hidden">
             {e.warnings.length > 0 && (
               <Badge tone="warn" title={e.warnings.join("\n")}>
                 ⚠ {e.warnings.length} warning{e.warnings.length === 1 ? "" : "s"}
               </Badge>
             )}
             {typed && <Badge tone="info" title="Parameter types applied from an upload batch dump">typed</Badge>}
+            <QaRowBadges results={qa.get(id)} />
           </span>
           <span className="hidden truncate text-[11px] text-neutral-500 @4xl:block" title={`${e.device.model ?? e.device.id} · ${e.app.packageName}`}>
             {e.platform} · {e.device.model ?? e.device.id}
@@ -86,7 +97,7 @@ export function LiveEvents() {
         </div>
       );
     },
-    [stream.byId],
+    [stream.byId, qa],
   );
 
   const main = (
@@ -137,6 +148,18 @@ export function LiveEvents() {
               </option>
             ))}
           </select>
+          <select
+            value={filters.qa}
+            onChange={(e) => setFilters({ qa: e.target.value as QaFilter })}
+            aria-label="Filter by QA result"
+            className="rounded border border-neutral-700 bg-neutral-950 px-1.5 py-1 text-[12px]"
+          >
+            {QA_FILTERS.map((q) => (
+              <option key={q} value={q}>
+                {QA_FILTER_LABELS[q]}
+              </option>
+            ))}
+          </select>
           {isFiltering(filters) && (
             <Button kind="ghost" onClick={() => filterStore.set(noFilters)}>
               Reset filters
@@ -179,6 +202,29 @@ export function LiveEvents() {
             </a>
           )}
         </div>
+        {app && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-neutral-800 px-3 py-1 text-[11px] text-neutral-500">
+            <span>QA:</span>
+            {rules.state === "ok" ? (
+              <>
+                <span>
+                  {rules.data.stored ? `rules rev ${rules.data.revision}` : "default rules (duplicate heuristic only)"} for <span className="font-mono">{app}</span>
+                </span>
+                <span className={qaTotals.fail ? "text-red-300" : ""}>{qaTotals.fail} failed</span>
+                <span className={qaTotals.warning ? "text-amber-300" : ""}>{qaTotals.warning} possible duplicate (heuristic)</span>
+                <span>{qaTotals.not_checkable} not checkable</span>
+              </>
+            ) : rules.state === "error" ? (
+              <span className="text-red-300">rules could not be read: {rules.message}</span>
+            ) : (
+              <span>reading rules…</span>
+            )}
+            <a href={href.rules(app)} className="text-sky-400 hover:underline">
+              Edit rules →
+            </a>
+            {stream.notLoaded > 0 && <span title="Duplicates are looked for among the loaded events only">checked over the {stream.byId.size} loaded events; the timeline checks all of them</span>}
+          </div>
+        )}
         {stream.notLoaded > 0 && stream.sessionId && (
           <div className="border-b border-neutral-800 bg-neutral-900 px-3 py-1 text-[11px] text-neutral-400">
             {stream.notLoaded} older events of this session are stored but not loaded here.{" "}
@@ -192,7 +238,7 @@ export function LiveEvents() {
           <span title="Device clock, as logged">Device time</span>
           <span>Event</span>
           <span className="text-right">Params</span>
-          <span>Parse status</span>
+          <span>Status · QA</span>
           <span className="hidden @4xl:block">Device</span>
         </div>
 
@@ -203,7 +249,26 @@ export function LiveEvents() {
         )}
       </>
   );
-  return <SplitView name="live" sideLabel="Event inspector" main={main} side={<Inspector eventId={selected ? selected.id : null} liveEvent={selected} />} />;
+  const selectedQa: EventQaState | undefined = !selected
+    ? undefined
+    : rules.state === "ok"
+      ? {
+          state: "ok",
+          results: qa.get(selected.id) ?? [],
+          rules: { appIdentifier: rules.data.ruleSet.appIdentifier, stored: rules.data.stored, revision: rules.data.revision },
+          note: stream.notLoaded > 0 ? `Computed over the ${stream.byId.size} events loaded here; duplicates among older events are found in the timeline.` : undefined,
+        }
+      : rules.state === "error"
+        ? { state: "error", message: rules.message }
+        : { state: "loading" };
+  return (
+    <SplitView
+      name="live"
+      sideLabel="Event inspector"
+      main={main}
+      side={<Inspector eventId={selected ? selected.id : null} liveEvent={selected} qa={selectedQa} onSelectEvent={actions.selectEvent} />}
+    />
+  );
 }
 
 function EmptyState(props: { hasSession: boolean; anyShown: boolean; cleared: boolean; live: boolean; capturing: boolean }) {
