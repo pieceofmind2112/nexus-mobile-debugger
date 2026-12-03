@@ -4,6 +4,13 @@
  * Every response is validated with the shared schemas before use.
  */
 import {
+  AgentInfoSchema,
+  DeleteAllResultSchema,
+  DeleteSessionsResultSchema,
+  RetentionPreviewSchema,
+  RetentionRunResponseSchema,
+  RetentionStateSchema,
+  type RetentionSettings,
   AnyDebugModeStatusSchema,
   ApiErrorSchema,
   CaptureStatusSchema,
@@ -48,7 +55,9 @@ interface Parser<T> {
   safeParse(v: unknown): { success: true; data: T } | { success: false; error: { message: string } };
 }
 
-export function createApi(token: string, fetchImpl: typeof fetch = (...a) => fetch(...a)) {
+/** `token`: the token, or a getter (the page swaps in the new token after an agent restart). */
+export function createApi(token: string | (() => string), fetchImpl: typeof fetch = (...a) => fetch(...a)) {
+  const currentToken = typeof token === "function" ? token : () => token;
   /** `body`: a value to JSON-encode, or `{ json: text }` to send JSON text as it is (a file the user picked). */
   /**
    * `original`: once the response validates, return it as the agent sent it
@@ -61,7 +70,7 @@ export function createApi(token: string, fetchImpl: typeof fetch = (...a) => fet
     try {
       res = await fetchImpl(path, {
         method,
-        headers: { authorization: `Bearer ${token}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
+        headers: { authorization: `Bearer ${currentToken()}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
         body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined),
         cache: "no-store",
       });
@@ -109,6 +118,18 @@ export function createApi(token: string, fetchImpl: typeof fetch = (...a) => fet
     /** `fileText`: the export file exactly as read from disk; the agent validates it. */
     importSession: (fileText: string, asCopy: boolean) => call(ImportResultSchema, "POST", `/api/sessions/import${asCopy ? "?as=copy" : ""}`, { json: fileText }),
     deleteSession: (sessionId: string) => call<void>(null, "DELETE", ses(sessionId)),
+    /** All or nothing: 409 session_active (details.activeSessionIds) if one is capturing. */
+    deleteSessions: (ids: string[]) => call(DeleteSessionsResultSchema, "POST", "/api/sessions/delete", { ids }),
+    /** 409 captures_running while any capture runs. */
+    deleteAllData: (opts: { includeRuleSets: boolean; includeLogs: boolean }) =>
+      call(DeleteAllResultSchema, "POST", "/api/data/delete-all", { confirm: "delete all local data", ...opts }),
+    agentInfo: () => call(AgentInfoSchema, "GET", "/api/agent"),
+    retention: () => call(RetentionStateSchema, "GET", "/api/settings/retention"),
+    saveRetention: (settings: RetentionSettings) => call(RetentionStateSchema, "PUT", "/api/settings/retention", settings),
+    /** What a run would delete now: with the saved settings, or with a draft. */
+    retentionPreview: (settings?: RetentionSettings) => call(RetentionPreviewSchema, "POST", "/api/retention/preview", settings ? { settings } : {}),
+    /** `expectedIds`: the previewed candidates; 409 retention_preview_changed (details.preview) if the plan changed. */
+    runRetention: (expectedIds: string[]) => call(RetentionRunResponseSchema, "POST", "/api/retention/run", { expectedIds }),
     /** QA rules of an app; the defaults (`stored: false`) when it has none. */
     rules: (app: string) => call(StoredRuleSetSchema, "GET", rules(app)),
     ruleSets: () => call(RuleSetListSchema, "GET", "/api/rules"),

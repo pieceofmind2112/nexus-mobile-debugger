@@ -9,7 +9,14 @@
  *     (`Authorization: Bearer <token>`), stored 0600 in the data directory.
  *     Browsers cannot set headers on a WebSocket, so /api/ws also accepts it as
  *     the offered subprotocol `ga4md.token.<token>`.
- *  4. Bodies of state-changing requests must be JSON (no form posts).
+ *  4. Bodies of state-changing requests must be JSON (no form posts), whether
+ *     they are sent with Content-Length or chunked. Fastify's text/plain parser
+ *     is removed, so no other body type is ever parsed.
+ *
+ * Every response: nosniff, no referrer, same-origin CORP, frame-ancestors
+ * 'none' / X-Frame-Options DENY; /api responses are also `Cache-Control:
+ * no-store`. No CORS headers are ever sent. Refused requests are logged
+ * (status, code, method, path; never headers or bodies).
  *
  * Outside /api the agent serves only the built UI (GET). Its index.html carries
  * the token in a <meta> tag: the page is same-origin with the API, other origins
@@ -24,6 +31,11 @@ import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import { z } from "zod";
 import {
   ANDROID_PARSER_VERSION,
+  DeleteAllBodySchema,
+  DeleteSessionsBodySchema,
+  RetentionPreviewBodySchema,
+  RetentionRunBodySchema,
+  RetentionSettingsSchema,
   AndroidPackageSchema,
   AppIdentifierSchema,
   IosBundleIdSchema,
@@ -45,9 +57,14 @@ import { DEBUG_MODE_DESCRIPTION, type CaptureManager } from "../services/capture
 import { IOS_DEBUG_DESCRIPTION } from "../adapters/ios/ios-capture.ts";
 import { exportSession, importSession, TransferError } from "../services/session-transfer.ts";
 import { RulesError, saveRuleSet, sessionFindings, storedRuleSet } from "../services/qa.ts";
+import { DataManager } from "../services/data-management.ts";
+import { nullLogger, type Logger } from "../runtime/logger.ts";
 import { AgentBus, WsHub } from "./ws-hub.ts";
 
 export const AGENT_VERSION = "0.1.0";
+
+/** Every route each server registered (the security tests walk all of them). */
+export const ROUTES = new WeakMap<FastifyInstance, Array<{ method: string; url: string }>>();
 
 export interface ServerDeps {
   manager: CaptureManager;
@@ -65,9 +82,16 @@ export interface ServerDeps {
   webDist?: string | null;
   /** Hub poll intervals (tests shorten them). */
   hub?: { statusIntervalMs?: number; deviceIntervalMs?: number };
+  /** Deletion and retention; built from repo + manager when absent. */
+  data?: DataManager;
+  logger?: Logger;
+  /** Shown by GET /api/agent (paths the UI tells the user about). */
+  agentInfo?: { dataDir: string | null; dbPath: string | null; logPath: string | null; tokenPath: string | null; schemaVersion: number };
 }
 
-const SerialSchema = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/, "invalid device id");
+/** Device ids (adb serials, iPhone UDIDs): never starting with "-", so a tool cannot read one as an option. */
+export const SerialSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/, "invalid device id");
+const SessionIdParam = z.string().min(1).max(128);
 const StartBody = z
   .object({
     /** Android package or iOS bundle id. */
@@ -119,10 +143,27 @@ function tokenFrom(req: { url: string; headers: Record<string, string | string[]
 }
 
 const pathOf = (url: string) => url.split("?", 1)[0];
+const mediaType = (v: unknown) => String(v ?? "").split(";", 1)[0].trim().toLowerCase();
+const hasBody = (h: Record<string, string | string[] | undefined>) =>
+  (h["content-length"] !== undefined && h["content-length"] !== "0") || h["transfer-encoding"] !== undefined;
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit: 64 * 1024 });
+  // Only JSON bodies are ever parsed.
+  app.removeContentTypeParser("text/plain");
+  const routes: Array<{ method: string; url: string }> = [];
+  ROUTES.set(app, routes);
+  app.addHook("onRoute", (r) => {
+    for (const m of [r.method].flat()) routes.push({ method: String(m), url: r.url });
+  });
   const startedAt = new Date().toISOString();
+  const log = deps.logger ?? nullLogger;
+  const data =
+    deps.data ??
+    new DataManager({
+      repo: deps.repo, isSessionActive: (id) => deps.manager.isSessionActive(id), hasActiveCaptures: () => deps.manager.hasActiveCaptures(),
+      logger: log, notify: (n) => bus.publish(n),
+    });
   const findAdb = deps.findAdb ?? (() => locateAdb());
   const listDevices = async () => {
     const [listing, ios] = await Promise.all([listAndroidDevices(deps.makeAdb, findAdb), deps.manager.listIos()]);
@@ -155,6 +196,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       return `${path}\n${r.code}\n${r.stdout}${ios}`;
     },
     listDevices,
+    recoveredSessions: () => deps.manager.recoveredSessions,
     ...deps.hub,
   });
   app.addHook("onClose", async () => hub.close());
@@ -162,23 +204,36 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const origins = new Set([`http://127.0.0.1:${deps.port}`, `http://localhost:${deps.port}`, ...(deps.extraOrigins ?? [])]);
   const token = Buffer.from(deps.token);
 
+  // Refused requests are logged, at most 20 per minute so a misbehaving page cannot flood the log.
+  let refusedWindow = 0;
+  let refusedCount = 0;
+  const refuse = (req: { method: string; url: string }, reply: FastifyReply, status: number, code: string, message: string) => {
+    const minute = Math.floor(Date.now() / 60_000);
+    if (minute !== refusedWindow) {
+      refusedWindow = minute;
+      refusedCount = 0;
+    }
+    if (++refusedCount <= 20) log.warn("security.request_refused", { status, errorCode: code, method: req.method, path: pathOf(req.url) });
+    return fail(reply, status, code, message);
+  };
+
   app.addHook("onRequest", async (req, reply) => {
-    if (!hosts.has(String(req.headers.host ?? ""))) return fail(reply, 403, "bad_host", "requests must be addressed to the agent's loopback address");
+    if (!hosts.has(String(req.headers.host ?? ""))) return refuse(req, reply, 403, "bad_host", "requests must be addressed to the agent's loopback address");
     const origin = req.headers.origin;
-    if (origin !== undefined && !origins.has(origin)) return fail(reply, 403, "bad_origin", `origin ${origin} is not allowed`);
+    if (origin !== undefined && !origins.has(origin)) return refuse(req, reply, 403, "bad_origin", `origin ${origin} is not allowed`);
     const path = pathOf(req.url);
     if (path === "/api/health") return;
     if (path !== "/api" && !path.startsWith("/api/")) {
       // UI assets: read-only, no token (the index page is how the browser gets it).
-      if (req.method !== "GET" && req.method !== "HEAD") return fail(reply, 405, "method_not_allowed", "only GET is served outside /api");
+      if (req.method !== "GET" && req.method !== "HEAD") return refuse(req, reply, 405, "method_not_allowed", "only GET is served outside /api");
       return;
     }
     const given = Buffer.from(tokenFrom(req) ?? "");
     if (given.length !== token.length || !timingSafeEqual(given, token)) {
-      return fail(reply, 401, "unauthorized", "missing or invalid agent token (see the token file path printed at agent start)");
+      return refuse(req, reply, 401, "unauthorized", "missing or invalid agent token (see the token file path printed at agent start)");
     }
-    if ((req.method === "POST" || req.method === "PUT" || req.method === "DELETE") && req.headers["content-length"] && !String(req.headers["content-type"]).startsWith("application/json")) {
-      return fail(reply, 415, "json_required", "request bodies must be application/json");
+    if (hasBody(req.headers) && mediaType(req.headers["content-type"]) !== "application/json") {
+      return refuse(req, reply, 415, "json_required", "request bodies must be application/json");
     }
   });
 
@@ -188,6 +243,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     reply.header("x-content-type-options", "nosniff");
     reply.header("referrer-policy", "no-referrer");
     reply.header("cross-origin-resource-policy", "same-origin");
+    reply.header("x-frame-options", "DENY");
+    // The index page sets its full CSP; everything else (API, assets, errors) may not be framed or run anything.
+    if (!reply.hasHeader("content-security-policy")) reply.header("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+    if (pathOf(req.url).startsWith("/api")) reply.header("cache-control", "no-store");
     return payload;
   });
 
@@ -405,11 +464,34 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   });
 
   app.delete("/api/sessions/:id", async (req, reply) => {
-    const id = (req.params as { id: string }).id;
-    if (deps.manager.isSessionActive(id)) return fail(reply, 409, "session_active", "stop the capture before deleting its session");
-    if (!deps.repo.deleteSession(id)) return fail(reply, 404, "not_found", "no such session");
+    data.deleteSessions([SessionIdParam.parse((req.params as { id: string }).id)]);
     return reply.code(204).send();
   });
+
+  // --- deletion, retention, settings (Milestone 6) -------------------------------
+
+  app.post("/api/sessions/delete", async (req) => data.deleteSessions(DeleteSessionsBodySchema.parse(req.body ?? {}).ids));
+
+  app.post("/api/data/delete-all", async (req) => {
+    const b = DeleteAllBodySchema.parse(req.body ?? {});
+    return data.deleteAll({ includeRuleSets: b.includeRuleSets, includeLogs: b.includeLogs });
+  });
+
+  app.get("/api/settings/retention", async () => data.retentionState());
+
+  app.put("/api/settings/retention", async (req) => data.saveRetentionSettings(RetentionSettingsSchema.parse(req.body ?? {})));
+
+  app.post("/api/retention/preview", async (req) => data.preview(RetentionPreviewBodySchema.parse(req.body ?? {}).settings));
+
+  app.post("/api/retention/run", async (req) => ({ run: data.run("manual", RetentionRunBodySchema.parse(req.body ?? {}).expectedIds) }));
+
+  app.get("/api/agent", async () => ({
+    version: AGENT_VERSION,
+    startedAt,
+    pid: process.pid,
+    ...(deps.agentInfo ?? { dataDir: null, dbPath: null, logPath: null, tokenPath: null, schemaVersion: null }),
+    recoveredSessions: deps.manager.recoveredSessions,
+  }));
 
   registerUi(app, deps);
   return app;

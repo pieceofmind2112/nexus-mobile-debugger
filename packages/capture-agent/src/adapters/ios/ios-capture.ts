@@ -296,6 +296,8 @@ export class IosCapture implements DeviceCapture {
       onExit: (code, signal, tail) => this.onCollectorExit(collector, code, signal, tail),
     });
     this.collector = collector;
+    // Recorded so a later agent can stop it if this one is killed (SIGKILL does not reach children).
+    if (collector.pid) this.repo.setCollectorPid(this.sessionId, collector.pid, new Date().toISOString());
   }
 
   private onCollectorExit(collector: ChildCollector, code: number | null, signal: NodeJS.Signals | null, tail: string | null) {

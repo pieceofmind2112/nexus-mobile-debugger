@@ -6,7 +6,7 @@ import { href } from "../../app/route.ts";
 import { Badge, Button } from "../../components/ui.tsx";
 import { ApiError } from "../../lib/api.ts";
 import { ExportDialog } from "../export/ExportDialog.tsx";
-import { captureListKey, formatLocal, isSessionActive, precheckImport, statusTone } from "./history.ts";
+import { captureListKey, formatLocal, isSessionActive, precheckImport, pruneSelected, selectionTotals, statusTone, toggleAllOnPage, toggleSelected } from "./history.ts";
 import { durationText } from "./timeline.ts";
 
 const PAGE = 50;
@@ -24,6 +24,9 @@ export function SessionHistory() {
   const actions = useActions();
   const capture = useApp((s) => s.capture);
   const captureKey = captureListKey(capture);
+  const sessionsChangedAt = useApp((s) => s.sessionsChangedAt);
+  const [picked, setSelected] = useState<Set<string>>(new Set());
+  const [confirmBulk, setConfirmBulk] = useState(false);
   const [offset, setOffset] = useState(0);
   const [list, setList] = useState<SessionList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +53,21 @@ export function SessionHistory() {
     return () => {
       live = false;
     };
-  }, [api, offset, nonce, captureKey]);
+  }, [api, offset, nonce, captureKey, sessionsChangedAt]);
+
+  const doBulkDelete = async () => {
+    setConfirmBulk(false);
+    try {
+      await api.deleteSessions([...selected]);
+      setSelected(new Set());
+      setDeleteError(null);
+      load();
+    } catch (e) {
+      const active = e instanceof ApiError ? (e.details as { activeSessionIds?: string[] } | undefined)?.activeSessionIds : undefined;
+      setDeleteError(active?.length ? `Nothing was deleted: ${active.length} of the selected sessions ${active.length === 1 ? "is" : "are"} capturing. Stop the capture first.` : e instanceof Error ? e.message : String(e));
+      load();
+    }
+  };
 
   const sendImport = async (text: string, asCopy: boolean, name: string) => {
     setImp({ kind: "busy", name });
@@ -90,6 +107,8 @@ export function SessionHistory() {
   const closeExport = useCallback(() => setExporting(null), []);
 
   const sessions = list?.sessions ?? [];
+  // A selected session that is no longer listed (other page, deleted) or that started capturing is not selected.
+  const selected = pruneSelected(picked, sessions, capture);
   const pageText = useMemo(() => (list ? `${list.total === 0 ? 0 : offset + 1}–${offset + sessions.length} of ${list.total}` : ""), [list, offset, sessions.length]);
 
   return (
@@ -112,6 +131,11 @@ export function SessionHistory() {
           <Button onClick={() => fileRef.current?.click()} disabled={imp?.kind === "busy"} title="Reopen a session export file (.json) saved by this tool">
             {imp?.kind === "busy" ? "Importing…" : "Import session…"}
           </Button>
+          {selected.size > 0 && (
+            <Button kind="danger" onClick={() => setConfirmBulk(true)} title="Delete every selected session from local storage">
+              Delete selected ({selected.size})…
+            </Button>
+          )}
           <Button kind="ghost" onClick={load}>
             Refresh
           </Button>
@@ -149,7 +173,15 @@ export function SessionHistory() {
           <table className="w-full text-[12.5px]">
             <thead className="sticky top-0 bg-neutral-950">
               <tr className="border-b border-neutral-800 text-left text-[10.5px] tracking-wider text-neutral-500 uppercase">
-                <th className="px-4 py-1.5 font-semibold">Started</th>
+                <th className="w-8 py-1.5 pl-4">
+                  <input
+                    type="checkbox"
+                    aria-label="Select every session on this page that is not capturing"
+                    checked={sessions.length > 0 && sessions.every((s) => isSessionActive(s, capture) || selected.has(s.id)) && sessions.some((s) => selected.has(s.id))}
+                    onChange={() => setSelected((sel) => toggleAllOnPage(sel, sessions, capture))}
+                  />
+                </th>
+                <th className="px-2 py-1.5 font-semibold">Started</th>
                 <th className="py-1.5 pr-3 font-semibold">Duration</th>
                 <th className="py-1.5 pr-3 font-semibold">Device</th>
                 <th className="py-1.5 pr-3 font-semibold">App</th>
@@ -165,8 +197,18 @@ export function SessionHistory() {
               {sessions.map((s) => {
                 const active = isSessionActive(s, capture);
                 return (
-                  <tr key={s.id} className="border-b border-neutral-900 align-top hover:bg-neutral-900/60">
-                    <td className="px-4 py-1.5">
+                  <tr key={s.id} className={`border-b border-neutral-900 align-top hover:bg-neutral-900/60 ${selected.has(s.id) ? "bg-sky-950/30" : ""}`}>
+                    <td className="py-1.5 pl-4">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select session ${s.id}`}
+                        disabled={active}
+                        title={active ? "Capturing: stop the capture before deleting it" : undefined}
+                        checked={selected.has(s.id)}
+                        onChange={() => setSelected((sel) => toggleSelected(sel, s.id))}
+                      />
+                    </td>
+                    <td className="px-2 py-1.5">
                       <a href={href.session(s.id)} className="text-neutral-100 hover:text-sky-400 hover:underline" title={`Started ${s.started_at}`}>
                         {formatLocal(s.started_at)}
                       </a>
@@ -233,6 +275,7 @@ export function SessionHistory() {
       )}
 
       {confirm && <ConfirmDelete session={confirm} onCancel={() => setConfirm(null)} onConfirm={() => void doDelete(confirm)} />}
+      {confirmBulk && <ConfirmBulkDelete totals={selectionTotals(selected, sessions)} onCancel={() => setConfirmBulk(false)} onConfirm={() => void doBulkDelete()} />}
       {exporting && <ExportDialog source={exporting} onClose={closeExport} />}
     </div>
   );
@@ -256,6 +299,30 @@ function ConfirmDelete({ session: s, onCancel, onConfirm }: { session: SessionSu
           </Button>
           <Button kind="danger" onClick={onConfirm}>
             Delete session
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmBulkDelete({ totals: t, onCancel, onConfirm }: { totals: ReturnType<typeof selectionTotals>; onCancel: () => void; onConfirm: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" onClick={onCancel}>
+      <div role="alertdialog" aria-modal="true" aria-label="Delete selected sessions" onClick={(e) => e.stopPropagation()} className="w-[480px] max-w-full rounded-md border border-neutral-700 bg-neutral-900 p-4">
+        <h2 className="mb-2 font-semibold text-neutral-100">
+          Delete {t.sessions} session{t.sessions === 1 ? "" : "s"}?
+        </h2>
+        <p className="text-[12.5px] text-neutral-400">
+          This removes {t.events} events, {t.rejected} rejected events, {t.diagnostics} diagnostics and {t.rawLines} raw log lines from local storage, all at once: if any of them
+          started capturing meanwhile, nothing is deleted. It cannot be undone. Export first to keep a copy.
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button onClick={onCancel} autoFocus>
+            Cancel
+          </Button>
+          <Button kind="danger" onClick={onConfirm}>
+            Delete {t.sessions} session{t.sessions === 1 ? "" : "s"}
           </Button>
         </div>
       </div>

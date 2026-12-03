@@ -8,14 +8,21 @@ import { AgentClient, wsUrlFor } from "./app/sync.ts";
 import { createApi } from "./lib/api.ts";
 import { loadPrefs, savePrefs } from "./lib/prefs.ts";
 import { createStore } from "./lib/store.ts";
-import { readAgentToken } from "./lib/token.ts";
+import { fetchAgentToken, readAgentToken } from "./lib/token.ts";
 import "./styles/index.css";
 
 const prefs = loadPrefs();
-const token = readAgentToken();
+// Replaced (in memory only) when the agent restarts with a new token.
+let token = readAgentToken();
 const store = createStore(initialState({ packageName: prefs.packageName ?? "", deviceId: prefs.deviceId ?? null }));
-const api = createApi(token);
-const client = new AgentClient({ store, api, token, wsUrl: wsUrlFor(window.location) });
+const api = createApi(() => token);
+const client = new AgentClient({
+  store, api, token, wsUrl: wsUrlFor(window.location),
+  refreshToken: () => fetchAgentToken(),
+  onTokenChanged: (t) => {
+    token = t;
+  },
+});
 const actions = createActions({ store, api, refresh: () => client.refresh() });
 
 let saved = JSON.stringify({ p: prefs.packageName, d: prefs.deviceId });

@@ -9,8 +9,6 @@ import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { SplitView } from "../../components/SplitView.tsx";
 import { Badge, Button, Kbd } from "../../components/ui.tsx";
-import { downloadText, fileSafe } from "../export/download.ts";
-import { eventsToCsv } from "../export/csv.ts";
 import { ExportDialog } from "../export/ExportDialog.tsx";
 import { Inspector } from "../inspector/Inspector.tsx";
 import { deviceTime } from "../live-events/format.ts";
@@ -135,7 +133,9 @@ function TimelineMain(props: {
   const capture = useApp((s) => s.capture);
   const [filter, setFilter] = useState<TimelineFilter>(defaultTimelineFilter);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const [exporting, setExporting] = useState<{ kind: "session"; sessionId: string } | null>(null);
+  const [exporting, setExporting] = useState<
+    { kind: "session"; sessionId: string } | { kind: "csv"; sessionId: string; events: readonly NormalizedEvent[]; filtered: boolean } | null
+  >(null);
   const closeExport = useCallback(() => setExporting(null), []);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
@@ -185,10 +185,8 @@ function TimelineMain(props: {
       return n;
     });
 
-  const exportCsv = () => {
-    const name = `ga4md-events-${fileSafe(s.id)}${filter.query.trim() ? "-filtered" : ""}.csv`;
-    downloadText(name, eventsToCsv(visibleEvents), "text/csv;charset=utf-8");
-  };
+  // CSV goes through the export dialog too, for the same redaction choice and preview.
+  const exportCsv = () => setExporting({ kind: "csv", sessionId: s.id, events: visibleEvents, filtered: filter.query.trim() !== "" });
 
   return (
     <>
@@ -254,7 +252,7 @@ function TimelineMain(props: {
         </Button>
         <div className="ml-auto flex items-center gap-2">
           <Button onClick={exportCsv} disabled={visibleEvents.length === 0} title="One row per event parameter; the events listed now">
-            Export CSV ({visibleEvents.length})
+            Export CSV ({visibleEvents.length})…
           </Button>
           <Button onClick={() => setExporting({ kind: "session", sessionId: s.id })} title="Everything stored for this session, re-importable">
             Export session JSON…

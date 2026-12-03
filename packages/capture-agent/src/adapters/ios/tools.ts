@@ -51,9 +51,9 @@ export interface IosToolbox {
 
 const TOOL_NAMES: LibimobiledeviceTool[] = ["idevice_id", "idevicepair", "ideviceinfo", "idevicesyslog"];
 
-/** $GA4MD_IDEVICE_DIR, then $PATH, then the Homebrew locations. Re-checked on every call. */
-export function locateTool(name: LibimobiledeviceTool, env: NodeJS.ProcessEnv = process.env): string | null {
-  const dirs = [env.GA4MD_IDEVICE_DIR, ...(env.PATH ?? "").split(delimiter), "/opt/homebrew/bin", "/usr/local/bin"].filter((d): d is string => !!d);
+/** $GA4MD_IDEVICE_DIR, then $PATH, then the Homebrew locations (unless `fallbacks` is false). Re-checked on every call. */
+export function locateTool(name: LibimobiledeviceTool, env: NodeJS.ProcessEnv = process.env, fallbacks = true): string | null {
+  const dirs = [env.GA4MD_IDEVICE_DIR, ...(env.PATH ?? "").split(delimiter), ...(fallbacks ? ["/opt/homebrew/bin", "/usr/local/bin"] : [])].filter((d): d is string => !!d);
   for (const d of dirs) {
     const p = join(d, name);
     try {
@@ -100,14 +100,18 @@ export class IosCli implements IosToolbox {
   private readonly env: NodeJS.ProcessEnv;
   private devicectlCache: { at: number; value: DevicectlAvailability } | null = null;
 
-  constructor(env: NodeJS.ProcessEnv = process.env) {
+  private readonly fallbacks: boolean;
+
+  /** `fallbacks: false`: look for the libimobiledevice tools only in GA4MD_IDEVICE_DIR and PATH (preflight tests). */
+  constructor(env: NodeJS.ProcessEnv = process.env, opts: { fallbacks?: boolean } = {}) {
     this.env = env;
+    this.fallbacks = opts.fallbacks ?? true;
   }
 
   private readonly versions = new Map<string, string | null>();
 
   async tools(): Promise<IosTools> {
-    const [ideviceId, idevicepair, ideviceinfo, idevicesyslog] = TOOL_NAMES.map((n) => locateTool(n, this.env));
+    const [ideviceId, idevicepair, ideviceinfo, idevicesyslog] = TOOL_NAMES.map((n) => locateTool(n, this.env, this.fallbacks));
     let version: string | null = null;
     if (idevicesyslog) {
       if (!this.versions.has(idevicesyslog)) {
@@ -120,13 +124,13 @@ export class IosCli implements IosToolbox {
   }
 
   async run(tool: Exclude<LibimobiledeviceTool, "idevicesyslog">, args: string[], opts: { timeoutMs?: number } = {}): Promise<RunResult> {
-    const path = locateTool(tool, this.env);
+    const path = locateTool(tool, this.env, this.fallbacks);
     if (!path) return { stdout: "", stderr: `${tool} not found`, code: null };
     return exec(path, args, { timeoutMs: opts.timeoutMs });
   }
 
   spawnSyslog(args: string[]): ChildProcessWithoutNullStreams {
-    const path = locateTool("idevicesyslog", this.env);
+    const path = locateTool("idevicesyslog", this.env, this.fallbacks);
     if (!path) throw new Error("idevicesyslog not found");
     return spawn(path, args, { stdio: ["pipe", "pipe", "pipe"] });
   }

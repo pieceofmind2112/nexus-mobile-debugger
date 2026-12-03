@@ -1,0 +1,43 @@
+#!/bin/sh
+# ga4md: runs scripts/ga4md.ts from this checkout with Node.js 25 or later.
+# Symlink it into a folder on your PATH if you like: ln -s "$PWD/bin/ga4md" ~/bin/ga4md
+set -eu
+
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+root=$(cd "$(dirname "$self")/.." && pwd -P)
+
+node=${GA4MD_NODE:-}
+if [ -z "$node" ]; then
+  node=$(command -v node 2>/dev/null || true)
+fi
+if [ -z "$node" ]; then
+  for c in /opt/homebrew/bin/node /usr/local/bin/node; do
+    if [ -x "$c" ]; then node=$c; break; fi
+  done
+fi
+if [ -z "$node" ]; then
+  echo "ga4md: node_missing: Node.js 25 or later is needed and was not found." >&2
+  echo "  fix: brew install node   (or, with nvm: nvm install 25 && nvm use 25)" >&2
+  exit 2
+fi
+
+version=$("$node" --version 2>/dev/null || echo v0)
+major=${version#v}
+major=${major%%.*}
+case $major in
+  ''|*[!0-9]*) major=0 ;;
+esac
+if [ "$major" -lt 25 ]; then
+  echo "ga4md: node_too_old: $node is $version; Node.js 25 or later is needed." >&2
+  echo "  fix: brew install node   (or, with nvm: nvm install 25 && nvm use 25)" >&2
+  exit 2
+fi
+
+exec "$node" "$root/scripts/ga4md.ts" "$@"

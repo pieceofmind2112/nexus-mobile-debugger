@@ -9,6 +9,9 @@
  *  - `value_json` is the typed value as JSON, present only when a typed source
  *    supplied one. Nested objects and arrays (e.g. ecommerce `items`) stay in
  *    this one cell as JSON; they are not spread over extra rows or columns.
+ *  - `redaction_rules` (last column, Milestone 6): the redaction rules applied
+ *    to this file, comma-separated in one cell, on every row; empty when the
+ *    file is not redacted. It is last so the earlier columns keep their places.
  *  - RFC 4180: every field quoted, quotes doubled, CRLF between rows; newlines
  *    inside a value are kept. A UTF-8 byte-order mark lets Excel detect UTF-8.
  */
@@ -37,11 +40,13 @@ export const CSV_COLUMNS = [
   "record_kind",
   "parser_version",
   "warnings_json",
+  "redaction_rules",
 ] as const;
 
 export const quoteCsv = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
-export function eventsToCsv(events: readonly NormalizedEvent[], opts: { bom?: boolean } = {}): string {
+export function eventsToCsv(events: readonly NormalizedEvent[], opts: { bom?: boolean; redactionRules?: readonly string[] | null } = {}): string {
+  const redactionRules = opts.redactionRules?.length ? opts.redactionRules.join(",") : "";
   const lines = [CSV_COLUMNS.map(quoteCsv).join(",")];
   for (const e of events) {
     const base = {
@@ -60,6 +65,7 @@ export function eventsToCsv(events: readonly NormalizedEvent[], opts: { bom?: bo
       record_kind: e.capture.recordKind,
       parser_version: e.capture.parserVersion,
       warnings_json: e.warnings.length > 0 ? JSON.stringify(e.warnings) : "",
+      redaction_rules: redactionRules,
     };
     const params: Array<Record<string, string>> =
       e.parameters.length === 0

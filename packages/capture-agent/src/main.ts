@@ -1,5 +1,5 @@
 /**
- * Agent entry point: `pnpm agent` (or `node packages/capture-agent/src/main.ts`).
+ * Agent entry point: `ga4md start`, `pnpm agent` or `node packages/capture-agent/src/main.ts`.
  *
  * Env:
  *   GA4MD_DATA_DIR   data directory (default ~/.ga4-mobile-debugger)
@@ -9,86 +9,66 @@
  *   GA4MD_DEVELOPER_DIR  Xcode developer dir for devicectl (default: found automatically; xcode-select is never changed)
  *   GA4MD_ALLOWED_ORIGINS  extra comma-separated browser origins (`pnpm dev` sets the Vite origins)
  *   GA4MD_WEB_DIST   built UI directory (default apps/web/dist)
+ *   GA4MD_LOG_LEVEL  debug | info (default) | warn | error
+ *   GA4MD_LOG_CONSOLE  text (default) | json | off
+ *
+ * Exit codes: 0 clean shutdown, 1 shutdown timed out or crashed, 2 could not start (the reason has a code: see README).
  */
-import { randomBytes } from "node:crypto";
-import { chmodSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { AdbCli } from "./adb/adb.ts";
-import { IosCli } from "./adapters/ios/tools.ts";
-import { openDatabase } from "./db/database.ts";
-import { Repository } from "./db/repository.ts";
-import { buildServer } from "./server/app.ts";
-import { AgentBus } from "./server/ws-hub.ts";
-import { CaptureManager } from "./services/capture-manager.ts";
+import { AgentStartError, defaultDataDir } from "./runtime/data-dir.ts";
+import { parseLogLevel } from "./runtime/logger.ts";
+import { portProblem } from "./runtime/ports.ts";
+import { startAgent, type RunningAgent } from "./agent.ts";
 
-const HOST = "127.0.0.1";
-const port = Number(process.env.GA4MD_PORT ?? 4173);
-const dataDir = process.env.GA4MD_DATA_DIR ?? join(homedir(), ".ga4-mobile-debugger");
-const dbPath = join(dataDir, "agent.sqlite");
-const tokenPath = join(dataDir, "agent-token");
+const env = process.env;
+const port = Number(env.GA4MD_PORT ?? 4173);
+const consoleMode = env.GA4MD_LOG_CONSOLE === "json" || env.GA4MD_LOG_CONSOLE === "off" ? env.GA4MD_LOG_CONSOLE : "text";
 
-const log = (msg: string) => console.log(`[agent ${new Date().toISOString()}] ${msg}`);
+const badPort = portProblem(port);
+if (badPort) {
+  process.stderr.write(`ga4md agent could not start: invalid_port: GA4MD_PORT=${env.GA4MD_PORT} ${badPort}\n  fix: use another port (e.g. GA4MD_PORT=4180), or unset GA4MD_PORT for 4173.\n`);
+  process.exit(2);
+}
 
-const db = openDatabase(dbPath);
-const repo = new Repository(db);
-const makeAdb = (path: string) => new AdbCli(path);
-const bus = new AgentBus();
-// iOS: libimobiledevice + devicectl (DEVELOPER_DIR set for devicectl only when xcode-select points at the CLT).
-const manager = new CaptureManager({ makeAdb, repo, log, notify: bus.publish, ios: new IosCli() });
-manager.recoverOrphans();
-
-const token = randomBytes(32).toString("base64url");
-writeFileSync(tokenPath, token + "\n", { mode: 0o600 });
-chmodSync(tokenPath, 0o600);
-
-const app = buildServer({
-  manager,
-  repo,
-  makeAdb,
-  token,
-  host: HOST,
-  port,
-  bus,
-  webDist: process.env.GA4MD_WEB_DIST ?? fileURLToPath(new URL("../../../apps/web/dist", import.meta.url)),
-  extraOrigins: (process.env.GA4MD_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
-});
+let agent: RunningAgent;
+try {
+  agent = await startAgent({
+    dataDir: defaultDataDir(env),
+    port,
+    webDist: env.GA4MD_WEB_DIST,
+    extraOrigins: (env.GA4MD_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+    logLevel: parseLogLevel(env.GA4MD_LOG_LEVEL),
+    console: consoleMode,
+  });
+} catch (e) {
+  if (e instanceof AgentStartError) {
+    process.stderr.write(`ga4md agent could not start: ${e.code}: ${e.message}\n  fix: ${e.fix}\n`);
+    process.exit(2);
+  }
+  throw e;
+}
 
 let shuttingDown = false;
-async function shutdown(signal: string) {
+async function shutdown(signal: string, code = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
-  log(`${signal}: stopping captures and restoring device log tags…`);
   const force = setTimeout(() => {
-    log("shutdown timed out; killing collectors");
-    manager.killAllNow();
+    agent.logger.error("agent.shutdown_timeout", { timeoutMs: 20_000 });
+    agent.killNow();
     process.exit(1);
   }, 20_000);
   try {
-    const reports = await manager.stopAll("agent_shutdown");
-    for (const r of reports) {
-      const tags = r.logTags.notApplicable ? "no device setting to restore (iOS)" : `log tags restored: ${r.logTags.restored}`;
-      log(`session ${r.sessionId}: ${r.status}, ${tags}${r.debugMode.warning ? `, ${r.debugMode.warning}` : ""}`);
-    }
-    await app.close();
-    db.close();
+    await agent.shutdown(signal);
   } finally {
     clearTimeout(force);
   }
-  process.exit(0);
+  process.exit(code);
 }
 process.on("SIGINT", () => void shutdown("SIGINT"));
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGHUP", () => void shutdown("SIGHUP"));
 // Last resort: never leave an orphaned `adb logcat` behind.
-process.on("exit", () => manager.killAllNow());
+process.on("exit", () => agent.killNow());
 process.on("uncaughtException", (e) => {
-  log(`uncaught exception: ${e.stack ?? e.message}`);
-  void shutdown("uncaughtException");
+  agent.logger.error("agent.uncaught_exception", { message: e.message, stack: e.stack ?? null });
+  void shutdown("uncaughtException", 1);
 });
-
-await app.listen({ host: HOST, port });
-log(`listening on http://${HOST}:${port} (loopback only)`);
-log(`database: ${dbPath}`);
-log(`API token written to ${tokenPath} (send as "Authorization: Bearer <token>")`);

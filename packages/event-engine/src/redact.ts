@@ -24,6 +24,17 @@ export const REDACTION_RULES = {
   user_id: "user_id parameter values that are not UUIDs (UUID-shaped ones are counted under uuid)",
 } as const;
 export type RedactionRule = keyof typeof REDACTION_RULES;
+export const ALL_REDACTION_RULES = Object.keys(REDACTION_RULES) as RedactionRule[];
+
+export interface RedactOptions {
+  /** Up to this many before/after samples (default 25). */
+  maxSamples?: number;
+  /** The rules to apply (default: all). The file records exactly these. */
+  rules?: readonly RedactionRule[];
+}
+
+/** The chosen rules in canonical order (as REDACTION_RULES lists them), without duplicates. */
+export const orderedRules = (rules: readonly RedactionRule[]) => ALL_REDACTION_RULES.filter((r) => rules.includes(r));
 
 function counterMap(make: (n: number) => string) {
   const seen = new Map<string, string>();
@@ -62,7 +73,9 @@ export interface Redactor {
   readonly counts: Readonly<Record<RedactionRule, number>>;
 }
 
-export function createRedactor(): Redactor {
+export function createRedactor(opts: { rules?: readonly RedactionRule[] } = {}): Redactor {
+  const enabled = new Set<RedactionRule>(opts.rules ?? ALL_REDACTION_RULES);
+  const on = (r: RedactionRule) => enabled.has(r);
   const gmpIds = new Map<string, string>();
   // Keeps the platform word, so an iOS app id stays an iOS app id.
   const gmp = (m: string) => {
@@ -75,7 +88,7 @@ export function createRedactor(): Redactor {
     return v;
   };
   const userId = counterMap((n) => `REDACTED-USER-${n}`);
-  const user = (p: string, v: string) => (v === "" || REDACTED_UUID.test(v) ? p + v : (counts.user_id++, p + userId(v)));
+  const user = (p: string, v: string) => (!on("user_id") || v === "" || REDACTED_UUID.test(v) ? p + v : (counts.user_id++, p + userId(v)));
   const uuid = counterMap((n) => `00000000-0000-4000-8000-${pad(n, 12)}`);
   const sid = counterMap((n) => String(1000000000 + n));
   const opaque = counterMap((n) => `REDACTED${pad(n, 4)}`);
@@ -88,18 +101,23 @@ export function createRedactor(): Redactor {
   return {
     counts,
     text(s) {
-      let out = s
-        .replace(GMP_RE, (m) => (counts.gmp_app_id++, gmp(m)))
-        .replace(UUID_RE, (m) => (counts.uuid++, uuid(m.toLowerCase())))
-        .replace(SID_RE, (_m, p: string, v: string) => (counts.ga_session_id++, p + sid(v)))
-        .replace(SID_IOS_RE, (_m, p: string, v: string) => (counts.ga_session_id++, p + sid(v)))
-        .replace(INSTANCE_RE, (_m, p: string, v: string) => (counts.instance_ids++, p + opaque(v)))
-        .replace(USER_ID_ANDROID_RE, (_m, p: string, v: string) => user(p, v))
-        .replace(USER_ID_IOS_RE, (_m, p: string, v: string) => user(p, v));
-      if (serialRe) out = out.replace(serialRe, (m) => (counts.device_serial++, serialMap(m)));
+      let out = s;
+      if (on("gmp_app_id")) out = out.replace(GMP_RE, (m) => (counts.gmp_app_id++, gmp(m)));
+      if (on("uuid")) out = out.replace(UUID_RE, (m) => (counts.uuid++, uuid(m.toLowerCase())));
+      if (on("ga_session_id")) {
+        out = out
+          .replace(SID_RE, (_m, p: string, v: string) => (counts.ga_session_id++, p + sid(v)))
+          .replace(SID_IOS_RE, (_m, p: string, v: string) => (counts.ga_session_id++, p + sid(v)));
+      }
+      if (on("instance_ids")) out = out.replace(INSTANCE_RE, (_m, p: string, v: string) => (counts.instance_ids++, p + opaque(v)));
+      if (on("user_id")) {
+        out = out.replace(USER_ID_ANDROID_RE, (_m, p: string, v: string) => user(p, v)).replace(USER_ID_IOS_RE, (_m, p: string, v: string) => user(p, v));
+      }
+      if (serialRe && on("device_serial")) out = out.replace(serialRe, (m) => (counts.device_serial++, serialMap(m)));
       return out;
     },
     gaSessionId(v) {
+      if (!on("ga_session_id")) return this.text(v);
       counts.ga_session_id++;
       return sid(v);
     },
@@ -113,7 +131,7 @@ export function createRedactor(): Redactor {
       serialRe = new RegExp([...serials].sort((a, b) => b.length - a.length).map(escape).join("|"), "g");
     },
     serial(v) {
-      if (!serials.has(v)) return v;
+      if (!on("device_serial") || !serials.has(v)) return v;
       counts.device_serial++;
       return serialMap(v);
     },
@@ -187,11 +205,11 @@ function sampler(max: number) {
 }
 
 const total = (c: Record<RedactionRule, number>) => Object.values(c).reduce((a, b) => a + b, 0);
-const rulesUsed = (c: Record<RedactionRule, number>) => (Object.keys(c) as RedactionRule[]).filter((k) => c[k] > 0);
 
 /** A redacted copy of a session export, with what changed. The input is not modified. */
-export function redactSessionExport(x: SessionExport, opts: { maxSamples?: number } = {}): RedactionResult<SessionExport> {
-  const r = createRedactor();
+export function redactSessionExport(x: SessionExport, opts: RedactOptions = {}): RedactionResult<SessionExport> {
+  const chosen = orderedRules(opts.rules ?? ALL_REDACTION_RULES);
+  const r = createRedactor({ rules: chosen });
   r.addSerial(x.session.device_id);
   const t = sampler(opts.maxSamples ?? 25);
   const rawRecords = x.rawRecords.map((rec) => ({ ...rec, raw_text: t.track(`raw record ${rec.id}`, rec.raw_text, r.text(rec.raw_text)) }));
@@ -212,7 +230,8 @@ export function redactSessionExport(x: SessionExport, opts: { maxSamples?: numbe
   const diagnostics = x.diagnostics.map((d) => ({ ...d, message: r.text(d.message) }));
   const replacements = total(r.counts);
   return {
-    value: { ...x, redaction: { rules: rulesUsed(r.counts), replacements }, session, device, rawRecords, events, rejectedEvents, diagnostics },
+    // `rules`: the rules that were applied (chosen), whether or not each matched something.
+    value: { ...x, redaction: { rules: chosen, replacements }, session, device, rawRecords, events, rejectedEvents, diagnostics },
     replacements,
     byRule: { ...r.counts },
     samples: t.samples,
@@ -220,13 +239,28 @@ export function redactSessionExport(x: SessionExport, opts: { maxSamples?: numbe
 }
 
 /** A redacted copy of a single-event export. */
-export function redactEventExport(x: EventExport, opts: { maxSamples?: number } = {}): RedactionResult<EventExport> {
-  const r = createRedactor();
+export function redactEventExport(x: EventExport, opts: RedactOptions = {}): RedactionResult<EventExport> {
+  const chosen = orderedRules(opts.rules ?? ALL_REDACTION_RULES);
+  const r = createRedactor({ rules: chosen });
   r.addSerial(x.event.device.id);
   const t = sampler(opts.maxSamples ?? 25);
   const evidence = x.evidence.map((l) => ({ ...l, rawText: t.track(`raw record ${l.rawRecordId}`, l.rawText, r.text(l.rawText)) }));
   const event = redactEvent(x.event, r);
   x.event.parameters.forEach((p, i) => t.track(`${x.event.eventName} · ${p.name}`, p.rawValue, event.parameters[i].rawValue));
   const replacements = total(r.counts);
-  return { value: { ...x, redaction: { rules: rulesUsed(r.counts), replacements }, event, evidence }, replacements, byRule: { ...r.counts }, samples: t.samples };
+  return { value: { ...x, redaction: { rules: chosen, replacements }, event, evidence }, replacements, byRule: { ...r.counts }, samples: t.samples };
+}
+
+/** A redacted copy of an event list (the CSV export), one redactor across all events so placeholders stay consistent. */
+export function redactEvents(events: readonly NormalizedEvent[], opts: RedactOptions = {}): RedactionResult<NormalizedEvent[]> & { rules: RedactionRule[] } {
+  const chosen = orderedRules(opts.rules ?? ALL_REDACTION_RULES);
+  const r = createRedactor({ rules: chosen });
+  for (const e of events) r.addSerial(e.device.id);
+  const t = sampler(opts.maxSamples ?? 25);
+  const value = events.map((e) => {
+    const out = redactEvent(e, r);
+    e.parameters.forEach((p, i) => t.track(`${e.eventName} · ${p.name}`, p.rawValue, out.parameters[i].rawValue));
+    return out;
+  });
+  return { value, replacements: total(r.counts), byRule: { ...r.counts }, samples: t.samples, rules: chosen };
 }

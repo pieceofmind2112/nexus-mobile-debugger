@@ -15,6 +15,7 @@ import type {
   ListedDevice,
   EventPage,
   NormalizedEvent,
+  RecoveredSession,
   StopReport,
 } from "@ga4md/event-engine/protocol";
 import { ACTIVE_SESSION_STATUSES } from "@ga4md/event-engine/protocol";
@@ -62,6 +63,25 @@ export interface AppState {
    * re-read the app's rules when its entry changes.
    */
   rulesChangedAt: Readonly<Record<string, string>>;
+  /**
+   * The agent restarted while this page was open (another agentStartedAt in
+   * `hello`), and/or it closed sessions a crashed agent left active. Shown as
+   * a banner until dismissed.
+   */
+  agentRestart: AgentRestartNotice | null;
+  /** The page fetched a new token after the old one was refused; reported in the next restart notice. */
+  tokenRenewed: boolean;
+  /** startedAt of the restart notice the user dismissed. */
+  dismissedRestart: string | null;
+  /** Changes whenever sessions are deleted (any trigger); session lists re-read when it does. */
+  sessionsChangedAt: string | null;
+}
+
+export interface AgentRestartNotice {
+  previousStartedAt: string | null;
+  startedAt: string;
+  tokenChanged: boolean;
+  recoveredSessions: RecoveredSession[];
 }
 
 export const MAX_WARNINGS = 100;
@@ -85,7 +105,24 @@ export function initialState(prefs: { packageName?: string; deviceId?: string | 
     stream: emptyStream,
     selectedEventId: null,
     rulesChangedAt: {},
+    agentRestart: null,
+    tokenRenewed: false,
+    dismissedRestart: null,
+    sessionsChangedAt: null,
   };
+}
+
+/** The `hello` part that concerns restarts: a new agentStartedAt, a renewed token, sessions closed by recovery. */
+export function restartNotice(s: AppState, hello: { agentStartedAt: string; recoveredSessions?: RecoveredSession[] }): AgentRestartNotice | null {
+  const restarted = s.agent !== null && s.agent.startedAt !== hello.agentStartedAt;
+  const recovered = hello.recoveredSessions ?? [];
+  if (s.dismissedRestart === hello.agentStartedAt) return null;
+  if (!restarted && !s.tokenRenewed && recovered.length === 0) return s.agentRestart?.startedAt === hello.agentStartedAt ? s.agentRestart : null;
+  return { previousStartedAt: restarted ? s.agent!.startedAt : (s.agentRestart?.previousStartedAt ?? null), startedAt: hello.agentStartedAt, tokenChanged: s.tokenRenewed || (s.agentRestart?.tokenChanged ?? false), recoveredSessions: recovered };
+}
+
+export function dismissRestartNotice(s: AppState): AppState {
+  return s.agentRestart ? { ...s, agentRestart: null, dismissedRestart: s.agentRestart.startedAt } : s;
 }
 
 export function selectedDevice(s: Pick<AppState, "devices" | "selectedDeviceId">): ListedDevice | null {
@@ -155,7 +192,12 @@ export function applySync(
 export function applyMessage(s: AppState, m: AgentMessage): AppState {
   switch (m.type) {
     case "hello":
-      return { ...s, agent: { version: m.payload.agentVersion, startedAt: m.payload.agentStartedAt } };
+      return {
+        ...s,
+        agent: { version: m.payload.agentVersion, startedAt: m.payload.agentStartedAt },
+        agentRestart: restartNotice(s, m.payload),
+        tokenRenewed: false,
+      };
     case "devices.updated": {
       const next = { ...s, devices: m.payload };
       return { ...next, selectedDeviceId: defaultDevice(next) };
@@ -186,6 +228,14 @@ export function applyMessage(s: AppState, m: AgentMessage): AppState {
       return { ...s, agentErrors: [{ ...m.payload, at: m.at }, ...s.agentErrors].slice(0, 20) };
     case "rules.updated":
       return { ...s, rulesChangedAt: { ...s.rulesChangedAt, [m.payload.appIdentifier]: `${m.payload.updatedAt}#${m.seq}` } };
+    case "sessions.deleted": {
+      const gone = (id: string) => m.payload.all || m.payload.ids.includes(id);
+      const restart = s.agentRestart && { ...s.agentRestart, recoveredSessions: s.agentRestart.recoveredSessions.filter((r) => !gone(r.sessionId)) };
+      const next = { ...s, sessionsChangedAt: `${m.at}#${m.seq}`, agentRestart: restart };
+      // The Live stream drops a session that no longer exists; the next resync picks the newest stored one.
+      if (s.stream.sessionId && (m.payload.all || m.payload.ids.includes(s.stream.sessionId))) return withSession(next, null);
+      return next;
+    }
   }
 }
 
