@@ -123,6 +123,14 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 2,
+    name: "imported sessions",
+    sql: `
+      ALTER TABLE capture_sessions ADD COLUMN imported_at TEXT;
+      CREATE INDEX capture_sessions_started ON capture_sessions(started_at);
+    `,
+  },
 ];
 
 export function openDatabase(path: string): DatabaseSync {

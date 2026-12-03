@@ -5,7 +5,7 @@
 import { AppIdentifierSchema, type CaptureStatus, type CaptureStatusInfo } from "@ga4md/event-engine/protocol";
 import { ApiError, type Api } from "../lib/api.ts";
 import type { Store } from "../lib/store.ts";
-import { clearVisible, pause, restoreCleared, resume } from "../features/live-events/stream.ts";
+import { clearVisible, pause, restoreCleared, resume, selectSession } from "../features/live-events/stream.ts";
 import type { AppState } from "./state.ts";
 
 export function packageNameError(name: string): string | null {
@@ -130,6 +130,24 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
       } finally {
         set((x) => ({ ...x, busy: null }));
       }
+    },
+
+    /**
+     * Deletes a stored session (the agent refuses with 409 while it is capturing).
+     * If the Live Event Stream was showing it, the stream lets go of it.
+     */
+    async deleteSession(sessionId: string): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+      try {
+        await api.deleteSession(sessionId);
+      } catch (e) {
+        const err = e instanceof ApiError ? e : new ApiError(0, "error", e instanceof Error ? e.message : String(e));
+        return { ok: false, code: err.code, message: err.message };
+      }
+      if (store.get().stream.sessionId === sessionId) {
+        set((s) => ({ ...s, stream: selectSession(s.stream, null), selectedEventId: null, warnings: [] }));
+        refresh();
+      }
+      return { ok: true };
     },
 
     pauseDisplay: () => set((s) => ({ ...s, stream: pause(s.stream) })),

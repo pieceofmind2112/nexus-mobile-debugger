@@ -8,4 +8,6 @@ export * from "./android/stream.ts";
 export * from "./android/normalize.ts";
 export * from "./android/typed-upgrade.ts";
 export * from "./ios/syslog-parser.ts";
+export * from "./export-format.ts";
+export * from "./redact.ts";
 export * from "./protocol.ts";

@@ -1,36 +1,52 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { Badge, Button } from "../components/ui.tsx";
 import { DeviceManager } from "../features/devices/DeviceManager.tsx";
+import { EventPage } from "../features/inspector/EventPage.tsx";
 import { LiveEvents } from "../features/live-events/LiveEvents.tsx";
+import { SessionHistory } from "../features/sessions/SessionHistory.tsx";
+import { SessionTimeline } from "../features/sessions/SessionTimeline.tsx";
 import { useActions, useApp, useRuntime } from "./context.tsx";
+import { navSection, parseRoute, type Route } from "./route.ts";
 import { activeCaptureFor, endedCaptureFor, type Connection } from "./state.ts";
 
-type Route = "devices" | "live";
+type Section = ReturnType<typeof navSection>;
 
-const NAV: Array<{ route: Route | null; label: string; note?: string }> = [
-  { route: "devices", label: "Devices" },
-  { route: "live", label: "Live Events" },
-  { route: null, label: "Sessions", note: "Milestone 3" },
-  { route: null, label: "QA Rules", note: "Milestone 4" },
-  { route: null, label: "Exports", note: "Later" },
+const NAV: Array<{ section: Section | null; label: string; note?: string; title?: string }> = [
+  { section: "devices", label: "Devices" },
+  { section: "live", label: "Live Events" },
+  { section: "sessions", label: "Sessions", title: "Session history, timelines, export and import" },
+  { section: null, label: "QA Rules", note: "Milestone 4" },
 ];
 
-function readRoute(): Route {
-  return window.location.hash === "#/live" ? "live" : "devices";
-}
-
 function useRoute(): Route {
-  return useSyncExternalStore(
+  const hash = useSyncExternalStore(
     (cb) => {
       window.addEventListener("hashchange", cb);
       return () => window.removeEventListener("hashchange", cb);
     },
-    readRoute,
+    () => window.location.hash,
   );
+  return useMemo(() => parseRoute(hash), [hash]);
+}
+
+function Page({ route, recentPackages }: { route: Route; recentPackages: () => string[] }) {
+  switch (route.page) {
+    case "live":
+      return <LiveEvents />;
+    case "sessions":
+      return <SessionHistory />;
+    case "session":
+      return <SessionTimeline key={route.sessionId} sessionId={route.sessionId} eventId={route.eventId} />;
+    case "event":
+      return <EventPage key={route.eventId} eventId={route.eventId} />;
+    case "devices":
+      return <DeviceManager recentPackages={recentPackages} />;
+  }
 }
 
 export function App({ recentPackages }: { recentPackages: () => string[] }) {
   const route = useRoute();
+  const section = navSection(route);
   return (
     <div className="flex h-full flex-col">
       <Header />
@@ -38,12 +54,13 @@ export function App({ recentPackages }: { recentPackages: () => string[] }) {
       <div className="flex min-h-0 flex-1">
         <nav className="w-44 shrink-0 border-r border-neutral-800 bg-neutral-950 py-2" aria-label="Main">
           {NAV.map((n) =>
-            n.route ? (
+            n.section ? (
               <a
                 key={n.label}
-                href={`#/${n.route}`}
-                aria-current={route === n.route ? "page" : undefined}
-                className={`block px-4 py-1.5 text-[13px] ${route === n.route ? "bg-neutral-800/70 text-white" : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200"}`}
+                href={`#/${n.section}`}
+                title={n.title}
+                aria-current={section === n.section ? "page" : undefined}
+                className={`block px-4 py-1.5 text-[13px] ${section === n.section ? "bg-neutral-800/70 text-white" : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200"}`}
               >
                 {n.label}
               </a>
@@ -55,7 +72,9 @@ export function App({ recentPackages }: { recentPackages: () => string[] }) {
             ),
           )}
         </nav>
-        <main className="min-w-0 flex-1 overflow-hidden">{route === "live" ? <LiveEvents /> : <DeviceManager recentPackages={recentPackages} />}</main>
+        <main className="min-w-0 flex-1 overflow-hidden">
+          <Page route={route} recentPackages={recentPackages} />
+        </main>
       </div>
     </div>
   );

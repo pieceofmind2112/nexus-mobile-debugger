@@ -13,6 +13,36 @@ export type Platform = z.infer<typeof PlatformSchema>;
  * A type other than "unknown" is only set from a source that states it
  * (the Android upload `batch {}` dump).
  */
+/**
+ * Version of the NormalizedEvent shape below. Exports carry it; an import
+ * refuses versions it does not know. Bump on any incompatible change.
+ */
+export const EVENT_MODEL_VERSION = 1;
+
+/**
+ * Any JSON value. Used for a parameter's typed value so that nested objects
+ * and arrays (e.g. ecommerce `items`) stay nested instead of being flattened
+ * or stringified (spec §5). No Android parser produces nested values yet: no
+ * real capture has contained them (docs/technical-spike.md §2.5).
+ */
+export const JsonValueSchema = z.json();
+export type JsonValue = z.infer<typeof JsonValueSchema>;
+
+/** Nesting depth of a JSON value (a scalar is 0). Iterative, so hostile input cannot overflow the stack. */
+export function jsonDepth(v: unknown, limit = Number.POSITIVE_INFINITY): number {
+  let max = 0;
+  const stack: Array<[unknown, number]> = [[v, 0]];
+  while (stack.length > 0) {
+    const [x, d] = stack.pop() as [unknown, number];
+    if (x === null || typeof x !== "object") continue;
+    const depth = d + 1;
+    if (depth > max) max = depth;
+    if (max > limit) return max;
+    for (const c of Array.isArray(x) ? x : Object.values(x)) stack.push([c, depth]);
+  }
+  return max;
+}
+
 export const ParamTypeSchema = z.enum(["string", "integer", "number", "boolean", "null", "object", "array", "unknown"]);
 export type ParamType = z.infer<typeof ParamTypeSchema>;
 
@@ -24,8 +54,11 @@ export const ParameterSchema = z.object({
   /** The exact value text from the real-time log line. Never coerced, never replaced. */
   rawValue: z.string(),
   type: ParamTypeSchema,
-  /** Present only when `type` came from a typed source. */
-  value: z.union([z.string(), z.number()]).optional(),
+  /**
+   * Present only when `type` came from a typed source. Nested values stay
+   * nested (objects and arrays); `rawValue` always keeps the logged text.
+   */
+  value: JsonValueSchema.optional(),
   /** Where `type`/`value` came from. */
   typeSource: z.enum(["log_text", "upload_batch"]),
 });

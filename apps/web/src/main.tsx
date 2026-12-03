@@ -38,7 +38,7 @@ if (import.meta.env.DEV) Object.assign(window, { __ga4md: { client, store } });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <RuntimeProvider value={{ store, actions, client }}>
+    <RuntimeProvider value={{ store, actions, client, api }}>
       <App recentPackages={() => recent} />
     </RuntimeProvider>
   </StrictMode>,
