@@ -1,8 +1,10 @@
-# GA4 Mobile Debugger
+# Nexus Mobile
 
-Local-first debugger for Google Analytics for Firebase events from physical Android and iOS devices.
+Nexus Mobile is a local-first debugger for Google Analytics for Firebase events from physical Android and iOS devices.
 
 **Status:** Milestone 6 (hardening and packaging: the `bin/ga4md` launcher with a preflight check and an optional login item, retention and bulk deletion, recovery after a crash or kill, structured application logs, redaction choices for JSON and CSV exports, a security audit) is implemented and tested; see *Install and run (macOS)*, *Data, retention and deletion*, *Restart and recovery*, *Application logs* and *Security model*. Milestone 5 (iOS capture over USB: device discovery, stream-only capture and opt-in relaunch in Firebase debug mode, attribution by pid, the same storage, UI, export and QA rules as Android) is complete and verified on a real iPhone 16 Pro. Milestone 4 (QA rules: per-app rule sets, findings in the Live stream, Inspector and Session Timeline, findings in session exports) is complete and verified on a real Galaxy S21. Milestone 3 (Event Inspector, session history, Session Timeline, export and import), Milestone 2 (browser UI: Device Manager and Live Event Stream) and Milestone 1 (Android capture agent) are complete. Milestone 0 findings, including the iOS answers: [docs/technical-spike.md](docs/technical-spike.md).
+
+Deferred work, including the rename of the remaining `ga4md` identifiers: [docs/roadmap.md](docs/roadmap.md).
 
 ## Layout
 

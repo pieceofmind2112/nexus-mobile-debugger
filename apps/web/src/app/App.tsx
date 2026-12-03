@@ -112,7 +112,7 @@ function Header() {
 
   return (
     <header className="flex h-11 shrink-0 items-center gap-4 border-b border-neutral-800 bg-neutral-900 px-4">
-      <span className="font-semibold tracking-wide text-neutral-100">GA4 Mobile Debugger</span>
+      <span className="font-semibold tracking-wide text-neutral-100">Nexus Mobile</span>
       <span className="text-neutral-500">
         Device: <span className="text-neutral-200">{device ? (device.model ?? device.id) : "none"}</span>
       </span>

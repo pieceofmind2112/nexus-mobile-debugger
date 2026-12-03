@@ -156,7 +156,7 @@ describe("bin/ga4md shim", () => {
     symlinkSync(SHIM, join(dir, "ga4md"));
     const r = await sh(join(dir, "ga4md"), ["help"], { PATH: "/usr/bin:/bin", GA4MD_NODE: process.execPath });
     expect(r.code).toBe(0);
-    expect(r.stdout).toMatch(/^ga4md: GA4 Mobile Debugger/);
+    expect(r.stdout).toMatch(/^ga4md: Nexus Mobile/);
   });
 });
 
