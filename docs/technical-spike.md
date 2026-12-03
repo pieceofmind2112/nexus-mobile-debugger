@@ -1,15 +1,15 @@
 # Technical spike: Firebase Analytics capture from physical devices
 
-**Date:** 2026-12-03 · **Milestone:** 0 (feasibility) · **Parser versions:** Android `0.1.0-spike`, iOS `0.1.0-spike`
+**Date:** 2026-12-03 · **Milestone:** 0 (feasibility), iOS section updated after the Milestone 1 follow-up the same day · **Parser versions:** Android `1.0.0`, iOS `0.2.0` (were `0.1.0-spike`)
 
 ## Verdict
 
 | Platform | Classification | Summary |
 |---|---|---|
 | **Android** | **Proven** | Real events and all of their parameters were captured over USB from a **production Play Store build** using only the documented verbose-logging props. They are parsed and attributed to the right app package. No debug mode or app changes were needed. |
-| **iOS** | **Proven for apps already in Firebase debug mode; needs manual setup otherwise** | Real events and all of their parameters were streamed over USB from a **TestFlight build** with `idevicesyslog`. This needed no Xcode and no Developer Mode. The app was *already* in Firebase debug mode. Turning debug mode on for an installed app from the agent, by launching it with `-FIRDebugEnabled`, is **not yet verified** (see [iOS open items](#ios-open-items)). |
+| **iOS** | **Proven, with debug mode as a hard requirement** | Real events and all of their parameters stream over USB with `idevicesyslog -m FirebaseAnalytics`, from a **TestFlight build** (multi-line records verified intact). **`Logging event` records only appear while the app is in Firebase debug mode**: with `-FIRDebugDisabled` the SDK prints no Debug-level records at all. `xcrun devicectl … process launch … -- -FIRDebugEnabled` works on the TestFlight build (needs Developer Mode and the `--` separator). `-FIRDebugDisabled` only applies to the launch it is passed to on this build (see §3.3). |
 
-**Recommended next step:** Milestone 1, the Android capture agent. Build on the logcat format and attribution rule below, and start from the parser and fixtures in this spike.
+**Status:** Milestone 1 (Android capture agent) is built and was verified live on the Galaxy on 2026-12-03 (§2.7). **Recommended next step:** Milestone 2 (browser UI). Before Milestone 5 (iOS), use §3.3.
 
 ---
 
@@ -25,11 +25,12 @@
 | Android device | Samsung Galaxy S21 (SM-G991U1), Android 15 / SDK 35, has a Work Profile (user 10) |
 | Android app | `com.chickfila.play` 2026.6.1 (versionCode 422), Play Store install, non-debuggable, Unity |
 | Android measurement | App-bundled measurement `196007`; Google Play services `26.45.31` (measurement service `264531`) |
-| iOS device | iPhone 16 Pro (iPhone17,1), iOS 27.2.1 (24B156), **Developer Mode disabled** |
-| iOS app | CFA Play, TestFlight build 423, Unity. Process name `CFAPlay(UnityFramework)` |
+| iOS device | iPhone 16 Pro (iPhone17,1), iOS 27.2.1 (24B156). Developer Mode disabled for §3.1–3.2, **enabled** for §3.3 |
+| iOS app | CFA Play TestFlight, bundle ID `com.tactic.cfaplaypilot`, version 2027.0.0 (build 423), Unity. Process name `CFAPlay(UnityFramework)`. The App Store CFA Play (`com.cfahome.play` 2026.6.1, build 422) is also installed and runs under the **same** process name |
+| devicectl | 397.28 (Xcode 16.2), via `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` |
 | iOS Firebase SDK | 12.12.0 (printed on every log line) |
 
-Firebase docs re-checked on 2026-12-03 ([DebugView](https://firebase.google.com/docs/analytics/debugview), [Android events](https://firebase.google.com/docs/analytics/android/events)). Every command in the brief is correct as written, including the disable command `adb shell setprop debug.firebase.analytics.app .none.`. Debug mode persists until it is explicitly disabled, on both platforms. The docs show **no sample log output**, so every format below comes from the devices themselves.
+Firebase docs re-checked on 2026-12-03 ([DebugView](https://firebase.google.com/docs/analytics/debugview), [Android events](https://firebase.google.com/docs/analytics/android/events)). Every Android command in the brief is correct as written, including the disable command `adb shell setprop debug.firebase.analytics.app .none.`. Debug mode persists until it is explicitly disabled; on iOS, see §3.3 for how `-FIRDebugDisabled` actually behaved on SDK 12.12.0. The docs show **no sample log output**, so every format below comes from the devices themselves.
 
 ---
 
@@ -110,6 +111,14 @@ Attribution uses steps 1–3, cross-checked against the `gmp_app_id → package`
 
 Only one combination was observed: app-side measurement `196007`, gms `264531`. The other apps in the capture used different bundled SDKs (`sdkVersion bundled with app, dynamiteVersion: 133005, 220` for one, `161000, 220` for CFA Play), and **all of them printed the same `Logging event:` format** through the shared gms service. That's encouraging, but it isn't evidence across Firebase SDK releases. The parser is versioned, and every unrecognised `Logging event` variant becomes a diagnostic.
 
+### 2.7 Learned while running the Milestone 1 agent (2026-12-03)
+
+* **Work profile:** the device runs a second Play services process for the work profile (uid `1010248`, user 10). The `-v uid` column tells them apart (numeric uid ÷ 100000 = Android user; `u0_a2` = user 0). In the M0 fixture, one of the two Play Store events came from user 10. The agent keeps only events from the user it launched the app as (user 0) and records the others as `other_profile_event` diagnostics.
+* **`logcat -T <epoch>.<ms>` works on this device** and is added to the collector command: the start time on start, the last stored line's time on resume. Without it, logcat replays its ring buffer into a new session. Lines at exactly the resume millisecond are printed again and are de-duplicated by raw text.
+* **A real USB unplug** makes `adb logcat` exit with code 255. On reconnect, `adb devices` shows a new `transport_id`, and the agent resumed from the last line with 2 duplicates dropped. Lines the device logged while unplugged are recovered from its ring buffer.
+* **A relaunch while the phone is locked** gets the activity paused within ~36 ms (`Screen exposed for less than 1000 ms. Event not sent.`), and the app's startup events (`startup`, `appstate`, …) were not logged. Relaunch with the screen on.
+* **Upload batch dumps were not observed for CFA Play.** An upload was scheduled for 12:15:24 (`Upload scheduled in approximately ms: 306114`) but had not run by 12:29, about 14 minutes later, with the phone idle. Without debug mode, typed values may take much longer than the scheduled time. The type-upgrade logic (match on app, name and `timestamp_millis` within ±2 s) is therefore **unverified on a real matching pair**; the ±2 s tolerance is an assumption.
+
 ---
 
 ## 3. iOS findings
@@ -146,7 +155,7 @@ Dec  3 11:26:19.021656 CFAPlay(UnityFramework)[38763] <Debug>: 12.12.0 - [Fireba
 | `I-ACS023087` | User property set |
 | `I-ACS023039` / `I-ACS023044` | Batch sent / upload response (204) |
 
-* **The TestFlight build was already in Firebase debug mode** (`I-ACS023073` on every event, `_dbg = 1`). Debug mode persists until `-FIRDebugDisabled`, so it was likely enabled on an earlier launch. This spike did not change it. Its events were already reaching the production property's DebugView before the spike.
+* **The TestFlight build was already in Firebase debug mode** (`I-ACS023073` on every event, `_dbg = 1`). This spike did not change it. Its events were already reaching the production property's DebugView before the spike. (§3.3: on this build, `-FIRDebugDisabled` turns it off only for the launch it is passed to.)
 * 16 events were captured and parsed (10 distinct names), plus the SDK's `Event logged` record linked to each one.
 
 ### 3.2 iOS format and its limitations
@@ -156,19 +165,60 @@ Dec  3 11:26:19.021656 CFAPlay(UnityFramework)[38763] <Debug>: 12.12.0 - [Fireba
 * **Keys are printed sorted alphabetically**, which is NSDictionary behaviour, not the app's order.
 * Empty values print as `component = ;`.
 * No nested `items` was observed (same reason as Android).
-* The full syslog is **very noisy**: about 2.1M lines in ~4 minutes, roughly 9k lines/s. The agent must filter. `idevicesyslog -p CFAPlay -m FirebaseAnalytics` connected fine, but it was **not verified** that `-m` keeps continuation lines, because the app was idle during that test. The process name (`CFAPlay`) is not the bundle ID and must be mapped.
+* The full syslog is **very noisy**: about 2.1M lines in ~4 minutes, roughly 9k lines/s (1.7M lines in the ~3-minute §3.3 Q4 test). Filter with `-m FirebaseAnalytics` (§3.3, Q4), **not** with `-p`.
 * CFA Play passes a **`user_id` parameter** (a UUID) on most events. It is redacted in fixtures, and it should be on the default redaction list.
+* Each `idevicesyslog` connection stamps records itself: the same record seen by two concurrent connections differs in the microseconds of its header time (e.g. `.039849` vs `.039841`). Don't use the timestamp as a cross-connection identity.
+* Rejections are visible on iOS too, at Error level and **even without debug mode**: `[FirebaseAnalytics][I-ACS013002] Event name must contain only letters, numbers, or underscores: age-requested`.
 
-### 3.3 iOS open items
+### 3.3 iOS open items: answered (Milestone 1 follow-up, 2026-12-03)
 
-1. **Enabling debug mode for an installed app without Xcode.** The candidate command is `xcrun devicectl device process launch --terminate-existing --device <id> <bundle-id> -FIRDebugEnabled`. It is **blocked here** because Developer Mode is disabled on the iPhone, and that blocks `devicectl device info apps` and `process launch`. It's also unknown whether `devicectl` will launch a **TestFlight (distribution-signed)** app with arguments. To test it: enable Developer Mode (Settings → Privacy & Security, needs a restart), then try the launch command.
-2. **Whether `Logging event` lines appear without debug mode.** On iOS, `-FIRDebugEnabled` also raises the Firebase logger level, so a build *not* in debug mode may print nothing at Debug level. This can't be tested without changing the app's debug-mode state, which needs item 1.
-3. **Xcode 16.2 is older than iOS 27.2.1.** `devicectl` sees the phone, but features that need a newer developer disk image may fail. `xcode-select` also needs to point at Xcode, or the agent should set `DEVELOPER_DIR`.
-4. **Bundle ID ↔ process name** mapping (`CFAPlay`) needs `devicectl device info apps` (Developer Mode) or `ideviceinstaller`.
+Developer Mode was enabled on the iPhone for these tests. Every `xcrun` call was prefixed with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. Xcode 16.2 / devicectl 397.28 **did work** with iOS 27.2.1: `device info details` reports `developerModeStatus: enabled`, `ddiServicesAvailable: true`, `tunnelState: connected`. Raw syslogs stayed in a temporary folder; only redacted extracts are in `fixtures/ios/`.
 
-**Guided manual setup for the first iOS release, as a fallback:** the user adds `-FIRDebugEnabled` to the Xcode scheme or uses a build that's already in debug mode, and the agent streams via `idevicesyslog` and parses `I-ACS023051` records.
+**Q1. Does `devicectl device info apps` list the app? How does it map to `CFAPlay`?** Yes.
 
----
+```bash
+xcrun devicectl device info apps --device D407ED50-…          # lists CFA Play only among 4 "developer" apps
+xcrun devicectl device info apps --device D407ED50-… --include-all-apps   # 139 apps, both CFA Plays
+xcrun devicectl device info processes --device D407ED50-…     # pid -> executable path
+```
+
+| Name | Bundle ID | Version (build) | `builtByDeveloper` (as devicectl reports it) | Bundle path |
+|---|---|---|---|---|
+| CFA Play | `com.tactic.cfaplaypilot` | 2027.0.0 (423) | true | `…/381F6D77-…/CFAPlay.app/` |
+| CFA Play | `com.cfahome.play` | 2026.6.1 (422) | false | `…/F38EA894-…/CFAPlay.app/` |
+
+The default listing only shows the TestFlight build; the App Store build needs `--include-all-apps`. **Both apps' executable is `CFAPlay`**, so both log as `CFAPlay(UnityFramework)[pid]`, and at one point both were running (pids 845 and 867). **The process name does not identify the app.** The reliable mapping is pid → `executable` URL from `device info processes` → the app container in `device info apps` → bundle ID. `devicectl device process launch` also returns the new pid and executable path in its JSON output, which identifies the launched process directly.
+
+**Q2. Does `process launch --terminate-existing … -FIRDebugEnabled` work for a TestFlight (distribution) build? And `-FIRDebugDisabled`?**
+
+* As written in the Milestone 0 version of this section, it **fails before reaching the device**: devicectl parses `-FIRDebugEnabled` as its own options and exits with `Error: Missing value for '-l <path>'`.
+* With a `--` separator it **works**: `xcrun devicectl device process launch --terminate-existing --device <id> com.tactic.cfaplaypilot -- -FIRDebugEnabled` → rc 0, `Launched application with com.tactic.cfaplaypilot bundle identifier.` devicectl passes the `--` through, so the app's argv is `["--", "-FIRDebugEnabled"]`. The SDK still honours the flag: within ~1 s the new pid logs `[I-ACS023009] Debug logging enabled`, and each event gets `[I-ACS023073] Debug mode is enabled. Marking event as debug and real-time.`
+* `-- -FIRDebugDisabled` **also launches**, and that launch has debug mode off (`I-ACS023008 To enable debug logging set … -FIRAnalyticsDebugEnabled`, no Debug-level records). **But it does not persist on this build** (Firebase iOS SDK 12.12.0): the next plain launch (no arguments) is back in debug mode. The app's preferences (read with `devicectl device copy from --domain-type appDataContainer`) show why, as far as the stored keys go:
+
+  | After | `/google/measurement/debug_mode` | `/google/firebase/debug_mode` | Debug mode on that launch |
+  |---|---|---|---|
+  | `-FIRDebugDisabled` launch | removed | **True** | off |
+  | plain launch | True | True | **on** |
+  | `-FIRDebugEnabled` launch (restore) | True | True | on |
+
+  The Analytics key is cleared, but the FirebaseCore key stays True and the next plain launch turns Analytics debug mode back on. Whether that is SDK behaviour or something this app does was not determined. Either way, **the agent cannot rely on `-FIRDebugDisabled` to turn debug mode off persistently**; it can only promise "off for this launch".
+* Also tried, once: `-- -FIRDebugDisabled -FIRAnalyticsDebugEnabled` (the SDK's own hint for "debug logging" without debug mode). It produced **no** Debug-level records. Debug logging without debug mode is therefore not available, at least in that combination.
+
+**Q3. Without debug mode, do `[I-ACS023051] Logging event` records still reach idevicesyslog?** **No.** On the `-FIRDebugDisabled` launches (pids 972 and 986) the app ran its startup flow (the Error-level `age-requested` rejection was printed), but the SDK printed **only Notice and Error records**: zero `I-ACS023051`, zero `I-ACS023072`, zero Debug-level records of any kind. The plain launches before and after printed the full startup sequence (`startup`, `screen_view`, `activity_start`, `error`). **iOS capture therefore depends on debug mode**, unlike Android, where verbose log tags alone are enough. On a production build that means `debug_mode` events go to the production GA4 property.
+
+*Debug state:* the app was in debug mode before the test. Per the user's choice it was **restored**: it was relaunched with `-FIRDebugEnabled`, and both persisted keys were verified True, as was `Debug mode is enabled` on the next events. **The TestFlight app was left in Firebase debug mode.**
+
+**Q4. Does `idevicesyslog -p CFAPlay -m FirebaseAnalytics` keep continuation lines?** It keeps **nothing**: with `-p CFAPlay` (alone or combined with `-m`), idevicesyslog 1.4.0 printed **no records from the app at all**, in four separate runs, including one with no other relay client connected and one while the user played Cowz World. `-m FirebaseAnalytics` alone does keep them: during that hands-on test it produced 47 `Logging event` records and 188 multi-line records whose header and all 2,250 continuation lines are identical to the unfiltered capture (timestamps aside, see §3.2), with no other records leaking in. A spot test of `-p "CFAPlay(UnityFramework)"` returned lines from other libraries of an exiting CFAPlay process, but none from the relaunched one; `-p` behaviour was not investigated further.
+
+**Recommended iOS capture command (for Milestone 5):**
+
+```bash
+idevicesyslog -u <udid> --no-colors -m FirebaseAnalytics
+```
+
+Attribute records to an app by **pid**, using `devicectl` (pid → executable → bundle ID), never by process name.
+
+**Guided setup for the first iOS release:** (1) Developer Mode on; (2) the agent launches the app with `devicectl … -- -FIRDebugEnabled`, which enables debug mode persistently (verified); (3) capture with `-m FirebaseAnalytics`; (4) tell the user plainly that this sends `debug_mode` events to the app's GA4 property, and that the agent can turn it off only per launch (`-- -FIRDebugDisabled`), not permanently, on SDK 12.12.0. Without Developer Mode, the agent can still stream, but only from an app that is already in debug mode.
 
 ## 4. Answers to the spike questions
 
@@ -177,9 +227,9 @@ Dec  3 11:26:19.021656 CFAPlay(UnityFramework)[38763] <Debug>: 12.12.0 - [Fireba
 | Which records contain event names and params? | `FA-SVC` `Logging event:` (real time); upload `batch {}` dumps (typed) | `[FirebaseAnalytics][I-ACS023051] Logging event:` (+ `I-ACS023072` final params) |
 | Are nested `items` parseable? | **Unknown.** No ecommerce events in the test app | **Unknown.** Same |
 | Are types recoverable? | **No** from real-time lines; **yes** from upload dumps (immediate only in debug mode) | **No** |
-| Can events be correlated across lines? | Yes. Per (gms pid, tid) context lines, plus the `gmp_app_id → package` map. 28/28 correct on the fixture | Yes. The header and continuation block are contiguous; `I-ACS023072` links by pid + event name |
+| Can events be correlated across lines? | Yes. Per (gms pid, tid) context lines, plus the `gmp_app_id → package` map. 28/28 correct on the fixture | Yes. The header and continuation block are contiguous; `I-ACS023072` links by pid + event name. App identity needs pid → bundle via `devicectl` (two apps share `CFAPlay`) |
 | What changes across SDK versions? | One combination observed; multiple bundled SDKs shared the same format via gms | One version (12.12.0) observed |
-| Viable iOS capture tooling? | n/a | `idevicesyslog` (libimobiledevice) over USB: **proven**. `devicectl` launch-with-args: **blocked pending Developer Mode** |
+| Viable iOS capture tooling? | n/a | `idevicesyslog -m FirebaseAnalytics` (libimobiledevice 1.4.0): **proven**, continuation lines intact. `-p CFAPlay`: **does not work**. `devicectl … process launch … -- -FIRDebugEnabled`: **works on TestFlight** with Developer Mode. Debug mode is **required** for events to appear |
 
 ---
 
@@ -192,11 +242,14 @@ All fixtures are real captures, redacted with [`scripts/redact-fixture.ts`](../s
 | `fixtures/android/cfa-play-2026.6.1_fa_threadtime-year-zone-uid.log` | 582 lines, **recommended format**. 26 CFA Play events, 2 Play Store events, 1 upload batch, 1 rejected event |
 | `fixtures/android/cfa-play-2026.6.1_fa_time.log` | The same session in the documented `-v time` format |
 | `fixtures/ios/cfa-play-testflight-build423_firebase_idevicesyslog.log` | 1031 lines, 16 events with continuation blocks |
-| `spike/android/parse-firebase-logcat.ts` | Android parser: 3 logcat formats, attribution, Bundle splitter, batch dumps, rejections, diagnostics |
-| `spike/ios/parse-firebase-syslog.ts` | iOS parser: header + continuation blocks, debug-mode detection, `Event logged` linkage |
-| `spike/**/*.test.ts` | 17 tests (`node --test "spike/**/*.test.ts"`), all passing |
+| `fixtures/ios/cfa-play-testflight-build423_idevicesyslog-m-FirebaseAnalytics.log` | §3.3 Q4: output of `-m FirebaseAnalytics` while the app was used. 47 events, 1 rejection |
+| `fixtures/ios/cfa-play-testflight-build423_debug-disabled-then-plain-launch.log` | §3.3 Q2/Q3: a `-FIRDebugDisabled` launch (no events, 1 rejection) then a plain launch (debug mode back on) |
+| `fixtures/android/cfa-play-2026.6.1_agent-session_threadtime-year-zone-uid.log` | Milestone 1: raw records of a live agent session. 22 CFA Play events, 1 rejection |
+| `packages/event-engine/src/android/` | Android parser (was `spike/android/`), now incremental: 3 logcat formats, attribution, Bundle splitter, batch dumps, rejections, diagnostics |
+| `packages/event-engine/src/ios/syslog-parser.ts` | iOS parser (was `spike/ios/`): header + continuation blocks, debug-mode detection, `Event logged` linkage, and since 0.2.0 `I-ACS013002` rejections and per-launch debug-logging state |
+| `packages/*/test/*.test.ts` | Vitest; the 17 spike tests are unchanged apart from imports |
 
-The parsers are spike code: dependency-free and not type-checked by `tsc` yet. They will move into `packages/event-engine` and `packages/capture-agent` in Milestone 1, with Vitest and a `tsc --noEmit` check.
+The `spike/` folder was removed in Milestone 1 after its code moved into `packages/` (it is in the baseline commit).
 
 ---
 

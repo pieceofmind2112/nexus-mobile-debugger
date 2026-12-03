@@ -1,0 +1,238 @@
+--------- beginning of main
+2026-12-03 12:08:16.586 -0600 u0_a2  8553  8621 V FA      : sdkVersion bundled with app, dynamiteVersion: 161000, 220
+2026-12-03 12:08:16.587 -0600 u0_a2  8553  8621 V FA      : App measurement collection enabled
+2026-12-03 12:08:16.587 -0600 u0_a2  8553  8621 V FA      : App measurement enabled for app package, google app id: com.chickfila.play, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:16.587 -0600 u0_a2  8553  8601 V FA      : onActivityCreated
+2026-12-03 12:08:16.587 -0600 u0_a2  8553  8621 I FA      : App measurement initialized, version: 196007
+2026-12-03 12:08:16.587 -0600 u0_a2  8553  8621 I FA      : To enable debug logging run: adb shell setprop log.tag.FA VERBOSE
+2026-12-03 12:08:16.587 -0600 u0_a2  8553  8621 I FA      : To enable faster debug mode event logging run:
+2026-12-03 12:08:16.587 -0600 u0_a2  8553  8621 I FA      :   adb shell setprop debug.firebase.analytics.app com.chickfila.play
+2026-12-03 12:08:16.587 -0600 u0_a2  8553  8621 D FA      : Debug-level message logging enabled
+2026-12-03 12:08:16.587 -0600 u0_a2  8553  8621 D FA      : TCF client enabled.
+2026-12-03 12:08:16.587 -0600 u0_a2  8553  8621 D FA      : Register tcfPrefChangeListener.
+2026-12-03 12:08:16.587 -0600 u0_a2  8553  8621 V FA      : Default prefs file: com.chickfila.play_preferences
+2026-12-03 12:08:16.588 -0600 u0_a2  8553  8621 D FA      : Handle tcf update.
+2026-12-03 12:08:16.588 -0600 u0_a2  8553  8621 V FA      : Tcf preferences read
+2026-12-03 12:08:16.592 -0600 u0_a2  8553  8621 D FA      : Resetting session stitching token to not null
+2026-12-03 12:08:16.595 -0600 u0_a2  8553  8621 V FA      : Connecting to remote service
+2026-12-03 12:08:16.599 -0600 u0_a2  8553  8621 V FA      : Connection attempt already in progress
+2026-12-03 12:08:16.600 -0600 u0_a2  8553  8621 V FA      : Connection attempt already in progress
+2026-12-03 12:08:16.697 -0600 u0_a2  8553  8621 V FA      : Activity resumed, time: 3263854
+2026-12-03 12:08:16.697 -0600 u0_a2  8553  8621 I FA      : Tag Manager is not found and thus will not be used
+2026-12-03 12:08:16.701 -0600 u0_a2  8553  8621 V FA      : Connection attempt already in progress
+2026-12-03 12:08:16.701 -0600 u0_a2  8553  8621 V FA      : Connection attempt already in progress
+2026-12-03 12:08:16.732 -0600 u0_a2  8553  8621 D FA      : Connected to remote service
+2026-12-03 12:08:16.733 -0600 u0_a2  8553  8621 V FA      : Processing queued up service tasks: 5
+2026-12-03 12:08:16.740 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:16.745 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:16.745 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:16.745 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:16.745 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=auto,name=screen_view(_vs),params=Bundle[{ga_event_origin(_o)=auto, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905916}]
+2026-12-03 12:08:16.748 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 427695
+2026-12-03 12:08:16.748 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 427695
+2026-12-03 12:08:16.748 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 3
+2026-12-03 12:08:17.430 -0600 u0_a2  8553  8621 V FA      : Screen exposed for less than 1000 ms. Event not sent. time: 733
+2026-12-03 12:08:17.430 -0600 u0_a2  8553  8621 V FA      : Activity paused, time: 3264587
+2026-12-03 12:08:17.529 -0600 u0_a2  8553  8621 V FA      : Activity resumed, time: 3264687
+2026-12-03 12:08:18.570 -0600 u0_a2  8553  8601 V FA      : Logging screen view with name, class: menu_featured, UnityPlayerActivity
+2026-12-03 12:08:18.575 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:18.576 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:18.576 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:18.576 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:18.577 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=startup,params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905916}]
+2026-12-03 12:08:18.579 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 425864
+2026-12-03 12:08:18.579 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 425864
+2026-12-03 12:08:18.580 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 3
+2026-12-03 12:08:18.583 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:18.583 -0600 u0_a2  8553  8621 V FA      : Recording user engagement, ms: 1041
+2026-12-03 12:08:18.583 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:18.584 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:18.584 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:18.585 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=screen_view(_vs),params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, engagement_time_msec(_et)=1041, ga_previous_class(_pc)=UnityPlayerActivity, ga_previous_id(_pi)=1946976456542905916, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905917, ga_screen(_sn)=menu_featured}]
+2026-12-03 12:08:18.588 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 425855
+2026-12-03 12:08:18.588 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 425855
+2026-12-03 12:08:18.588 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 3
+2026-12-03 12:08:18.590 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:18.590 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:18.590 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:18.590 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:18.591 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=activity_start,params=Bundle[{component=, module=, userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905917, ga_screen(_sn)=menu_featured, name=HomeLibrary, index=, content_type=}]
+2026-12-03 12:08:18.594 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 425849
+2026-12-03 12:08:18.594 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 425849
+2026-12-03 12:08:18.594 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 3
+2026-12-03 12:08:18.598 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:18.598 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:18.598 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:18.598 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=appstate,params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905917, ga_screen(_sn)=menu_featured, state=resumed}]
+2026-12-03 12:08:18.600 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:18.602 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 425841
+2026-12-03 12:08:18.602 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 425841
+2026-12-03 12:08:18.603 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 4
+2026-12-03 12:08:18.606 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:18.606 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:18.606 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:18.606 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:18.606 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=appstate,params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905917, ga_screen(_sn)=menu_featured, state=focus gained}]
+2026-12-03 12:08:18.608 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 425835
+2026-12-03 12:08:18.608 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 425835
+2026-12-03 12:08:18.608 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 2
+2026-12-03 12:08:18.611 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:18.611 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:18.611 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:18.611 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:18.612 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=appstate,params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905917, ga_screen(_sn)=menu_featured, state=focus lost}]
+2026-12-03 12:08:18.614 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 425829
+2026-12-03 12:08:18.614 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 425829
+2026-12-03 12:08:18.614 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 2
+2026-12-03 12:08:18.616 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:18.616 -0600 u0_a2  8553  8621 E FA      : Name must consist of letters, digits or _ (underscores). Type, name: event, age-requested
+2026-12-03 12:08:18.616 -0600 u0_a2  8553  8621 E FA      : Invalid public event name. Event will not be logged (FE): age-requested
+2026-12-03 12:08:18.616 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:18.618 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:18.618 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:18.619 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=appstate,params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905917, ga_screen(_sn)=menu_featured, state=focus gained}]
+2026-12-03 12:08:18.621 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 425822
+2026-12-03 12:08:18.621 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 425822
+2026-12-03 12:08:18.621 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 2
+2026-12-03 12:08:18.626 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:18.626 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:18.626 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:18.626 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:18.627 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=auto,name=error(_err),params=Bundle[{ga_event_origin(_o)=auto, ga_error_length(_el)=13, ga_error_value(_ev)=age-requested, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905917, ga_screen(_sn)=menu_featured, ga_error(_err)=2}]
+2026-12-03 12:08:18.629 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 425814
+2026-12-03 12:08:18.629 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 425814
+2026-12-03 12:08:18.629 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 2
+2026-12-03 12:08:19.518 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:19.519 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:19.519 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:19.520 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:19.520 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=cdn_files_parsed,params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905917, ga_screen(_sn)=menu_featured, time=0.938}]
+2026-12-03 12:08:19.522 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 424921
+2026-12-03 12:08:19.522 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 424921
+2026-12-03 12:08:19.522 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 3
+2026-12-03 12:08:22.211 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:22.212 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:22.212 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:22.212 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:22.213 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=element_click,params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905917, ga_screen(_sn)=menu_featured, name=cowz_world, category=utility_nav}]
+2026-12-03 12:08:22.215 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 422228
+2026-12-03 12:08:22.215 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 422228
+2026-12-03 12:08:22.215 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 3
+2026-12-03 12:08:22.394 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:22.394 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:22.394 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:22.394 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:22.395 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=activity_end,params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905917, ga_screen(_sn)=menu_featured, name=HomeLibrary, time=4.0173420906066895}]
+2026-12-03 12:08:22.397 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 422046
+2026-12-03 12:08:22.397 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 422046
+2026-12-03 12:08:22.397 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 3
+2026-12-03 12:08:22.402 -0600 u0_a2  8553  8601 V FA      : Logging screen view with name, class: cowz_world_loader, UnityPlayerActivity
+2026-12-03 12:08:22.410 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:22.410 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:22.410 -0600 u0_a2  8553  8621 V FA      : Recording user engagement, ms: 3832
+2026-12-03 12:08:22.410 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:22.410 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:22.411 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=screen_view(_vs),params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, engagement_time_msec(_et)=3832, ga_previous_class(_pc)=UnityPlayerActivity, ga_previous_id(_pi)=1946976456542905917, ga_previous_screen(_pn)=menu_featured, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905918, ga_screen(_sn)=cowz_world_loader}]
+2026-12-03 12:08:22.413 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 422030
+2026-12-03 12:08:22.413 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 422030
+2026-12-03 12:08:22.413 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 2
+2026-12-03 12:08:24.148 -0600 u0_a2  8553  8601 V FA      : Logging screen view with name, class: cowz_world_start_up, UnityPlayerActivity
+2026-12-03 12:08:24.153 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:24.153 -0600 u0_a2  8553  8621 V FA      : Recording user engagement, ms: 1746
+2026-12-03 12:08:24.153 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:24.154 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:24.154 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:24.154 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=screen_view(_vs),params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, engagement_time_msec(_et)=1746, ga_previous_class(_pc)=UnityPlayerActivity, ga_previous_id(_pi)=1946976456542905918, ga_previous_screen(_pn)=cowz_world_loader, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905919, ga_screen(_sn)=cowz_world_start_up}]
+2026-12-03 12:08:24.156 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 420287
+2026-12-03 12:08:24.156 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 420287
+2026-12-03 12:08:24.156 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 2
+2026-12-03 12:08:24.300 -0600 u0_a2  8553  8601 V FA      : Logging screen view with name, class: cowz_world_loader, UnityPlayerActivity
+2026-12-03 12:08:24.306 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:24.306 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:24.306 -0600 u0_a2  8553  8621 V FA      : Screen exposed for less than 1000 ms. Event not sent. time: 152
+2026-12-03 12:08:24.306 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:24.306 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:24.307 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=screen_view(_vs),params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, engagement_time_msec(_et)=152, ga_previous_class(_pc)=UnityPlayerActivity, ga_previous_id(_pi)=1946976456542905919, ga_previous_screen(_pn)=cowz_world_start_up, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905920, ga_screen(_sn)=cowz_world_loader}]
+2026-12-03 12:08:24.309 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 420134
+2026-12-03 12:08:24.309 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 420134
+2026-12-03 12:08:24.309 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 2
+2026-12-03 12:08:25.206 -0600 u0_a2  8553  8601 V FA      : Logging screen view with name, class: build_only_holiday, UnityPlayerActivity
+2026-12-03 12:08:25.214 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:25.215 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:25.215 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:25.215 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:25.215 -0600 u0_a2  8553  8621 V FA      : Recording user engagement, ms: 1058
+2026-12-03 12:08:25.215 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=screen_view(_vs),params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, engagement_time_msec(_et)=906, ga_previous_class(_pc)=UnityPlayerActivity, ga_previous_id(_pi)=1946976456542905920, ga_previous_screen(_pn)=cowz_world_loader, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905921, ga_screen(_sn)=build_only_holiday}]
+2026-12-03 12:08:25.218 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 419225
+2026-12-03 12:08:25.218 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 419225
+2026-12-03 12:08:25.218 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 3
+2026-12-03 12:08:25.221 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:25.222 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:25.222 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:25.222 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:25.223 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=activity_start,params=Bundle[{component=, module=, userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905921, ga_screen(_sn)=build_only_holiday, name=BuildOnly_holiday, index=, content_type=}]
+2026-12-03 12:08:25.228 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 419215
+2026-12-03 12:08:25.229 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 419215
+2026-12-03 12:08:25.229 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 6
+2026-12-03 12:08:30.227 -0600 u0_a2  8553  8621 V FA      : Inactivity, disconnecting from the service
+2026-12-03 12:08:36.055 -0600 u0_a2  8553  8621 V FA      : Connecting to remote service
+2026-12-03 12:08:36.064 -0600 u0_a2  8553  8621 D FA      : Connected to remote service
+2026-12-03 12:08:36.064 -0600 u0_a2  8553  8621 V FA      : Processing queued up service tasks: 1
+2026-12-03 12:08:36.070 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:36.070 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:36.071 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:36.071 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:36.072 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=cowz_world_start,params=Bundle[{number_of_players=1, userDeviceCategory=mobile, entry_point=utility nav, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905921, ga_screen(_sn)=build_only_holiday, timestamp=1/1/0001 12:00:00 AM +00:00, event_count=1, first_time_user=False, session_id=00000000-0000-4000-8000-000000000001}]
+2026-12-03 12:08:36.087 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 408356
+2026-12-03 12:08:36.087 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 408356
+2026-12-03 12:08:36.087 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 16
+2026-12-03 12:08:41.071 -0600 u0_a2  8553  8621 V FA      : Inactivity, disconnecting from the service
+2026-12-03 12:08:41.412 -0600 u0_a2  8553  8621 V FA      : Connecting to remote service
+2026-12-03 12:08:41.416 -0600 u0_a2  8553  8621 D FA      : Connected to remote service
+2026-12-03 12:08:41.416 -0600 u0_a2  8553  8621 V FA      : Processing queued up service tasks: 1
+2026-12-03 12:08:41.419 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:41.419 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:41.420 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:41.420 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:41.420 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=cowz_world_character_select,params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905921, ga_screen(_sn)=build_only_holiday, timestamp=1/1/0001 12:00:00 AM +00:00, event_count=1, first_time_user=False, character=Daisy, session_id=00000000-0000-4000-8000-000000000001}]
+2026-12-03 12:08:41.424 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 403019
+2026-12-03 12:08:41.424 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 403019
+2026-12-03 12:08:41.424 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 4
+2026-12-03 12:08:46.420 -0600 u0_a2  8553  8621 V FA      : Inactivity, disconnecting from the service
+2026-12-03 12:08:49.632 -0600 u0_a2  8553  8621 V FA      : Connecting to remote service
+2026-12-03 12:08:49.633 -0600 u0_a2  8553  8621 D FA      : Connected to remote service
+2026-12-03 12:08:49.634 -0600 u0_a2  8553  8621 V FA      : Processing queued up service tasks: 1
+2026-12-03 12:08:49.638 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:49.638 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:49.638 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:49.638 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:49.639 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=cowz_world_fast_travel,params=Bundle[{userDeviceCategory=mobile, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905921, ga_screen(_sn)=build_only_holiday, timestamp=1/1/0001 12:00:00 AM +00:00, event_count=1, first_time_user=False, session_id=00000000-0000-4000-8000-000000000001, location=Race Track}]
+2026-12-03 12:08:49.643 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 394800
+2026-12-03 12:08:49.643 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 394800
+2026-12-03 12:08:49.643 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 4
+2026-12-03 12:08:54.639 -0600 u0_a2  8553  8621 V FA      : Inactivity, disconnecting from the service
+2026-12-03 12:08:55.513 -0600 u0_a2  8553  8621 V FA      : Connecting to remote service
+2026-12-03 12:08:55.515 -0600 u0_a2  8553  8621 D FA      : Connected to remote service
+2026-12-03 12:08:55.515 -0600 u0_a2  8553  8621 V FA      : Processing queued up service tasks: 1
+2026-12-03 12:08:55.518 -0600 u0_a2  8553  8621 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:08:55.518 -0600 10248  3712  7798 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:08:55.518 -0600 10248  3712  7798 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:08:55.518 -0600 10248  3712  7798 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:08:55.519 -0600 10248  3712  7798 V FA-SVC  : Logging event: origin=app,name=cowz_world_activity_start,params=Bundle[{golden_acorns_found=False, activity_name=Kart Racing, activity_type=Racing Activities, userDeviceCategory=mobile, vehicle_selection=Circus Burger Truck, entry_point=utility nav, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905921, ga_screen(_sn)=build_only_holiday, timestamp=1/1/0001 12:00:00 AM +00:00, event_count=1, first_time_user=False, session_id=00000000-0000-4000-8000-000000000001}]
+2026-12-03 12:08:55.524 -0600 10248  3712  7798 V FA-SVC  : Upload scheduled in approximately ms: 388919
+2026-12-03 12:08:55.524 -0600 10248  3712  7798 V FA-SVC  : Scheduling upload, millis: 388919
+2026-12-03 12:08:55.524 -0600 10248  3712  7798 V FA-SVC  : Background event processing time, ms: 5
+2026-12-03 12:09:00.519 -0600 u0_a2  8553  8621 V FA      : Inactivity, disconnecting from the service
+2026-12-03 12:10:18.299 -0600 u0_a2  8553  9538 V FA      : Connecting to remote service
+2026-12-03 12:10:18.309 -0600 u0_a2  8553  9538 D FA      : Connected to remote service
+2026-12-03 12:10:18.309 -0600 u0_a2  8553  9538 V FA      : Processing queued up service tasks: 1
+2026-12-03 12:10:18.313 -0600 u0_a2  8553  9538 V FA      : Logging telemetry for logEvent from database
+2026-12-03 12:10:18.313 -0600 10248  3712  9540 V FA-SVC  : Populate EES config from database on cache miss. appId: com.chickfila.play
+2026-12-03 12:10:18.313 -0600 10248  3712  9540 V FA-SVC  : Parsed config. version, gmp_app_id: 1792583837685701, 1:000000000001:android:0000000000000001
+2026-12-03 12:10:18.314 -0600 10248  3712  9540 V FA-SVC  : EES not loaded for: com.chickfila.play
+2026-12-03 12:10:18.315 -0600 10248  3712  9540 V FA-SVC  : Logging event: origin=app,name=cowz_world_activity_complete,params=Bundle[{golden_acorns_found=True, activity_name=Kart Racing, activity_type=Racing Activities, userDeviceCategory=mobile, vehicle_selection=Circus Burger Truck, entry_point=utility nav, ga_event_origin(_o)=app, ga_screen_class(_sc)=UnityPlayerActivity, ga_screen_id(_si)=1946976456542905921, ga_screen(_sn)=build_only_holiday, time=0, timestamp=1/1/0001 12:00:00 AM +00:00, event_count=1, first_time_user=False, session_id=00000000-0000-4000-8000-000000000001}]
+2026-12-03 12:10:18.327 -0600 10248  3712  9540 V FA-SVC  : dsid successfully retrieved, isEmpty: com.chickfila.play, false
+2026-12-03 12:10:18.329 -0600 10248  3712  9540 V FA-SVC  : Upload scheduled in approximately ms: 306114
+2026-12-03 12:10:18.329 -0600 10248  3712  9540 V FA-SVC  : Scheduling upload, millis: 306114
+2026-12-03 12:10:18.329 -0600 10248  3712  9540 V FA-SVC  : Background event processing time, ms: 15
+2026-12-03 12:10:23.314 -0600 u0_a2  8553  9538 V FA      : Inactivity, disconnecting from the service

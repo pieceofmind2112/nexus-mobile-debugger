@@ -1,15 +1,15 @@
 /**
  * Prints what the spike parser extracts from a captured logcat file.
- * Usage: node spike/android/run.ts <logfile> [packageName] [--json]
+ * Usage: pnpm parse:android <logfile> [packageName] [--json]
  */
 import { readFileSync } from "node:fs";
-import { parseFirebaseLogcat } from "./parse-firebase-logcat.ts";
+import { parseFirebaseLogcat } from "../android/parse-text.ts";
 
 const args = process.argv.slice(2);
 const json = args.includes("--json");
 const [file, pkg] = args.filter((a) => a !== "--json");
 if (!file) {
-  console.error("usage: node spike/android/run.ts <logfile> [packageName] [--json]");
+  console.error("usage: pnpm parse:android <logfile> [packageName] [--json]");
   process.exit(2);
 }
 
@@ -35,5 +35,5 @@ if (result.rejected.length) {
 const diag = result.diagnostics.filter((d) => d.code !== "unrecognised_line");
 if (diag.length) {
   console.log("\ndiagnostics:");
-  for (const d of diag) console.log(`  line ${d.lineNo}: ${d.code} ${d.message}`);
+  for (const d of diag) console.log(`  lines ${d.rawIds.join(",")}: ${d.code} ${d.message}`);
 }

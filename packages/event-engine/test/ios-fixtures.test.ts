@@ -1,11 +1,11 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { parseFirebaseSyslog } from "./parse-firebase-syslog.ts";
+import { parseFirebaseSyslog } from "../src/index.ts";
 
 const FIXTURE = readFileSync(
-  fileURLToPath(new URL("../../fixtures/ios/cfa-play-testflight-build423_firebase_idevicesyslog.log", import.meta.url)),
+  fileURLToPath(new URL("../../../fixtures/ios/cfa-play-testflight-build423_firebase_idevicesyslog.log", import.meta.url)),
   "utf8",
 );
 

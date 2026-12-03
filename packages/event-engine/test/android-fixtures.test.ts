@@ -1,11 +1,11 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { parseBundleBody, parseFirebaseLogcat, parseLogcatLine } from "./parse-firebase-logcat.ts";
+import { parseBundleBody, parseFirebaseLogcat, parseLogcatLine } from "../src/index.ts";
 
 const fixture = (name: string) =>
-  readFileSync(fileURLToPath(new URL(`../../fixtures/android/${name}`, import.meta.url)), "utf8");
+  readFileSync(fileURLToPath(new URL(`../../../fixtures/android/${name}`, import.meta.url)), "utf8");
 
 const YZU = fixture("cfa-play-2026.6.1_fa_threadtime-year-zone-uid.log");
 const TIME = fixture("cfa-play-2026.6.1_fa_time.log");

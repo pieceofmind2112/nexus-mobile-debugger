@@ -1,0 +1,81 @@
+/**
+ * Agent entry point: `pnpm agent` (or `node packages/capture-agent/src/main.ts`).
+ *
+ * Env:
+ *   GA4MD_DATA_DIR   data directory (default ~/.ga4-mobile-debugger)
+ *   GA4MD_PORT       port (default 4173); the host is always 127.0.0.1
+ *   GA4MD_ADB        explicit adb path
+ *   GA4MD_ALLOWED_ORIGINS  extra comma-separated browser origins
+ */
+import { randomBytes } from "node:crypto";
+import { chmodSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { AdbCli } from "./adb/adb.ts";
+import { openDatabase } from "./db/database.ts";
+import { Repository } from "./db/repository.ts";
+import { buildServer } from "./server/app.ts";
+import { CaptureManager } from "./services/capture-manager.ts";
+
+const HOST = "127.0.0.1";
+const port = Number(process.env.GA4MD_PORT ?? 4173);
+const dataDir = process.env.GA4MD_DATA_DIR ?? join(homedir(), ".ga4-mobile-debugger");
+const dbPath = join(dataDir, "agent.sqlite");
+const tokenPath = join(dataDir, "agent-token");
+
+const log = (msg: string) => console.log(`[agent ${new Date().toISOString()}] ${msg}`);
+
+const db = openDatabase(dbPath);
+const repo = new Repository(db);
+const makeAdb = (path: string) => new AdbCli(path);
+const manager = new CaptureManager({ makeAdb, repo, log });
+manager.recoverOrphans();
+
+const token = randomBytes(32).toString("base64url");
+writeFileSync(tokenPath, token + "\n", { mode: 0o600 });
+chmodSync(tokenPath, 0o600);
+
+const app = buildServer({
+  manager,
+  repo,
+  makeAdb,
+  token,
+  host: HOST,
+  port,
+  extraOrigins: (process.env.GA4MD_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+});
+
+let shuttingDown = false;
+async function shutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  log(`${signal}: stopping captures and restoring device log tags…`);
+  const force = setTimeout(() => {
+    log("shutdown timed out; killing collectors");
+    manager.killAllNow();
+    process.exit(1);
+  }, 20_000);
+  try {
+    const reports = await manager.stopAll("agent_shutdown");
+    for (const r of reports) log(`session ${r.sessionId}: ${r.status}, log tags restored: ${r.logTags.restored}${r.debugMode.warning ? `, ${r.debugMode.warning}` : ""}`);
+    await app.close();
+    db.close();
+  } finally {
+    clearTimeout(force);
+  }
+  process.exit(0);
+}
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGHUP", () => void shutdown("SIGHUP"));
+// Last resort: never leave an orphaned `adb logcat` behind.
+process.on("exit", () => manager.killAllNow());
+process.on("uncaughtException", (e) => {
+  log(`uncaught exception: ${e.stack ?? e.message}`);
+  void shutdown("uncaughtException");
+});
+
+await app.listen({ host: HOST, port });
+log(`listening on http://${HOST}:${port} (loopback only)`);
+log(`database: ${dbPath}`);
+log(`API token written to ${tokenPath} (send as "Authorization: Bearer <token>")`);

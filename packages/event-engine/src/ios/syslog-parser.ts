@@ -12,7 +12,7 @@
  * value containing ";" or a newline would be ambiguous.
  */
 
-export const IOS_PARSER_VERSION = "0.1.0-spike";
+export const IOS_PARSER_VERSION = "0.2.0";
 
 const HEADER =
   /^([A-Z][a-z]{2} +\d+ \d{2}:\d{2}:\d{2}\.\d+) (\S+?)(?:\(([^)]*)\))?\[(\d+)\] <(\w+)>: (\S+) - \[(Firebase\w*)\]\[(I-[A-Z]+\d+)\] (.*)$/;
@@ -103,11 +103,68 @@ function parseParams(rec: SyslogRecord, warnings: string[]): IosParam[] {
 
 const LOGGING = /^Logging event: origin, name, params: ([^,]+), (.+), \{$/;
 const LOGGED = /^Event logged\. Event name, event params: (.+), \{$/;
+// <Error> … [FirebaseAnalytics][I-ACS013002] Event name must contain only letters, numbers, or underscores: age-requested
+const REJECTED = /^Event name must contain only letters, numbers, or underscores: (.*)$/;
+// <Notice> … [I-ACS023008] To enable debug logging set the following application argument: -FIRAnalyticsDebugEnabled (…)
+// <Notice> … [I-ACS023008] To disable debug logging set the following application argument: -noFIRAnalyticsDebugEnabled (…)
+const DEBUG_HINT = /^To (enable|disable) debug logging set the following application argument: (\S+)/;
+
+export interface IosRejectedEvent {
+  eventName: string;
+  reason: string;
+  process: string;
+  pid: number;
+  timestamp: string;
+  rawLineNos: number[];
+}
+
+/**
+ * What one app launch (pid) said about its own Firebase logging, from the
+ * Notice-level records the SDK prints even when debug logging is off.
+ * `debugLogging: false` means Debug-level records, including every
+ * `Logging event`, will NOT appear for this process.
+ */
+export interface IosProcessState {
+  pid: number;
+  process: string;
+  sdkVersion: string;
+  debugLogging?: boolean;
+  /** The argument the SDK itself suggests to flip the state. */
+  hintArgument?: string;
+  rawLineNos: number[];
+}
 
 export function parseFirebaseSyslog(text: string) {
   const { records, orphanLines } = readRecords(text);
   const events: IosEvent[] = [];
+  const rejected: IosRejectedEvent[] = [];
+  const processes = new Map<number, IosProcessState>();
+  const proc = (rec: SyslogRecord) => {
+    let p = processes.get(rec.pid);
+    if (!p) processes.set(rec.pid, (p = { pid: rec.pid, process: rec.process, sdkVersion: rec.sdkVersion, rawLineNos: [] }));
+    return p;
+  };
   for (const rec of records) {
+    const hint = rec.messageCode === "I-ACS023008" ? DEBUG_HINT.exec(rec.message) : null;
+    if (hint) {
+      const p = proc(rec);
+      // "To enable debug logging…" is printed when it is off, and vice versa.
+      p.debugLogging = hint[1] === "disable";
+      p.hintArgument = hint[2];
+      p.rawLineNos.push(rec.lineNo);
+      continue;
+    }
+    if (rec.messageCode === "I-ACS023009" && rec.message === "Debug logging enabled") {
+      const p = proc(rec);
+      p.debugLogging = true;
+      p.rawLineNos.push(rec.lineNo);
+      continue;
+    }
+    const rej = rec.messageCode === "I-ACS013002" ? REJECTED.exec(rec.message) : null;
+    if (rej) {
+      rejected.push({ eventName: rej[1], reason: rec.message, process: rec.process, pid: rec.pid, timestamp: rec.timestamp, rawLineNos: [rec.lineNo] });
+      continue;
+    }
     let m = LOGGING.exec(rec.message);
     if (rec.messageCode === "I-ACS023051" && m) {
       const warnings: string[] = [];
@@ -142,5 +199,5 @@ export function parseFirebaseSyslog(text: string) {
       }
     }
   }
-  return { parserVersion: IOS_PARSER_VERSION, events, records: records.length, orphanLines };
+  return { parserVersion: IOS_PARSER_VERSION, events, rejected, processes: [...processes.values()], records: records.length, orphanLines };
 }
