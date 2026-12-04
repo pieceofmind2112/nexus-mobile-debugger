@@ -122,7 +122,7 @@ describe("nexus-mobile doctor (preflight)", () => {
     const before = readFileSync(db);
     const c = byId(await doctor({ toolFallbacks: false, env: { PATH: "", NEXUS_MOBILE_DATA_DIR: dir, NEXUS_MOBILE_PORT: String(await freePort()), NEXUS_MOBILE_DEVELOPER_DIR: "/nonexistent" } }));
     expect(c.data_dir.status).toBe("warn");
-    expect(c.data_dir.detail).toContain("database schema v4; the next start backs it up to backups/ and migrates it to v7");
+    expect(c.data_dir.detail).toContain("database schema v4; the next start backs it up to backups/ and migrates it to v8");
     expect(c.data_dir.detail).toContain(`${dir} is 0755, agent.sqlite is 0644; the next start tightens these to 0700/0600`);
     expect(readFileSync(db).equals(before)).toBe(true);
     expect((statSync(db).mode & 0o777).toString(8)).toBe("644");
@@ -139,7 +139,7 @@ describe("nexus-mobile doctor (preflight)", () => {
     const d = new DatabaseSync(join(newer, "agent.sqlite"));
     d.exec("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL); INSERT INTO schema_migrations VALUES (99, 'future', 'x');");
     d.close();
-    expect(byId(await doctor({ toolFallbacks: false, env: env(newer) })).data_dir).toMatchObject({ status: "fail", detail: expect.stringContaining("schema v99 is newer than this agent (v7)") });
+    expect(byId(await doctor({ toolFallbacks: false, env: env(newer) })).data_dir).toMatchObject({ status: "fail", detail: expect.stringContaining("schema v99 is newer than this agent (v8)") });
   });
 });
 
@@ -198,10 +198,10 @@ describe("uninstall plan", () => {
     mkdirSync(join(root, "apps", "web", "dist"), { recursive: true });
     const data = scratch("data");
     const home = scratch("home");
-    const keep = uninstallPlan({ root, dataDirs: [data], home, deleteData: false });
+    const keep = uninstallPlan({ root, dataDir: data, home, deleteData: false });
     expect(keep.remove.map((r) => r.path)).toEqual([join(root, "apps", "web", "dist"), join(root, "node_modules")]);
     expect(keep.keep).toContainEqual({ path: data, what: "the data directory (sessions, rule sets, settings, logs, backups)", how: "nexus-mobile uninstall --yes --delete-data" });
-    const del = uninstallPlan({ root, dataDirs: [data], home, deleteData: true });
+    const del = uninstallPlan({ root, dataDir: data, home, deleteData: true });
     expect(del.remove.map((r) => r.path)).toContain(data);
   });
 

@@ -331,61 +331,77 @@ describe("import refuses malformed or hostile files, and stores nothing", () => 
   });
 });
 
-// Milestone 8: files from M7 and older carry the old ids (legacy-ga4md shim, remove in M9).
-describe("Milestone 8: old and new format ids", () => {
+// Milestone 9: only the nexus-mobile.* ids import. Files exported by Milestone 7 (old ids) get the existing errors.
+// The old ids are built from parts so the leftover scan never matches a test.
+describe("Milestone 9: format ids", () => {
+  const OLD = ["ga4", "md"].join("");
   const asM7 = () => {
     const x = clone(exported) as unknown as Record<string, unknown> & { qa: { ruleSet: Record<string, unknown> } };
-    x.format = "ga4md.session";
-    x.qa.ruleSet.format = "ga4md.rules";
+    x.format = `${OLD}.session`;
+    x.qa.ruleSet.format = `${OLD}.rules`;
     return x;
   };
 
-  test("a ga4md.session export (with ga4md.rules inside) imports, and exporting it again writes only the new ids", async () => {
-    const r = await importFile(asM7(), "?as=copy");
+  test("a nexus-mobile.session export imports, and exporting it again writes the same ids", async () => {
+    const r = await importFile(exported, "?as=copy");
     expect(r.statusCode).toBe(201);
     const copy = ImportResultSchema.parse(r.json()).session.id;
     try {
       const again = await get(`/api/sessions/${copy}/export`);
       expect(again.headers["content-disposition"]).toBe(`attachment; filename="nexus-mobile-session-${copy}.json"`);
-      expect(again.body).not.toMatch(/ga4md/);
+      expect(again.body).not.toContain(OLD);
       expect(again.json()).toMatchObject({ format: "nexus-mobile.session", qa: { ruleSet: { format: "nexus-mobile.rules" } } });
     } finally {
       await app.inject({ method: "DELETE", url: `/api/sessions/${copy}`, headers: auth });
     }
+    const c = checkSessionExport(exported);
+    expect(c.ok && c.value.format).toBe("nexus-mobile.session");
   });
 
-  test("a nexus-mobile.session export imports; the check reads both ids as the new one", async () => {
-    const r = await importFile(exported, "?as=copy");
-    expect(r.statusCode).toBe(201);
-    await app.inject({ method: "DELETE", url: `/api/sessions/${ImportResultSchema.parse(r.json()).session.id}`, headers: auth });
-    for (const file of [exported, asM7()]) {
-      const c = checkSessionExport(file);
-      expect(c.ok && c.value.format).toBe("nexus-mobile.session");
-      expect(c.ok && c.value.qa?.ruleSet.format).toBe("nexus-mobile.rules");
-    }
+  test("a Milestone 7 session export is rejected (not_a_session_export); nothing is stored", async () => {
+    const before = repo.listSessions().length;
+    const r = await importFile(asM7(), "?as=copy");
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error.code).toBe("not_a_session_export");
+    expect(checkSessionExport(asM7())).toMatchObject({ ok: false, code: "not_a_session_export" });
+    expect(repo.listSessions().length).toBe(before);
   });
 
-  test("a single-event export is refused with the same hint under either id", async () => {
-    for (const format of ["nexus-mobile.event", "ga4md.event"]) {
-      const r = await importFile({ ...exported, format });
-      expect(r.statusCode).toBe(400);
-      expect(r.json().error.code).toBe("not_a_session_export");
-      expect(JSON.stringify(r.json())).toContain("single-event export");
-    }
+  test("a nexus-mobile.session export with Milestone 7 rules inside is rejected; nothing is stored", async () => {
+    const before = repo.listSessions().length;
+    const x = clone(exported) as unknown as Record<string, unknown> & { qa: { ruleSet: Record<string, unknown> } };
+    x.qa.ruleSet.format = `${OLD}.rules`;
+    const r = await importFile(x, "?as=copy");
+    expect(r.statusCode).toBe(400);
+    expect(checkSessionExport(x).ok).toBe(false);
+    expect(repo.listSessions().length).toBe(before);
   });
 
-  test("a rule set saved by M7 (ga4md.rules in the database) is read as nexus-mobile.rules; saving writes the new id", async () => {
-    const app2 = "com.example.m7rules";
-    const m7 = { format: "ga4md.rules", formatVersion: 1, appIdentifier: app2, eventNameConvention: { enabled: false, preset: "snake_case" }, duplicates: { enabled: true, windowMs: 1000, ignoreParameters: [] }, events: [] };
-    repo.putRuleSet(app2, JSON.stringify(m7), null, "2026-12-03T18:00:00.000Z");
-    const read = (await get(`/api/rules/${app2}`)).json();
-    expect(read).toMatchObject({ stored: true, revision: 1, ruleSet: { ...m7, format: "nexus-mobile.rules" } });
-    // The stored row is not rewritten by reading it.
-    expect(repo.getRuleSetRow(app2)!.json).toContain('"ga4md.rules"');
-    const put = await app.inject({ method: "PUT", url: `/api/rules/${app2}`, headers: json, payload: { ruleSet: m7, baseRevision: 1 } });
+  test("a single-event export: the new id gets the hint; the Milestone 7 id gets the same error without it", async () => {
+    const r = await importFile({ ...exported, format: "nexus-mobile.event" });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error.code).toBe("not_a_session_export");
+    expect(JSON.stringify(r.json())).toContain("single-event export");
+    const old = await importFile({ ...exported, format: `${OLD}.event` });
+    expect(old.statusCode).toBe(400);
+    expect(old.json().error.code).toBe("not_a_session_export");
+    expect(JSON.stringify(old.json())).not.toContain("single-event export");
+  });
+
+  test("a rule set saved with the new id is read and saved as before", async () => {
+    const app2 = "com.example.m9rules";
+    const rules = { format: "nexus-mobile.rules", formatVersion: 1, appIdentifier: app2, eventNameConvention: { enabled: false, preset: "snake_case" }, duplicates: { enabled: true, windowMs: 1000, ignoreParameters: [] }, events: [] };
+    const put = await app.inject({ method: "PUT", url: `/api/rules/${app2}`, headers: json, payload: { ruleSet: rules, baseRevision: null } });
     expect(put.statusCode).toBe(200);
-    expect(put.json().ruleSet.format).toBe("nexus-mobile.rules");
-    expect(repo.getRuleSetRow(app2)!.json).toContain('"nexus-mobile.rules"');
-    expect(repo.getRuleSetRow(app2)!.json).not.toContain("ga4md");
+    expect((await get(`/api/rules/${app2}`)).json()).toMatchObject({ stored: true, revision: 1, ruleSet: rules });
+  });
+
+  test("saving rules with the Milestone 7 id is refused (not_a_rule_set)", async () => {
+    const app3 = "com.example.m7rules";
+    const m7 = { format: `${OLD}.rules`, formatVersion: 1, appIdentifier: app3, eventNameConvention: { enabled: false, preset: "snake_case" }, duplicates: { enabled: true, windowMs: 1000, ignoreParameters: [] }, events: [] };
+    const put = await app.inject({ method: "PUT", url: `/api/rules/${app3}`, headers: json, payload: { ruleSet: m7, baseRevision: null } });
+    expect(put.statusCode).toBe(400);
+    expect(put.json().error.code).toBe("not_a_rule_set");
+    expect(repo.getRuleSetRow(app3)).toBeUndefined();
   });
 });

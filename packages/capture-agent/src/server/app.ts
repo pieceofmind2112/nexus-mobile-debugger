@@ -8,7 +8,7 @@
  *  3. Every /api route except /api/health needs the per-launch token
  *     (`Authorization: Bearer <token>`), stored 0600 in the data directory.
  *     Browsers cannot set headers on a WebSocket, so /api/ws also accepts it as
- *     the offered subprotocol `nexus-mobile.token.<token>` (or the Milestone 7 pair; see pickWsProtocol).
+ *     the offered subprotocol `nexus-mobile.token.<token>`.
  *  4. Bodies of state-changing requests must be JSON (no form posts), whether
  *     they are sent with Content-Length or chunked. Fastify's text/plain parser
  *     is removed, so no other body type is ever parsed.

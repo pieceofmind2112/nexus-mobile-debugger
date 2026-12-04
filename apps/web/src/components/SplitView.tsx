@@ -4,14 +4,13 @@
  * kept in localStorage; below the lg breakpoint the panel stacks underneath.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { adoptLegacyKey, LAYOUT_KEY, LEGACY_LAYOUT_KEY } from "../lib/storage-keys.ts";
+import { LAYOUT_KEY } from "../lib/storage-keys.ts";
 
 const KEY = LAYOUT_KEY;
 const MIN = 320;
 const DEFAULT = 440;
 
-function loadWidth(name: string): number {
-  adoptLegacyKey(KEY, LEGACY_LAYOUT_KEY);
+export function loadWidth(name: string): number {
   try {
     const v = (JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>)[name];
     return typeof v === "number" && Number.isFinite(v) ? Math.max(MIN, v) : DEFAULT;
@@ -20,8 +19,7 @@ function loadWidth(name: string): number {
   }
 }
 
-function saveWidth(name: string, w: number) {
-  adoptLegacyKey(KEY, LEGACY_LAYOUT_KEY);
+export function saveWidth(name: string, w: number) {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
     localStorage.setItem(KEY, JSON.stringify({ ...(typeof all === "object" && all ? all : {}), [name]: Math.round(w) }));

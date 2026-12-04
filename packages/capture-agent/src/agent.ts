@@ -3,7 +3,6 @@
  * agent on a scratch data directory, "crash" it and start another.
  *
  * Start order:
- *  0. Milestone 8: the Milestone 7 data directory is adopted as ~/.nexus-mobile (one rename) when it is the directory in use;
  *  1. data directory: created 0700 or tightened; refused if it is a symlink or someone else's;
  *  2. structured log in <data>/logs;
  *  3. agent.lock: one agent per data directory (a stale lock from a killed agent is replaced);
@@ -23,9 +22,7 @@ import { IosCli } from "./adapters/ios/tools.ts";
 import type { IosToolbox } from "./adapters/ios/tools.ts";
 import { openDatabase, SCHEMA_VERSION } from "./db/database.ts";
 import { Repository } from "./db/repository.ts";
-import type { DataDirLocation } from "@nexus-mobile/event-engine/data-dir";
-import type { LegacyEnvUse } from "@nexus-mobile/event-engine/env";
-import { adoptLegacyDataDir, AgentStartError, dataPaths, prepareDataDir, type DataPaths } from "./runtime/data-dir.ts";
+import { AgentStartError, dataPaths, prepareDataDir, type DataPaths } from "./runtime/data-dir.ts";
 import { portProblem } from "./runtime/ports.ts";
 import { acquireLock } from "./runtime/lock.ts";
 import { createLogger, type Logger, type LogLevel } from "./runtime/logger.ts";
@@ -39,13 +36,6 @@ export const HOST = "127.0.0.1";
 
 export interface AgentConfig {
   dataDir: string;
-  /**
-   * Where dataDir came from (locateDataDir). With source "legacy_default" the
-   * old directory is adopted before anything opens it (legacy-ga4md, remove in M9).
-   */
-  location?: DataDirLocation;
-  /** Milestone 7 variable names in effect, logged once each as config.legacy_env (legacy-ga4md, remove in M9). */
-  legacyEnv?: LegacyEnvUse[];
   port: number;
   webDist?: string | null;
   extraOrigins?: string[];
@@ -85,15 +75,10 @@ export const DEFAULT_WEB_DIST = fileURLToPath(new URL("../../../apps/web/dist", 
 export async function startAgent(cfg: AgentConfig): Promise<RunningAgent> {
   const bad = portProblem(cfg.port);
   if (bad) throw new AgentStartError("invalid_port", `port ${cfg.port} ${bad}`, "Use another port, e.g. NEXUS_MOBILE_PORT=4180, or leave NEXUS_MOBILE_PORT unset for 4173.");
-  const { dir, adoption } = cfg.location ? adoptLegacyDataDir(cfg.location) : { dir: cfg.dataDir, adoption: null };
-  const paths = dataPaths(dir);
+  const paths = dataPaths(cfg.dataDir);
   const fixes = prepareDataDir(paths.dir);
   const logger = createLogger({ dir: paths.logs, level: cfg.logLevel, console: cfg.console, maxBytes: cfg.logMaxBytes, keep: cfg.logKeep });
   logger.info("agent.starting", { version: AGENT_VERSION, pid: cfg.pid ?? process.pid, node: process.version, dataDir: paths.dir, port: cfg.port });
-  // legacy-ga4md: adoption and old variable names. Remove in M9.
-  if (adoption?.outcome === "adopted") logger.info("data_dir.adopted", { from: adoption.from, to: adoption.to });
-  if (adoption?.outcome === "skipped") logger.warn("data_dir.adopt_skipped", { from: adoption.from, to: adoption.to, reason: adoption.reason, detail: adoption.detail });
-  for (const u of cfg.legacyEnv ?? []) logger.warn("config.legacy_env", { name: u.name, use: u.use });
   for (const f of fixes) logger.info("data.permissions_fixed", f);
 
   const release = acquireLock(paths.lock, { pid: cfg.pid ?? process.pid, port: cfg.port, startedAt: new Date().toISOString() }, logger);

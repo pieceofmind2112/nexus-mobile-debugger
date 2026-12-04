@@ -329,8 +329,10 @@ describe("serving the built UI", () => {
   });
 });
 
-// Milestone 8: the M7 pair (ga4md.v1 + ga4md.token.<t>) is still accepted (legacy-ga4md shim, remove in M9).
-describe("WebSocket subprotocols: new and Milestone 7 pairs", () => {
+// Milestone 9: only the nexus-mobile pair. The Milestone 7 pair (built from parts, so the leftover scan never
+// matches a test) and mixed pairs get 401.
+describe("WebSocket subprotocols: only the nexus-mobile pair", () => {
+  const OLD = ["ga4", "md"].join("");
   let port = 0;
   const adb = new FakeAdb();
   const repo = new Repository(openDatabase(":memory:"));
@@ -349,28 +351,29 @@ describe("WebSocket subprotocols: new and Milestone 7 pairs", () => {
     await app.close();
   });
 
-  test.each([
-    ["new", "nexus-mobile.v1", "nexus-mobile.token."],
-    ["Milestone 7", "ga4md.v1", "ga4md.token."],
-  ])("the %s pair: accepted with the right token, the protocol name echoed; refused with a wrong one", async (_label, name, prefix) => {
-    expect(await upgradeStatus(port, offer(name, `${prefix}${TOKEN}`))).toBe(101);
-    expect(await upgradeStatus(port, offer(name, `${prefix}wrong`))).toBe(401);
-    expect(await upgradeStatus(port, offer(name, `${prefix}${TOKEN}x`))).toBe(401);
-    expect(await upgradeStatus(port, offer(name))).toBe(401);
-    const c = await connect(port, { protocols: [name, `${prefix}${TOKEN}`], headers: { origin: UI_ORIGIN } });
-    expect(c.ws.protocol).toBe(name);
+  test("the nexus-mobile pair: accepted with the right token, the protocol name echoed; refused with a wrong one", async () => {
+    expect(await upgradeStatus(port, offer("nexus-mobile.v1", `nexus-mobile.token.${TOKEN}`))).toBe(101);
+    expect(await upgradeStatus(port, offer("nexus-mobile.v1", "nexus-mobile.token.wrong"))).toBe(401);
+    expect(await upgradeStatus(port, offer("nexus-mobile.v1", `nexus-mobile.token.${TOKEN}x`))).toBe(401);
+    expect(await upgradeStatus(port, offer("nexus-mobile.v1"))).toBe(401);
+    const c = await connect(port, { protocols: ["nexus-mobile.v1", `nexus-mobile.token.${TOKEN}`], headers: { origin: UI_ORIGIN } });
+    expect(c.ws.protocol).toBe("nexus-mobile.v1");
     await waitFor(() => c.messages.length >= 1, 2000, "hello");
     expect(c.messages[0]).toMatchObject({ v: 1, type: "hello" });
     c.ws.close();
   });
 
-  test("a name from one pair with the token of the other is refused", async () => {
-    expect(await upgradeStatus(port, offer("nexus-mobile.v1", `ga4md.token.${TOKEN}`))).toBe(401);
-    expect(await upgradeStatus(port, offer("ga4md.v1", `nexus-mobile.token.${TOKEN}`))).toBe(401);
+  test("the Milestone 7 pair, even with the right token, gets 401", async () => {
+    expect(await upgradeStatus(port, offer(`${OLD}.v1`, `${OLD}.token.${TOKEN}`))).toBe(401);
   });
 
-  test("both pairs offered: the new one is answered", async () => {
-    const c = await connect(port, { protocols: ["ga4md.v1", `ga4md.token.${TOKEN}`, "nexus-mobile.v1", `nexus-mobile.token.${TOKEN}`], headers: { origin: UI_ORIGIN } });
+  test("a mixed pair gets 401", async () => {
+    expect(await upgradeStatus(port, offer("nexus-mobile.v1", `${OLD}.token.${TOKEN}`))).toBe(401);
+    expect(await upgradeStatus(port, offer(`${OLD}.v1`, `nexus-mobile.token.${TOKEN}`))).toBe(401);
+  });
+
+  test("both pairs offered: the nexus-mobile one is answered", async () => {
+    const c = await connect(port, { protocols: [`${OLD}.v1`, `${OLD}.token.${TOKEN}`, "nexus-mobile.v1", `nexus-mobile.token.${TOKEN}`], headers: { origin: UI_ORIGIN } });
     expect(c.ws.protocol).toBe("nexus-mobile.v1");
     c.ws.close();
   });

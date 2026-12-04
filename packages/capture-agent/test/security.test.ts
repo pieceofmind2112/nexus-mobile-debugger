@@ -50,7 +50,7 @@ describe("§3 audit: loopback binding", () => {
   test("no source file binds to 0.0.0.0 or another host, and none takes the host from the environment (under the new or the old name)", () => {
     const src = fileURLToPath(new URL("../src", import.meta.url));
     const files = readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith(".ts"));
-    expect(files.filter((f) => /0\.0\.0\.0|"::"|NEXUS_MOBILE_HOST|GA4MD_HOST/.test(readFileSync(join(src, f), "utf8")))).toEqual([]);
+    expect(files.filter((f) => /0\.0\.0\.0|"::"|NEXUS_MOBILE_HOST/.test(readFileSync(join(src, f), "utf8")))).toEqual([]);
   });
 });
 

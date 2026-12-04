@@ -9,9 +9,8 @@ import {
   evaluateEvents,
   groupByEvent,
   QA_CHECK_LABELS,
-  isRulesFormat,
-  isSessionExportFormat,
   RULES_FORMAT,
+  SESSION_EXPORT_FORMAT,
   TEXT_FORMAT_LABELS,
   type EventRule,
   type NormalizedEvent,
@@ -171,13 +170,13 @@ export function rulesFromFile(text: string): { ok: true; ruleSet: RuleSet; sourc
     return { ok: false, issues: [`not valid JSON: ${e instanceof Error ? e.message : String(e)}`] };
   }
   const head = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
-  if (isSessionExportFormat(head.format)) {
+  if (head.format === SESSION_EXPORT_FORMAT) {
     const qa = head.qa as Record<string, unknown> | undefined;
     if (!qa || typeof qa !== "object") return { ok: false, issues: ["this session export has no qa section (it was exported before QA rules existed, formatVersion 1)"] };
     const c = checkRuleSet(qa.ruleSet);
     return c.ok ? { ok: true, ruleSet: c.value, source: `the rules a session export was made with (${String(qa.computedAt ?? "unknown time")})` } : { ok: false, issues: c.issues };
   }
-  if (!isRulesFormat(head.format)) return { ok: false, issues: [`format is ${JSON.stringify(head.format)}: expected a ${RULES_FORMAT} file or a session export`] };
+  if (head.format !== RULES_FORMAT) return { ok: false, issues: [`format is ${JSON.stringify(head.format)}: expected a ${RULES_FORMAT} file or a session export`] };
   const c = checkRuleSet(data);
   return c.ok ? { ok: true, ruleSet: c.value, source: "a rules file" } : { ok: false, issues: c.issues };
 }
