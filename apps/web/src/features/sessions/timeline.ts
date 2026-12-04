@@ -10,13 +10,15 @@
  *    no raw lines are listed for the session as a whole.
  *  - Nothing here infers a GA4 session: a session is one local capture.
  */
-import type { EventPage, NormalizedEvent, QaResult, RejectedEvent, SessionDiagnostic } from "@ga4md/event-engine/protocol";
+import type { EventPage, NormalizedEvent, PauseInterval, QaResult, RejectedEvent, SessionDiagnostic } from "@ga4md/event-engine/protocol";
 import { matchesQaFilter, resultMatches, type QaFilter } from "../qa/model.ts";
 
 export type TimelineItem =
   | { kind: "event"; key: string; event: NormalizedEvent }
   | { kind: "rejected"; key: string; rejected: RejectedEvent }
-  | { kind: "diagnostic"; key: string; diagnostic: SessionDiagnostic; afterEventId: string | null };
+  | { kind: "diagnostic"; key: string; diagnostic: SessionDiagnostic; afterEventId: string | null }
+  /** Milestone 7: a pause of the capture. Nothing logged inside it is stored. */
+  | { kind: "pause"; key: string; pause: PauseInterval };
 
 export interface Timeline {
   items: TimelineItem[];
@@ -76,6 +78,31 @@ export function buildTimeline(events: readonly NormalizedEvent[], rejected: read
 }
 
 /**
+ * Milestone 7: puts each pause of the capture into the timeline as a gap band.
+ * Pauses are host-clock intervals and nothing received inside one is stored, so
+ * a band goes before the first event the agent received after the pause began
+ * (or at the end). Rejected events and diagnostics stay where they were.
+ */
+export function withPauses(items: readonly TimelineItem[], pauses: readonly PauseInterval[] | undefined): TimelineItem[] {
+  const list = [...(pauses ?? [])].filter((p) => Number.isFinite(Date.parse(p.startedAt))).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+  if (list.length === 0) return [...items];
+  const out: TimelineItem[] = [];
+  let pi = 0;
+  for (const it of items) {
+    if (it.kind === "event") {
+      const recv = Date.parse(it.event.timestamps.received);
+      while (pi < list.length && Number.isFinite(recv) && recv > Date.parse(list[pi].startedAt)) {
+        out.push({ kind: "pause", key: `pause:${list[pi].startedAt}`, pause: list[pi] });
+        pi++;
+      }
+    }
+    out.push(it);
+  }
+  for (; pi < list.length; pi++) out.push({ kind: "pause", key: `pause:${list[pi].startedAt}`, pause: list[pi] });
+  return out;
+}
+
+/**
  * Case-insensitive text search inside one item: names, parameter names, exact
  * raw values, typed values, reasons, raw lines, and the event's QA findings
  * (rule, check, target, message; passes are not searched).
@@ -99,6 +126,8 @@ export function itemMatches(it: TimelineItem, query: string, qa?: readonly QaRes
       return has(it.rejected.event_name) || has(it.rejected.reason) || it.rejected.evidence.some((l) => has(l.rawText));
     case "diagnostic":
       return has(it.diagnostic.code) || has(it.diagnostic.message);
+    case "pause":
+      return true;
   }
 }
 
@@ -125,6 +154,8 @@ export const defaultTimelineFilter: TimelineFilter = { query: "", showRejected: 
 
 export function filterTimeline(items: readonly TimelineItem[], f: TimelineFilter, qa: ReadonlyMap<string, QaResult[]> = new Map()): TimelineItem[] {
   return items.filter((it) => {
+    // Pause bands are context for whatever is shown around them.
+    if (it.kind === "pause") return true;
     if (it.kind === "rejected" && !f.showRejected) return false;
     if (it.kind === "diagnostic" && !f.showDiagnostics) return false;
     if (f.qa !== "any" && (it.kind !== "event" || !matchesQaFilter(qa.get(it.event.id), f.qa))) return false;

@@ -54,11 +54,12 @@ export function totals(byEvent: ReadonlyMap<string, QaResult[]>): QaCounts & { e
   return t;
 }
 
-export const QA_FILTERS = ["any", "findings", "fail", "warning", "not_checkable"] as const;
+export const QA_FILTERS = ["any", "findings", "none", "fail", "warning", "not_checkable"] as const;
 export type QaFilter = (typeof QA_FILTERS)[number];
 export const QA_FILTER_LABELS: Record<QaFilter, string> = {
   any: "Any QA result",
   findings: "With QA findings",
+  none: "Without QA findings",
   fail: "Rule failures",
   warning: "Possible duplicates (heuristic)",
   not_checkable: "Not checkable",
@@ -71,6 +72,8 @@ export function matchesQaFilter(results: readonly QaResult[] | undefined, f: QaF
   switch (f) {
     case "findings":
       return c.fail + c.warning > 0;
+    case "none":
+      return c.fail + c.warning === 0;
     case "fail":
       return c.fail > 0;
     case "warning":

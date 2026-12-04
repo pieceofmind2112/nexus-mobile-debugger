@@ -191,6 +191,45 @@ describe("agent restart and recovery (§11)", () => {
     expect(JSON.stringify(second.repo.listEvents(sessionId, { limit: 1000, offset: 0 }))).toContain(SENTINEL);
   }, 30_000);
 
+  test("Milestone 7: kill -9 while a capture is paused, restart: closed like any active session, the pause closed, no collector left", async () => {
+    const dir = scratch("paused");
+    const port = await freePort();
+    const first = await startChild(dir, port);
+    const start = await http(`${first.url}/api/devices/${SERIAL}/capture/start`, first.token, "POST", { packageName: PKG });
+    expect(start.status).toBe(201);
+    const sessionId = (start.json as { capture: { sessionId: string } }).capture.sessionId;
+    let stored = 0;
+    for (let i = 0; i < 200 && stored < 20; i++) {
+      stored = ((await http(`${first.url}/api/sessions/${sessionId}`, first.token)).json as { session: { eventCount: number } }).session.eventCount;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const paused = await http(`${first.url}/api/devices/${SERIAL}/capture/pause`, first.token, "POST", {});
+    expect(paused.status).toBe(200);
+    const pause = (paused.json as { capture: { state: string; pauses: Array<{ startedAt: string; endedAt: string | null }> } }).capture;
+    expect(pause.state).toBe("paused");
+    expect(pause.pauses).toHaveLength(1);
+    expect((await http(`${first.url}/api/sessions/${sessionId}`, first.token)).json).toMatchObject({ session: { status: "paused", pauses: [{ endedAt: null }] } });
+
+    await sigkill(first);
+    const adb = new FakeAdb();
+    adb.props["log.tag.FA"] = "VERBOSE";
+    adb.props["log.tag.FA-SVC"] = "VERBOSE";
+    const second = await startAgent({ dataDir: dir, port, webDist: null, ios: null, console: "off", makeAdb: () => adb, findAdb: () => "/fake/adb", cleanupPollMs: 100 });
+    agents.push(second);
+
+    const s = second.repo.getSession(sessionId)!;
+    expect(s).toMatchObject({ status: "aborted", end_reason: "agent_exited_without_stopping", cleanup_pending: 1 });
+    // A paused capture stopped collecting when the pause began, after its last line.
+    expect(s.ended_at).toBe(pause.pauses[0].startedAt);
+    expect(second.repo.pauses(sessionId)).toEqual([{ startedAt: pause.pauses[0].startedAt, endedAt: pause.pauses[0].startedAt, endReason: "agent_exited_without_stopping" }]);
+    expect(second.recovered).toEqual([expect.objectContaining({ sessionId, previousStatus: "paused", endReason: "agent_exited_without_stopping" })]);
+    expect(second.repo.listDiagnostics(sessionId).find((d) => d.code === "agent_restart_recovery")?.message).toContain("when its last pause began");
+    // The pause had stopped the collector; nothing is left running.
+    for (const pid of first.collectors) expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
+    await waitFor(() => second.repo.pendingCleanups().length === 0, 8000, "tag restore");
+    expect(adb.props).toMatchObject({ "log.tag.FA": "", "log.tag.FA-SVC": "" });
+  });
+
   test("iOS: kill -9 mid-capture, restart: the session is closed without a device restore, history kept", async () => {
     const dir = scratch("restart-ios");
     const port = await freePort();

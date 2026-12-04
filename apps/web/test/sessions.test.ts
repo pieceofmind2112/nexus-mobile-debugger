@@ -13,7 +13,8 @@ import { realEvents, realEvidence } from "./helpers.ts";
 
 describe("routes", () => {
   test("parse", () => {
-    expect(parseRoute("")).toEqual({ page: "devices" });
+    // Milestone 7: the default page is the Live debugger.
+    expect(parseRoute("")).toEqual({ page: "live" });
     expect(parseRoute("#/live")).toEqual({ page: "live" });
     expect(parseRoute("#/sessions")).toEqual({ page: "sessions" });
     expect(parseRoute("#/sessions/ses_abc-1")).toEqual({ page: "session", sessionId: "ses_abc-1", eventId: null });
@@ -21,9 +22,9 @@ describe("routes", () => {
     expect(parseRoute("#/events/evt_b")).toEqual({ page: "event", eventId: "evt_b" });
   });
 
-  test("anything else, including hostile ids, falls back to Devices", () => {
+  test("anything else, including hostile ids, falls back to the Live debugger (M7; was Devices)", () => {
     for (const h of ["#/sessions/../x", "#/sessions/<img src=x>", "#/events/", "#/sessions/a/events/b/c", "#/nope", `#/events/${"a".repeat(101)}`]) {
-      expect(parseRoute(h)).toEqual({ page: "devices" });
+      expect(parseRoute(h)).toEqual({ page: "live" });
     }
   });
 

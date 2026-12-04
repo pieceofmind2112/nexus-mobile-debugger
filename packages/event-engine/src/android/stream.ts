@@ -58,6 +58,11 @@ export class ResumeDeduper {
   }
 }
 
+/** Device epoch ms of a logcat line (threadtime,year,zone), or null for lines without a timestamp. */
+export function logcatLineEpochMs(raw: string): number | null {
+  return epochOf(raw);
+}
+
 function epochOf(raw: string): number | null {
   const r = parseLogcatLine(raw, 0);
   return r ? deviceTime(r.timestamp, r.zone).epochMs : null;

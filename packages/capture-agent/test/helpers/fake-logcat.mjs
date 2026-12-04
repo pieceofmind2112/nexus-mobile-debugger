@@ -6,6 +6,15 @@
 import { readFileSync } from "node:fs";
 
 const [file, fromMs, exitAfter, exitCode] = process.argv.slice(2);
+// FAKE_ECHO_STDIN=1: print logcat's header, then echo whatever the test writes
+// to stdin (no -T filtering: a test can simulate logcat replaying old lines).
+if (process.env.FAKE_ECHO_STDIN === "1") {
+  process.stdout.write("--------- beginning of main\n");
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk) => process.stdout.write(chunk));
+  setInterval(() => {}, 1 << 30);
+} else {
+
 const lines = readFileSync(file, "utf8").split("\n").filter((l) => l !== "");
 const epoch = (l) => {
   const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}\.\d{3}) ([+-]\d{2})(\d{2})/.exec(l);
@@ -32,3 +41,4 @@ const step = () => {
 };
 step();
 if (Number(exitAfter) < 0) setInterval(() => {}, 1 << 30);
+}

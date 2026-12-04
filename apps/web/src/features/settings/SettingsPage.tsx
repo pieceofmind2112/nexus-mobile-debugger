@@ -4,9 +4,10 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import type { AgentInfo, RetentionPreview, RetentionState } from "@ga4md/event-engine/protocol";
+import { PageIntro } from "../../app/App.tsx";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
-import { Badge, Button, Panel } from "../../components/ui.tsx";
+import { Badge, Button, inputClass, Panel } from "../../components/ui.tsx";
 import { ApiError } from "../../lib/api.ts";
 import { formatLocal } from "../sessions/history.ts";
 import { DELETE_ALL_PHRASE, deleteAllConfirmed, formatBytes, formFromSettings, previewSummary, reasonText, sameSettings, settingsFromForm, type RetentionForm } from "./model.ts";
@@ -15,14 +16,14 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function SettingsPage() {
   return (
-    <div className="h-full overflow-y-auto p-4">
-      <div className="mx-auto flex max-w-4xl flex-col gap-4">
-        <h1 className="font-semibold text-neutral-100">Data &amp; settings</h1>
+    <>
+      <PageIntro page="Settings" title="Data & settings" description="Where the agent keeps its files, how long sessions are kept, and deleting local data. Everything stays on this computer." />
+      <div className="flex max-w-5xl flex-col gap-4">
         <AgentFiles />
         <Retention />
         <DeleteAll />
       </div>
-    </div>
+    </>
   );
 }
 
@@ -35,31 +36,31 @@ function AgentFiles() {
   }, [api]);
   return (
     <Panel title="Where the agent keeps its files">
-      {error && <p className="text-red-300">Could not read: {error}</p>}
+      {error && <p className="text-error">Could not read: {error}</p>}
       {info && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[12.5px]">
-          <dt className="text-neutral-500">Data directory</dt>
+          <dt className="text-muted">Data directory</dt>
           <dd className="font-mono break-all">{info.dataDir ?? "—"}</dd>
-          <dt className="text-neutral-500">Database</dt>
+          <dt className="text-muted">Database</dt>
           <dd className="font-mono break-all">
-            {info.dbPath ?? "—"} <span className="font-sans text-neutral-500">(schema version {info.schemaVersion ?? "?"})</span>
+            {info.dbPath ?? "—"} <span className="font-sans text-muted">(schema version {info.schemaVersion ?? "?"})</span>
           </dd>
-          <dt className="text-neutral-500">Application log</dt>
+          <dt className="text-muted">Application log</dt>
           <dd className="font-mono break-all">
             {info.logPath ?? "console only"}{" "}
-            <span className="font-sans text-neutral-500">(JSON lines; never captured values or the token; rotated at 5 MiB, 5 old files kept)</span>
+            <span className="font-sans text-muted">(JSON lines; never captured values or the token; rotated at 5 MiB, 5 old files kept)</span>
           </dd>
-          <dt className="text-neutral-500">Token file</dt>
+          <dt className="text-muted">Token file</dt>
           <dd className="font-mono break-all">
-            {info.tokenPath ?? "—"} <span className="font-sans text-neutral-500">(new on every agent start)</span>
+            {info.tokenPath ?? "—"} <span className="font-sans text-muted">(new on every agent start)</span>
           </dd>
-          <dt className="text-neutral-500">Agent</dt>
+          <dt className="text-muted">Agent</dt>
           <dd>
             version {info.version}, pid {info.pid}, started {formatLocal(info.startedAt)}
           </dd>
         </dl>
       )}
-      <p className="mt-2 text-[12px] text-neutral-500">Everything stays on this computer. The data directory and its files are readable by your user only (0700 / 0600).</p>
+      <p className="mt-2 text-[12px] text-muted">Everything stays on this computer. The data directory and its files are readable by your user only (0700 / 0600).</p>
     </Panel>
   );
 }
@@ -112,7 +113,7 @@ function Retention() {
     };
   }, [api, draftKey, sessionsChangedAt]);
 
-  if (!form || !state) return <Panel title="Retention">{saveError ? <p className="text-red-300">{saveError}</p> : <p className="text-neutral-500">Loading…</p>}</Panel>;
+  if (!form || !state) return <Panel title="Retention">{saveError ? <p className="text-error">{saveError}</p> : <p className="text-muted">Loading…</p>}</Panel>;
   const dirty = draft ? !sameSettings(draft, state.settings) : true;
   const set = (patch: Partial<RetentionForm>) => {
     setForm({ ...form, ...patch });
@@ -159,7 +160,7 @@ function Retention() {
   const errors = parsed && !parsed.ok ? parsed.errors : {};
   const field = (k: "maxAgeDays" | "maxSessions" | "maxDataMiB", label: string, unit: string, hint: string) => (
     <label className="flex flex-col gap-0.5">
-      <span className="text-neutral-300">{label}</span>
+      <span className="text-ink">{label}</span>
       <span className="flex items-center gap-1.5">
         <input
           inputMode="numeric"
@@ -167,20 +168,20 @@ function Retention() {
           onChange={(e) => set({ [k]: e.target.value })}
           placeholder="no limit"
           aria-invalid={errors[k] ? true : undefined}
-          className={`w-28 rounded border bg-neutral-950 px-2 py-1 font-mono ${errors[k] ? "border-red-700" : "border-neutral-700"}`}
+          className={`${inputClass} w-28 font-mono`}
         />
-        <span className="text-neutral-500">{unit}</span>
+        <span className="text-muted">{unit}</span>
       </span>
-      <span className="text-[11px] text-neutral-500">{hint}</span>
-      {errors[k] && <span className="text-[11px] text-red-300">{errors[k]}</span>}
+      <span className="text-[11px] text-muted">{hint}</span>
+      {errors[k] && <span className="text-[11px] text-error">{errors[k]}</span>}
     </label>
   );
 
   return (
     <Panel title="Retention">
-      <p className="mb-3 text-[12.5px] text-neutral-400">
+      <p className="mb-3 text-[12.5px] text-sub">
         Off by default: sessions are kept until you delete them. With limits set, retention deletes the oldest sessions that are over a limit.{" "}
-        <strong className="text-neutral-200">A session that is capturing is never deleted.</strong> Retention never changes a stored session; it only deletes whole sessions.
+        <strong className="text-ink">A session that is capturing is never deleted.</strong> Retention never changes a stored session; it only deletes whole sessions.
       </p>
       <div className="grid grid-cols-3 gap-4 text-[12.5px]">
         {field("maxAgeDays", "Delete sessions older than", "days", "Imported sessions: from the import time.")}
@@ -190,22 +191,22 @@ function Retention() {
       <label className="mt-3 flex items-start gap-2 text-[12.5px]">
         <input type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} className="mt-0.5" />
         <span>
-          <span className="text-neutral-100">Run automatically</span>
-          <span className="block text-[11.5px] text-neutral-500">
+          <span className="text-ink">Run automatically</span>
+          <span className="block text-[11.5px] text-muted">
             When the agent starts and every {Math.round(state.intervalMs / 60000)} minutes. Each run is written to the application log with its counts.
           </span>
-          {errors.enabled && <span className="block text-[11px] text-red-300">{errors.enabled}</span>}
+          {errors.enabled && <span className="block text-[11px] text-error">{errors.enabled}</span>}
         </span>
       </label>
 
-      <section className="mt-3 rounded border border-neutral-800 p-3 text-[12.5px]" aria-live="polite">
-        <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">Preview: these settings, now</h3>
-        {previewError && <p className="text-red-300">{previewError}</p>}
-        {!draft && <p className="text-neutral-500">Fix the fields above to see the preview.</p>}
+      <section className="mt-3 rounded-lg border border-line bg-soft p-3 text-[12.5px]" aria-live="polite">
+        <h3 className="mb-1 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Preview: these settings, now</h3>
+        {previewError && <p className="text-error">{previewError}</p>}
+        {!draft && <p className="text-muted">Fix the fields above to see the preview.</p>}
         {draft && preview && (
           <>
             <p>{previewSummary(preview)}</p>
-            <p className="mt-1 text-[11.5px] text-neutral-500">
+            <p className="mt-1 text-[11.5px] text-muted">
               Database file now: {formatBytes(preview.databaseFileBytes)}; stored capture data: {formatBytes(preview.totals.dataBytes)}. Freed pages are reused; the file shrinks only after
               "Delete all local data" (which compacts it).
             </p>
@@ -221,15 +222,15 @@ function Retention() {
         <Button disabled={dirty || run?.kind === "busy"} onClick={() => void askRun()} title={dirty ? "Save the settings first: Run now uses the saved settings" : "Preview, then delete what the saved settings select"}>
           Run now…
         </Button>
-        {saveError && <span className="text-red-300">{saveError}</span>}
-        <span className="ml-auto text-[11.5px] text-neutral-500">
+        {saveError && <span className="text-error">{saveError}</span>}
+        <span className="ml-auto text-[11.5px] text-muted">
           {state.lastRun
             ? `Last run: ${formatLocal(state.lastRun.ranAt)} (${state.lastRun.trigger}), deleted ${state.lastRun.deletedSessions} session${state.lastRun.deletedSessions === 1 ? "" : "s"}${state.lastRun.skippedActive ? `, kept ${state.lastRun.skippedActive} capturing` : ""}.`
             : "No retention run yet."}
         </span>
       </div>
       {run?.kind === "confirm" && (
-        <div role="alertdialog" aria-label="Run retention now" className="mt-3 rounded border border-amber-900/60 bg-amber-950/30 p-3 text-[12.5px] text-amber-100">
+        <div role="alertdialog" aria-label="Run retention now" className="mt-3 rounded-lg border border-warn-line bg-warn-soft p-3 text-[12.5px] text-ink">
           <p>{previewSummary(run.preview)}</p>
           <CandidateList preview={run.preview} />
           <div className="mt-2 flex gap-2">
@@ -240,8 +241,8 @@ function Retention() {
           </div>
         </div>
       )}
-      {run?.kind === "done" && <p className="mt-2 text-emerald-300">{run.text}</p>}
-      {run?.kind === "error" && <p className="mt-2 text-red-300">{run.text}</p>}
+      {run?.kind === "done" && <p className="mt-2 text-ok">{run.text}</p>}
+      {run?.kind === "error" && <p className="mt-2 text-error">{run.text}</p>}
     </Panel>
   );
 }
@@ -252,7 +253,7 @@ function CandidateList({ preview: p }: { preview: RetentionPreview }) {
   return (
     <table className="mt-2 w-full text-[11.5px]">
       <thead>
-        <tr className="text-left text-neutral-500">
+        <tr className="text-left text-muted">
           <th className="font-normal">Session</th>
           <th className="font-normal">Started</th>
           <th className="font-normal">App</th>
@@ -263,7 +264,7 @@ function CandidateList({ preview: p }: { preview: RetentionPreview }) {
       </thead>
       <tbody>
         {rows.slice(0, 200).map(({ c, active }) => (
-          <tr key={c.sessionId} className={active ? "text-neutral-500" : ""}>
+          <tr key={c.sessionId} className={active ? "text-muted" : ""}>
             <td className="font-mono">
               <a href={href.session(c.sessionId)} className="hover:underline">
                 {c.sessionId.slice(0, 16)}…
@@ -282,7 +283,7 @@ function CandidateList({ preview: p }: { preview: RetentionPreview }) {
       {rows.length > 200 && (
         <tfoot>
           <tr>
-            <td colSpan={6} className="text-neutral-500">
+            <td colSpan={6} className="text-muted">
               …and {rows.length - 200} more.
             </td>
           </tr>
@@ -320,7 +321,7 @@ function DeleteAll() {
 
   return (
     <Panel title="Delete all local data">
-      <p className="text-[12.5px] text-neutral-400">
+      <p className="text-[12.5px] text-sub">
         Deletes every stored session (events, raw log lines, rejected events, diagnostics), the device list, the retention history and the database backups made before
         upgrades, then compacts the database so the deleted data is not left in the file. Retention settings are kept. Exported files you saved elsewhere are not touched. This cannot be undone.
       </p>
@@ -336,16 +337,16 @@ function DeleteAll() {
       </div>
       <label className="mt-2 flex flex-col gap-1 text-[12.5px]">
         <span>
-          Type <span className="font-mono text-neutral-100">{DELETE_ALL_PHRASE}</span> to confirm:
+          Type <span className="font-mono text-ink">{DELETE_ALL_PHRASE}</span> to confirm:
         </span>
-        <input value={typed} onChange={(e) => setTyped(e.target.value)} className="w-72 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 font-mono" />
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label={`Type ${DELETE_ALL_PHRASE} to confirm`} className={`${inputClass} w-72 font-mono`} />
       </label>
       <div className="mt-2 flex items-center gap-2">
         <Button kind="danger" disabled={!deleteAllConfirmed(typed) || busy || capturing} onClick={() => void go()} title={capturing ? "Stop every capture first" : undefined}>
           {busy ? "Deleting…" : "Delete all local data"}
         </Button>
-        {capturing && <span className="text-amber-300">A capture is running: stop it first.</span>}
-        {result && <span className={result.ok ? "text-emerald-300" : "text-red-300"}>{result.text}</span>}
+        {capturing && <span className="text-warn">A capture is running: stop it first.</span>}
+        {result && <span className={result.ok ? "text-ok" : "text-error"}>{result.text}</span>}
       </div>
     </Panel>
   );

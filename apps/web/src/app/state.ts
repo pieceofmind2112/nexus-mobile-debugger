@@ -50,7 +50,7 @@ export interface AppState {
   iosMode: IosCaptureMode;
   /** Android: the debug.firebase.analytics.app property. iOS: what the log showed, plus whether a relaunch is possible. */
   debugMode: { deviceId: string; status: AnyDebugModeStatus | null; error: string | null } | null;
-  busy: null | "start" | "stop" | "debug_enable" | "debug_disable";
+  busy: null | "start" | "stop" | "pause" | "resume" | "debug_enable" | "debug_disable";
   actionError: ActionError | null;
   lastStop: StopReport | null;
   /** parser.warning messages for the displayed session, newest first. */

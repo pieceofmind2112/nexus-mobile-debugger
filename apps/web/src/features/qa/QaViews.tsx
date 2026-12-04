@@ -6,11 +6,12 @@
 import { useState } from "react";
 import { QA_STATUS_LABELS, type NormalizedEvent, type QaResult, type QaStatus } from "@ga4md/event-engine/protocol";
 import { href } from "../../app/route.ts";
+import { Icon, type IconName } from "../../components/icons.tsx";
 import { Badge, Button } from "../../components/ui.tsx";
 import { checkLabel, countResults, expectedText, sortForDisplay, starterRuleFor, targetText } from "./model.ts";
 import { draftRuleStore } from "./useRules.ts";
 
-const STATUS_TONE: Record<QaStatus, "error" | "warn" | "neutral" | "ok"> = { fail: "error", warning: "warn", not_checkable: "neutral", pass: "ok" };
+const STATUS_TONE: Record<QaStatus, "error" | "warn" | "slate" | "ok"> = { fail: "error", warning: "warn", not_checkable: "slate", pass: "ok" };
 const STATUS_TITLE: Record<QaStatus, string> = {
   fail: "The rule did not hold on what was logged.",
   warning: "Heuristic match: a possible duplicate, not a proof of one.",
@@ -18,10 +19,12 @@ const STATUS_TITLE: Record<QaStatus, string> = {
   pass: "The rule held on what was logged. This does not prove GA4 accepted the event.",
 };
 
+const STATUS_ICON: Record<QaStatus, IconName> = { fail: "error", warning: "warning", not_checkable: "info", pass: "check" };
+
 export function QaStatusBadge({ status }: { status: QaStatus }) {
   return (
     <Badge tone={STATUS_TONE[status]} title={STATUS_TITLE[status]}>
-      {status === "fail" ? "✕ " : status === "warning" ? "≈ " : status === "pass" ? "✓ " : "? "}
+      <Icon name={STATUS_ICON[status]} size={12} />
       {QA_STATUS_LABELS[status]}
     </Badge>
   );
@@ -79,83 +82,110 @@ export function QaSection({ qa, event, onSelectEvent }: { qa: EventQaState; even
     draftRuleStore.set({ app, rule: starterRuleFor(event), fromEventId: event.id });
     window.location.hash = href.rules(app);
   };
-  const header = (
-    <div className="mb-1 flex flex-wrap items-center gap-2">
-      <h3 className="text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">QA checks</h3>
-      {qa.state === "ok" && (
-        <a href={href.rules(app)} className="text-[11px] text-sky-400 hover:underline" title="Edit the rules for this app">
-          {qa.rules.stored ? `rules rev ${qa.rules.revision}` : "default rules"} →
-        </a>
-      )}
-      <Button kind="ghost" className="ml-auto" onClick={startRule} title="Open the QA Rules page with a draft rule for this event name (not saved until you save)">
-        Start a rule from this event…
-      </Button>
-    </div>
+  const c = qa.state === "ok" ? countResults(qa.results) : null;
+  const n = c ? c.fail + c.warning : null;
+  return (
+    <section aria-label="QA rules" className="rounded-lg border border-line bg-surface">
+      <header className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+        <span className={n ? (c!.fail ? "text-error" : "text-warn") : "text-muted"}>
+          <Icon name={n ? (c!.fail ? "error" : "warning") : "check"} size={15} />
+        </span>
+        <h3 className="text-[13px] font-semibold text-ink">
+          QA rules · {n === null ? "…" : `${n} finding${n === 1 ? "" : "s"}`}
+        </h3>
+        {qa.state === "ok" && (
+          <a href={href.rules(app)} className="ml-auto truncate text-[11.5px] text-accent-ink hover:underline" title="Open this app's QA rules">
+            QA rules · <span className="font-mono">{app}</span> · {qa.rules.stored ? `revision ${qa.rules.revision}` : "default rules"}
+          </a>
+        )}
+      </header>
+      <div className="px-3 py-2.5">
+        {qa.state === "loading" ? (
+          <p className="text-[12px] text-muted">Checking rules…</p>
+        ) : qa.state === "error" ? (
+          <p role="alert" className="text-[12px] text-error">
+            Could not check the QA rules: {qa.message}
+          </p>
+        ) : (
+          <QaList qa={qa} showPasses={showPasses} setShowPasses={setShowPasses} onSelectEvent={onSelectEvent} app={app} />
+        )}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button kind="ghost" onClick={startRule} title="Open the Rules page with a draft rule for this event name (not saved until you save)">
+            Start a rule from this event…
+          </Button>
+        </div>
+        {qa.state === "ok" && qa.note && <p className="mt-1 text-[11px] text-muted">{qa.note}</p>}
+        <p className="mt-1 text-[11px] text-muted">A passing rule describes what the device logged. It does not prove GA4 received or accepted the event.</p>
+      </div>
+    </section>
   );
-  if (qa.state === "loading") {
-    return (
-      <section aria-label="QA checks">
-        {header}
-        <p className="text-[12px] text-neutral-500">Checking rules…</p>
-      </section>
-    );
-  }
-  if (qa.state === "error") {
-    return (
-      <section aria-label="QA checks">
-        {header}
-        <p role="alert" className="text-[12px] text-red-300">
-          Could not check the QA rules: {qa.message}
-        </p>
-      </section>
-    );
-  }
+}
+
+function QaList({
+  qa,
+  showPasses,
+  setShowPasses,
+  onSelectEvent,
+  app,
+}: {
+  qa: Extract<EventQaState, { state: "ok" }>;
+  showPasses: boolean;
+  setShowPasses: (f: (x: boolean) => boolean) => void;
+  onSelectEvent?: (id: string) => void;
+  app: string;
+}) {
   const c = countResults(qa.results);
   const sorted = sortForDisplay(qa.results);
   const shown = showPasses ? sorted : sorted.filter((r) => r.status !== "pass");
   return (
-    <section aria-label="QA checks">
-      {header}
-      <p className="mb-1.5 flex flex-wrap gap-1.5 text-[11px]">
-        <span className={c.fail ? "text-red-300" : "text-neutral-500"}>{c.fail} failed</span>·
-        <span className={c.warning ? "text-amber-300" : "text-neutral-500"}>{c.warning} possible duplicate (heuristic)</span>·
-        <span className="text-neutral-500">{c.not_checkable} not checkable</span>·<span className="text-neutral-500">{c.pass} passed</span>
+    <>
+      <p className="mb-2 flex flex-wrap gap-x-2 gap-y-0.5 text-[11.5px] text-muted">
+        <span className={c.fail ? "font-medium text-error" : ""}>{c.fail} failed</span>·
+        <span className={c.warning ? "font-medium text-warn" : ""}>{c.warning} possible duplicate (heuristic)</span>·<span>{c.not_checkable} not checkable</span>·
+        <span>{c.pass} passed</span>
         {c.pass > 0 && (
-          <button type="button" className="text-sky-400 hover:underline" onClick={() => setShowPasses((x) => !x)}>
+          <button type="button" className="text-accent-ink hover:underline" onClick={() => setShowPasses((x) => !x)}>
             {showPasses ? "hide passes" : "show passes"}
           </button>
         )}
       </p>
-      {qa.results.length === 0 ? (
-        <p className="text-[12px] text-neutral-500">No rule applies to this event.</p>
-      ) : shown.length === 0 ? (
-        <p className="text-[12px] text-emerald-300/80">Every rule that applies held on what was logged.</p>
-      ) : (
-        <ul className="flex flex-col gap-1">
+      {c.fail + c.warning === 0 && (
+        <p className="mb-2 flex items-center gap-1.5 text-[12.5px] text-ink">
+          <span className="text-ok">
+            <Icon name="check" size={14} />
+          </span>
+          No QA findings
+          <a href={href.rules(app)} className="ml-1 text-accent-ink hover:underline">
+            {qa.results.length === 0 ? "No rule applies to this event. Edit the rules for this app →" : "Rules for this app →"}
+          </a>
+        </p>
+      )}
+      {shown.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
           {shown.map((r) => (
-            <li key={r.id} className="rounded border border-neutral-800 bg-neutral-900/40 px-2 py-1 text-[12px]">
+            <li key={r.id} className={`rounded-md border px-2.5 py-1.5 text-[12px] ${r.status === "fail" ? "border-error-line bg-error-soft" : r.status === "warning" ? "border-warn-line bg-warn-soft" : "border-line bg-soft"}`}>
               <div className="flex flex-wrap items-center gap-1.5">
                 <QaStatusBadge status={r.status} />
-                <span className="text-neutral-400">{checkLabel(r)}</span>
-                <span className="font-mono text-neutral-200">{targetText(r)}</span>
+                <span className="text-sub">{checkLabel(r)}</span>
+                <span className="font-mono break-all text-ink">{targetText(r)}</span>
               </div>
-              <p className="mt-0.5 break-words text-neutral-300">{r.message}</p>
-              <p className="mt-0.5 font-mono text-[10.5px] break-all text-neutral-500" title={r.rulePath}>
+              <p className="mt-0.5 break-words text-ink">{r.message}</p>
+              <p className="mt-0.5 font-mono text-[10.5px] break-all text-muted" title={r.rulePath}>
                 rule: {r.ruleLabel}
                 {expectedText(r) !== null && <> · expected: {expectedText(r)}</>}
               </p>
               {r.relatedEventIds && r.relatedEventIds.length > 0 && (
-                <p className="mt-0.5 text-[11px] text-neutral-400">
+                <p className="mt-0.5 text-[11px] text-sub">
                   Matched events:{" "}
                   {r.relatedEventIds.map((id, i) => (
                     <span key={id}>
                       {i > 0 && ", "}
                       {onSelectEvent ? (
-                        <button type="button" className="font-mono text-sky-400 hover:underline" onClick={() => onSelectEvent(id)}>
+                        <button type="button" className="font-mono text-accent-ink hover:underline" onClick={() => onSelectEvent(id)}>
                           {id}
                         </button>
                       ) : (
-                        <a href={href.event(id)} className="font-mono text-sky-400 hover:underline">
+                        <a href={href.event(id)} className="font-mono text-accent-ink hover:underline">
                           {id}
                         </a>
                       )}
@@ -167,8 +197,6 @@ export function QaSection({ qa, event, onSelectEvent }: { qa: EventQaState; even
           ))}
         </ul>
       )}
-      {qa.note && <p className="mt-1 text-[11px] text-neutral-500">{qa.note}</p>}
-      <p className="mt-1 text-[11px] text-neutral-600">A passing rule describes what the device logged. It does not prove GA4 received or accepted the event.</p>
-    </section>
+    </>
   );
 }

@@ -24,6 +24,10 @@ export class FakeAdb implements Adb {
   logcatPlan: Array<{ exitAfter: number; code: number }> = [];
   /** The log file fake-logcat replays (tests may point it at a modified copy). */
   fixture = FIXTURE;
+  /** Device clock `date +%s.%N` reports. */
+  deviceEpochMs = DEVICE_EPOCH_MS;
+  /** Milestone 7 tests: logcat echoes what the test writes to its stdin instead of replaying the fixture. */
+  echoStdin = false;
 
   async run(args: string[]): Promise<AdbResult> {
     this.calls.push(args);
@@ -54,7 +58,7 @@ export class FakeAdb implements Adb {
       case "am":
         return ok(sh[1] === "start" ? "Starting: Intent { cmp=com.chickfila.play/com.unity3d.player.UnityPlayerActivity }\n" : "");
       case "date":
-        return ok(`${Math.floor(DEVICE_EPOCH_MS / 1000)}.${String(DEVICE_EPOCH_MS % 1000).padStart(3, "0")}000000\n`);
+        return ok(`${Math.floor(this.deviceEpochMs / 1000)}.${String(this.deviceEpochMs % 1000).padStart(3, "0")}000000\n`);
     }
     throw new Error(`unexpected shell call ${sh.join(" ")}`);
   }
@@ -66,6 +70,7 @@ export class FakeAdb implements Adb {
     const plan = this.logcatPlan.shift() ?? { exitAfter: -1, code: 0 };
     const child = spawn(process.execPath, [FAKE_LOGCAT, this.fixture, String(from), String(plan.exitAfter), String(plan.code)], {
       stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env, FAKE_ECHO_STDIN: this.echoStdin ? "1" : "0" },
     });
     this.spawns.push({ args, child });
     return child;

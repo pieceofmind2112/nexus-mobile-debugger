@@ -1,29 +1,28 @@
 import { useId, useMemo, useState } from "react";
 import type { ListedDevice } from "@ga4md/event-engine/protocol";
 import { appIdLabel, packageNameError } from "../../app/actions.ts";
-import { CaptureBadge } from "../../app/App.tsx";
+import { CaptureBadge } from "../live/status.tsx";
 import { useActions, useApp, useRuntime } from "../../app/context.tsx";
 import { activeCaptureFor, endedCaptureFor } from "../../app/state.ts";
-import { Badge, Button, CommandLine, Panel } from "../../components/ui.tsx";
+import { Badge, Button, CommandLine, inputClass, Panel } from "../../components/ui.tsx";
 import { useStore } from "../../lib/store.ts";
 import { AckDialog, DebugModePanel, IosDebugFacts, observedBadge } from "./DebugModePanel.tsx";
 import { readiness, type Problem, type StepState } from "./readiness.ts";
 
-export function DeviceManager({ recentPackages }: { recentPackages: () => string[] }) {
+/**
+ * Everything the old Devices page held (Milestone 7: it lives in the Change
+ * device drawer on the Live debugger): device list, capture settings and
+ * Start/Stop, readiness with fix text, problems, debug mode, capture details.
+ */
+export function DeviceDrawerContent({ recentPackages }: { recentPackages: () => string[] }) {
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-4">
-          <DeviceList />
-          <CapturePanel recentPackages={recentPackages} />
-          <DebugModePanel />
-        </div>
-        <div className="flex flex-col gap-4">
-          <ReadinessPanel />
-          <Problems />
-          <CaptureDetails />
-        </div>
-      </div>
+    <div className="flex flex-col gap-4">
+      <DeviceList />
+      <CapturePanel recentPackages={recentPackages} />
+      <ReadinessPanel />
+      <Problems />
+      <DebugModePanel />
+      <CaptureDetails />
     </div>
   );
 }
@@ -36,9 +35,9 @@ function DeviceList() {
   return (
     <Panel title="Devices">
       {!devices ? (
-        <p className="text-neutral-500">Waiting for the agent…</p>
+        <p className="text-muted">Waiting for the agent…</p>
       ) : devices.devices.length === 0 ? (
-        <p className="text-neutral-400">{devices.message ?? "No device connected."}</p>
+        <p className="text-sub">{devices.message ?? "No device connected."}</p>
       ) : (
         <ul className="flex flex-col gap-1" role="radiogroup" aria-label="Device">
           {devices.devices.map((d) => {
@@ -46,16 +45,16 @@ function DeviceList() {
             return (
               <li key={d.id}>
                 <label
-                  className={`flex cursor-pointer items-center gap-3 rounded border px-3 py-2 ${selected === d.id ? "border-sky-700 bg-sky-950/30" : "border-neutral-800 hover:bg-neutral-800/40"}`}
+                  className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 ${selected === d.id ? "border-accent bg-selected" : "border-line hover:bg-hover"}`}
                 >
-                  <input type="radio" name="device" className="accent-sky-500" checked={selected === d.id} onChange={() => actions.selectDevice(d.id)} />
+                  <input type="radio" name="device" className="accent-accent" checked={selected === d.id} onChange={() => actions.selectDevice(d.id)} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-neutral-100">{d.model ?? "Unknown model"}</span>
+                      <span className="font-medium text-ink">{d.model ?? "Unknown model"}</span>
                       <Badge tone={d.platform === "ios" ? "info" : "neutral"}>{d.platform === "ios" ? "iOS" : "Android"}</Badge>
-                      {d.osVersion && <span className="text-neutral-500">{d.osVersion}</span>}
+                      {d.osVersion && <span className="text-muted">{d.osVersion}</span>}
                     </div>
-                    <div className="font-mono text-[11px] text-neutral-500">{d.id}</div>
+                    <div className="font-mono text-[11px] text-muted">{d.id}</div>
                     {d.platform === "ios" && d.ios && <IosDeviceFacts d={d} />}
                   </div>
                   <DeviceStateBadge device={d} />
@@ -66,7 +65,7 @@ function DeviceList() {
           })}
         </ul>
       )}
-      <div className="mt-3 flex flex-col gap-0.5 border-t border-neutral-800 pt-2 text-[11px] text-neutral-600">
+      <div className="mt-3 flex flex-col gap-0.5 border-t border-line pt-2 text-[11px] text-muted">
         {devices?.adb.available ? (
           <div>
             adb {devices.adb.version} · <span className="font-mono">{devices.adb.path}</span>
@@ -120,11 +119,11 @@ function IosDeviceFacts({ d }: { d: ListedDevice }) {
   const x = d.ios!;
   return (
     <div className="mt-0.5 flex flex-wrap gap-1.5 text-[11px]">
-      <span className="text-neutral-500">Developer Mode:</span>
-      <span className={x.developerMode === "enabled" ? "text-emerald-300" : x.developerMode === "disabled" ? "text-amber-300" : "text-neutral-400"}>
+      <span className="text-muted">Developer Mode:</span>
+      <span className={x.developerMode === "enabled" ? "text-ok" : x.developerMode === "disabled" ? "text-warn" : "text-sub"}>
         {x.developerMode === "unknown" ? "unknown (needs devicectl)" : x.developerMode}
       </span>
-      {x.pairingState && <span className="text-neutral-500">· devicectl pairing: {x.pairingState}</span>}
+      {x.pairingState && <span className="text-muted">· devicectl pairing: {x.pairingState}</span>}
     </div>
   );
 }
@@ -169,7 +168,7 @@ function CapturePanel({ recentPackages }: { recentPackages: () => string[] }) {
         }}
       >
         <div className="flex flex-col gap-1">
-          <label htmlFor={inputId} className="text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">
+          <label htmlFor={inputId} className="text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">
             {appIdLabel(platform)}
           </label>
           <input
@@ -183,29 +182,29 @@ function CapturePanel({ recentPackages }: { recentPackages: () => string[] }) {
             onChange={(e) => actions.setPackageName(e.target.value)}
             onBlur={() => setTouched(true)}
             aria-invalid={touched && !!pkgError}
-            className="rounded border border-neutral-700 bg-neutral-950 px-2 py-1.5 font-mono text-[13px] text-neutral-100 placeholder:text-neutral-600 disabled:opacity-60"
+            className={`${inputClass} font-mono`}
           />
           <datalist id={listId}>
             {recent.map((p) => (
               <option key={p} value={p} />
             ))}
           </datalist>
-          {touched && pkgError && !active && <span className="text-[12px] text-red-300">{pkgError}</span>}
+          {touched && pkgError && !active && <span className="text-[12px] text-error">{pkgError}</span>}
         </div>
         {ios ? (
           <IosModeChoice disabled={!!active} />
         ) : (
           <>
-            <label className="flex items-start gap-2 text-neutral-300">
-              <input type="checkbox" className="mt-0.5 accent-sky-500" checked={relaunch} disabled={!!active} onChange={(e) => actions.setRelaunch(e.target.checked)} />
+            <label className="flex items-start gap-2 text-ink">
+              <input type="checkbox" className="mt-0.5 accent-accent" checked={relaunch} disabled={!!active} onChange={(e) => actions.setRelaunch(e.target.checked)} />
               <span>
                 Force-stop and relaunch the app when capture starts
-                <span className="block text-[12px] text-neutral-500">
-                  Needed to attribute events to the app from its first line. <strong className="text-amber-300">Keep the phone unlocked</strong>: a relaunch on a locked screen is paused and its startup events are not logged.
+                <span className="block text-[12px] text-muted">
+                  Needed to attribute events to the app from its first line. <strong className="text-warn">Keep the phone unlocked</strong>: a relaunch on a locked screen is paused and its startup events are not logged.
                 </span>
               </span>
             </label>
-            <p className="text-[12px] text-neutral-500">
+            <p className="text-[12px] text-muted">
               Capture sets the FA and FA-SVC log tags to VERBOSE and restores them on stop. It does not turn on Firebase debug mode.
             </p>
           </>
@@ -220,20 +219,15 @@ function CapturePanel({ recentPackages }: { recentPackages: () => string[] }) {
               {busy === "start" ? "Starting…" : ios && iosMode === "launch_debug" ? "Start capture and relaunch…" : "Start capture"}
             </Button>
           )}
-          {active && (
-            <a href="#/live" className="text-[12px] text-sky-400 hover:underline">
-              Open Live Events →
-            </a>
-          )}
         </div>
       </form>
       {actionError && (
-        <div role="alert" className="mt-3 rounded border border-red-900 bg-red-950/40 px-3 py-2 text-red-200">
+        <div role="alert" className="mt-3 rounded-lg border border-error-line bg-error-soft px-3 py-2 text-error">
           <div className="flex items-start justify-between gap-2">
             <span>
-              <strong>{actionError.action} failed</strong> <span className="font-mono text-[11px] text-red-400">{actionError.code}</span>
+              <strong>{actionError.action} failed</strong> <span className="font-mono text-[11px] text-error">{actionError.code}</span>
             </span>
-            <button type="button" className="text-[11px] text-red-400 hover:text-red-200" onClick={actions.dismissError}>
+            <button type="button" className="text-[11px] text-error hover:text-error" onClick={actions.dismissError}>
               dismiss
             </button>
           </div>
@@ -256,7 +250,7 @@ function CapturePanel({ recentPackages }: { recentPackages: () => string[] }) {
           }}
         >
           <IosDebugFacts />
-          <p className="text-neutral-300">
+          <p className="text-ink">
             The agent starts idevicesyslog first, then runs <span className="font-mono">devicectl device process launch --terminate-existing … -- -FIRDebugEnabled</span>. Keep the iPhone
             unlocked.
           </p>
@@ -272,29 +266,29 @@ function IosModeChoice({ disabled }: { disabled: boolean }) {
   const name = useId();
   return (
     <fieldset className="flex flex-col gap-2" disabled={disabled}>
-      <legend className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">iOS capture mode</legend>
-      <label className="flex items-start gap-2 text-neutral-300">
-        <input type="radio" name={name} className="mt-0.5 accent-sky-500" checked={mode === "stream"} onChange={() => actions.setIosMode("stream")} />
+      <legend className="mb-1 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">iOS capture mode</legend>
+      <label className="flex items-start gap-2 text-ink">
+        <input type="radio" name={name} className="mt-0.5 accent-accent" checked={mode === "stream"} onChange={() => actions.setIosMode("stream")} />
         <span>
           Stream only (default)
-          <span className="block text-[12px] text-neutral-500">
+          <span className="block text-[12px] text-muted">
             Reads the iPhone's log; changes nothing on the phone and does not relaunch the app. Events appear only if the app is already in Firebase debug mode; the agent
             shows its debug state when the log prints it.
           </span>
         </span>
       </label>
-      <label className="flex items-start gap-2 text-neutral-300">
-        <input type="radio" name={name} className="mt-0.5 accent-amber-500" checked={mode === "launch_debug"} onChange={() => actions.setIosMode("launch_debug")} />
+      <label className="flex items-start gap-2 text-ink">
+        <input type="radio" name={name} className="mt-0.5 accent-warn" checked={mode === "launch_debug"} onChange={() => actions.setIosMode("launch_debug")} />
         <span>
           Relaunch with debug mode (opt-in)
-          <span className="block text-[12px] text-neutral-500">
+          <span className="block text-[12px] text-muted">
             Terminates the app and launches it with -FIRDebugEnabled via devicectl (needs Developer Mode). Asks for confirmation first:{" "}
-            <strong className="text-amber-300">debug_mode events go to the production GA4 property</strong>.
+            <strong className="text-warn">debug_mode events go to the production GA4 property</strong>.
           </span>
         </span>
       </label>
-      <p className="text-[12px] text-neutral-500">
-        <strong className="text-amber-300">Keep the iPhone unlocked and trusted</strong> when capture starts. iOS events appear ONLY in Firebase debug mode.
+      <p className="text-[12px] text-muted">
+        <strong className="text-warn">Keep the iPhone unlocked and trusted</strong> when capture starts. iOS events appear ONLY in Firebase debug mode.
       </p>
     </fieldset>
   );
@@ -303,17 +297,17 @@ function IosModeChoice({ disabled }: { disabled: boolean }) {
 function StopReportView() {
   const r = useApp((s) => s.lastStop)!;
   return (
-    <div className="mt-3 rounded border border-neutral-800 bg-neutral-950/60 px-3 py-2">
-      <div className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">Last stop</div>
+    <div className="mt-3 rounded-lg border border-line bg-soft px-3 py-2">
+      <div className="mb-1 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Last stop</div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-        <dt className="text-neutral-500">Session</dt>
+        <dt className="text-muted">Session</dt>
         <dd className="font-mono text-[12px]">{r.sessionId}</dd>
-        <dt className="text-neutral-500">Status</dt>
+        <dt className="text-muted">Status</dt>
         <dd>{r.status} ({r.reason})</dd>
-        <dt className="text-neutral-500">{r.logTags.notApplicable ? "Device settings" : "Log tags"}</dt>
+        <dt className="text-muted">{r.logTags.notApplicable ? "Device settings" : "Log tags"}</dt>
         <dd>
           {r.logTags.notApplicable ? (
-            <span className="text-neutral-400">nothing to restore: an iOS capture changes no setting on the iPhone</span>
+            <span className="text-sub">nothing to restore: an iOS capture changes no setting on the iPhone</span>
           ) : r.logTags.restored ? (
             <Badge tone="ok">restored</Badge>
           ) : r.logTags.cleanupPending ? (
@@ -322,18 +316,18 @@ function StopReportView() {
             <Badge tone="error">not restored</Badge>
           )}{" "}
           {r.logTags.after && (
-            <span className="font-mono text-[11px] text-neutral-500">
+            <span className="font-mono text-[11px] text-muted">
               {Object.entries(r.logTags.after)
                 .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
                 .join("  ")}
             </span>
           )}
         </dd>
-        <dt className="text-neutral-500">Debug mode</dt>
+        <dt className="text-muted">Debug mode</dt>
         <dd>
           {r.ios ? (
             <>
-              {observedBadge(r.ios.debug)} <span className="text-[12px] text-neutral-400">{r.ios.debug.detail}</span>
+              {observedBadge(r.ios.debug)} <span className="text-[12px] text-sub">{r.ios.debug.detail}</span>
             </>
           ) : r.debugMode.enabled ? (
             <Badge tone="warn">still ON ({r.debugMode.value})</Badge>
@@ -341,13 +335,13 @@ function StopReportView() {
             <Badge>off</Badge>
           )}
         </dd>
-        <dt className="text-neutral-500">Counts</dt>
+        <dt className="text-muted">Counts</dt>
         <dd>
           {r.counts.events} events · {r.counts.rawLines} raw lines · {r.counts.rejected} rejected · {r.counts.otherAppEvents} other-app events
         </dd>
       </dl>
-      {r.debugMode.warning && <p className="mt-1 text-amber-300">{r.debugMode.warning}</p>}
-      {r.ios?.collectorStillRunning && <p className="mt-1 text-red-300">idevicesyslog did not exit when asked; check for a leftover process (pgrep idevicesyslog).</p>}
+      {r.debugMode.warning && <p className="mt-1 text-warn">{r.debugMode.warning}</p>}
+      {r.ios?.collectorStillRunning && <p className="mt-1 text-error">idevicesyslog did not exit when asked; check for a leftover process (pgrep idevicesyslog).</p>}
       {r.logTags.manualCommands && !r.logTags.restored && (
         <div className="mt-2 flex flex-col gap-1">
           {r.logTags.manualCommands.map((c) => (
@@ -360,11 +354,11 @@ function StopReportView() {
 }
 
 const stepStyle: Record<StepState, { icon: string; cls: string; label: string }> = {
-  done: { icon: "✓", cls: "border-emerald-700 text-emerald-300", label: "done" },
-  info: { icon: "i", cls: "border-sky-700 text-sky-300", label: "deliberately off" },
-  pending: { icon: "·", cls: "border-neutral-700 text-neutral-500", label: "not yet" },
-  warning: { icon: "!", cls: "border-amber-600 text-amber-300", label: "warning" },
-  blocked: { icon: "×", cls: "border-red-700 text-red-300", label: "blocked" },
+  done: { icon: "✓", cls: "border-ok-line text-ok", label: "done" },
+  info: { icon: "i", cls: "border-accent text-accent-ink", label: "deliberately off" },
+  pending: { icon: "·", cls: "border-line-strong text-muted", label: "not yet" },
+  warning: { icon: "!", cls: "border-warn-line text-warn", label: "warning" },
+  blocked: { icon: "×", cls: "border-error-line text-error", label: "blocked" },
 };
 
 function ReadinessPanel() {
@@ -386,10 +380,10 @@ function ReadinessPanel() {
                 {sty.icon}
               </span>
               <div className="min-w-0">
-                <div className="text-neutral-200">
-                  <span className="text-neutral-500">{i + 1}.</span> {st.label}
+                <div className="text-ink">
+                  <span className="text-muted">{i + 1}.</span> {st.label}
                 </div>
-                <div className="text-[12px] break-words text-neutral-400">{st.detail}</div>
+                <div className="text-[12px] break-words text-sub">{st.detail}</div>
               </div>
             </li>
           );
@@ -415,12 +409,12 @@ function Problems() {
 
 function ProblemCard({ p }: { p: Problem }) {
   const cls =
-    p.severity === "error" ? "border-red-900 bg-red-950/40" : p.severity === "warning" ? "border-amber-900/70 bg-amber-950/30" : "border-sky-900 bg-sky-950/30";
-  const titleCls = p.severity === "error" ? "text-red-200" : p.severity === "warning" ? "text-amber-200" : "text-sky-200";
+    p.severity === "error" ? "border-error-line bg-error-soft" : p.severity === "warning" ? "border-warn-line bg-warn-soft" : "border-info-line bg-info-soft";
+  const titleCls = p.severity === "error" ? "text-error" : p.severity === "warning" ? "text-warn" : "text-info";
   return (
     <div role={p.severity === "error" ? "alert" : "status"} className={`rounded-md border px-3 py-2 ${cls}`}>
       <div className={`font-medium ${titleCls}`}>{p.title}</div>
-      <p className="mt-0.5 break-words text-neutral-300">{p.body}</p>
+      <p className="mt-0.5 break-words text-ink">{p.body}</p>
       {p.commands && p.commands.length > 0 && (
         <div className="mt-2 flex flex-col gap-1">
           {p.commands.map((c) => (
@@ -428,7 +422,7 @@ function ProblemCard({ p }: { p: Problem }) {
           ))}
         </div>
       )}
-      {p.output && <pre className="mt-2 max-h-40 overflow-auto rounded bg-black/40 p-2 font-mono text-[11px] whitespace-pre-wrap text-neutral-400">{p.output}</pre>}
+      {p.output && <pre className="mt-2 max-h-40 overflow-auto rounded bg-soft p-2 font-mono text-[11px] whitespace-pre-wrap text-sub">{p.output}</pre>}
     </div>
   );
 }
@@ -444,28 +438,28 @@ function CaptureDetails() {
     <Panel title={c && activeCaptureFor(capture, deviceId) ? "Current capture" : "Last capture"}>
       {c && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-          <dt className="text-neutral-500">Session</dt>
+          <dt className="text-muted">Session</dt>
           <dd className="font-mono text-[12px]">{c.sessionId}</dd>
-          <dt className="text-neutral-500">App</dt>
+          <dt className="text-muted">App</dt>
           <dd className="font-mono text-[12px]">{c.packageName}</dd>
-          <dt className="text-neutral-500">State</dt>
+          <dt className="text-muted">State</dt>
           <dd>
-            <CaptureBadge state={c.state} /> <span className="text-neutral-500">since {c.startedAt}</span>
+            <CaptureBadge state={c.state} /> <span className="text-muted">since {c.startedAt}</span>
           </dd>
-          <dt className="text-neutral-500">Counts</dt>
+          <dt className="text-muted">Counts</dt>
           <dd>
             {c.counts.events} events · {c.counts.rawLines} raw lines · {c.counts.rejected} rejected by the SDK · {c.counts.otherAppEvents} other-app events ·{" "}
             {c.counts.typedUpgrades} typed upgrades · {c.counts.diagnostics} diagnostics
           </dd>
           {c.ios && (
             <>
-              <dt className="text-neutral-500">Mode</dt>
+              <dt className="text-muted">Mode</dt>
               <dd>{c.ios.mode === "launch_debug" ? "relaunched with debug mode" : "stream only"}{c.ios.launchedPid !== null ? ` · launched pid ${c.ios.launchedPid}` : ""}</dd>
-              <dt className="text-neutral-500">Debug mode</dt>
+              <dt className="text-muted">Debug mode</dt>
               <dd>
-                {observedBadge(c.ios.debug)} <span className="text-[12px] text-neutral-400">{c.ios.debug.detail}</span>
+                {observedBadge(c.ios.debug)} <span className="text-[12px] text-sub">{c.ios.debug.detail}</span>
               </dd>
-              <dt className="text-neutral-500">Attribution</dt>
+              <dt className="text-muted">Attribution</dt>
               <dd>
                 {c.ios.devicectlAvailable ? "by pid via devicectl" : "devicectl unavailable: events are marked ambiguous"}
                 {c.counts.pendingAttribution ? ` · ${c.counts.pendingAttribution} waiting for their pid` : ""}
@@ -473,24 +467,24 @@ function CaptureDetails() {
               </dd>
               {c.ios.gaps > 0 && (
                 <>
-                  <dt className="text-neutral-500">Gaps</dt>
-                  <dd className="text-amber-300">{c.ios.gaps} (reconnects; records logged in between are not in the session)</dd>
+                  <dt className="text-muted">Gaps</dt>
+                  <dd className="text-warn">{c.ios.gaps} (reconnects; records logged in between are not in the session)</dd>
                 </>
               )}
             </>
           )}
-          <dt className="text-neutral-500">Collector</dt>
-          <dd className="font-mono text-[11px] break-all text-neutral-400">{c.collectorCommand.join(" ")}</dd>
+          <dt className="text-muted">Collector</dt>
+          <dd className="font-mono text-[11px] break-all text-sub">{c.collectorCommand.join(" ")}</dd>
           {c.restarts > 0 && (
             <>
-              <dt className="text-neutral-500">Restarts</dt>
+              <dt className="text-muted">Restarts</dt>
               <dd>{c.ios ? c.restarts : `${c.restarts} (${c.duplicatesDropped} duplicate lines dropped on resume)`}</dd>
             </>
           )}
           {c.lastError && (
             <>
-              <dt className="text-neutral-500">Last error</dt>
-              <dd className="break-words text-amber-300">{c.lastError}</dd>
+              <dt className="text-muted">Last error</dt>
+              <dd className="break-words text-warn">{c.lastError}</dd>
             </>
           )}
         </dl>
@@ -498,11 +492,11 @@ function CaptureDetails() {
       {c?.ios && c.ios.processes.length > 0 && <IosProcesses c={c} />}
       {warnings.length > 0 && (
         <div className="mt-3">
-          <div className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">Parser and agent warnings</div>
+          <div className="mb-1 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Parser and agent warnings</div>
           <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
             {warnings.map((w) => (
               <li key={w.id} className="text-[12px]">
-                <Badge tone={w.severity === "error" ? "error" : "warn"}>{w.code}</Badge> <span className="text-neutral-300">{w.message}</span>
+                <Badge tone={w.severity === "error" ? "error" : "warn"}>{w.code}</Badge> <span className="text-ink">{w.message}</span>
               </li>
             ))}
           </ul>
@@ -510,11 +504,11 @@ function CaptureDetails() {
       )}
       {agentErrors.length > 0 && (
         <div className="mt-3">
-          <div className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">Agent errors</div>
+          <div className="mb-1 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Agent errors</div>
           <ul className="flex flex-col gap-1">
             {agentErrors.map((e, i) => (
               <li key={`${e.at}-${i}`} className="text-[12px]">
-                <Badge tone="error">{e.code}</Badge> <span className="text-neutral-300">{e.message}</span>
+                <Badge tone="error">{e.code}</Badge> <span className="text-ink">{e.message}</span>
               </li>
             ))}
           </ul>
@@ -528,9 +522,9 @@ function IosProcesses({ c }: { c: NonNullable<ReturnType<typeof activeCaptureFor
   const procs = c.ios!.processes;
   return (
     <div className="mt-3">
-      <div className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">Processes seen in the log</div>
+      <div className="mb-1 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Processes seen in the log</div>
       <table className="w-full text-[12px]">
-        <thead className="text-left text-neutral-500">
+        <thead className="text-left text-muted">
           <tr>
             <th className="font-normal">pid</th>
             <th className="font-normal">process</th>
@@ -540,11 +534,11 @@ function IosProcesses({ c }: { c: NonNullable<ReturnType<typeof activeCaptureFor
         </thead>
         <tbody>
           {procs.map((p) => (
-            <tr key={p.pid} className={p.isTarget === false ? "text-neutral-500" : ""}>
+            <tr key={p.pid} className={p.isTarget === false ? "text-muted" : ""}>
               <td className="font-mono">{p.pid}</td>
               <td className="font-mono break-all">{p.processName}</td>
               <td className="break-all" title={p.executable ?? undefined}>
-                {p.attribution === "pending" ? "resolving…" : p.attribution === "ambiguous" ? <span className="text-amber-300">ambiguous</span> : (p.bundleId ?? "not an installed app")}
+                {p.attribution === "pending" ? "resolving…" : p.attribution === "ambiguous" ? <span className="text-warn">ambiguous</span> : (p.bundleId ?? "not an installed app")}
                 {p.attribution === "launch_pid" && " (launched by the agent)"}
               </td>
               <td>{p.debugLogging === false ? "off" : p.debugLogging === true || p.debugModeMarked ? "on" : "?"}</td>

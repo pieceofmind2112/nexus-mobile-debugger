@@ -1,12 +1,29 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync, StatementSync } from "node:sqlite";
-import type { NormalizedEvent, SessionStatus } from "@ga4md/event-engine";
+import { ACTIVE_SESSION_STATUSES, type NormalizedEvent, type PauseInterval, type SessionStatus } from "@ga4md/event-engine";
 
 export const newId = (prefix: "ses" | "evt" | "rej" | "diag") => `${prefix}_${randomUUID()}`;
 
 export type { SessionStatus };
 
-export const ACTIVE_STATUSES: SessionStatus[] = ["starting", "running", "device_disconnected", "restarting", "stopping"];
+/** The protocol's list (paused included since Milestone 7), so the two can never drift apart. */
+export const ACTIVE_STATUSES: readonly SessionStatus[] = ACTIVE_SESSION_STATUSES;
+
+export interface PauseRow {
+  id: number;
+  capture_session_id: string;
+  started_at: string;
+  ended_at: string | null;
+  end_reason: PauseInterval["endReason"];
+  resume_device_epoch_ms: number | null;
+  dropped_lines: number;
+}
+
+export const pauseInterval = (r: Pick<PauseRow, "started_at" | "ended_at" | "end_reason">): PauseInterval => ({
+  startedAt: r.started_at,
+  endedAt: r.ended_at,
+  endReason: r.end_reason,
+});
 
 export interface SessionRow {
   id: string;
@@ -43,6 +60,8 @@ export type SessionListRow = SessionRow & {
   rejected_count: number;
   raw_count: number;
   diagnostic_count: number;
+  /** Milestone 7: the session's pauses, oldest first. */
+  pauses: PauseInterval[];
 };
 
 export interface DeviceRow {
@@ -221,6 +240,58 @@ export class Repository {
       .run(e.status, e.endedAt, e.reason, e.logTagsAfter ? JSON.stringify(e.logTagsAfter) : null, e.restored === null ? null : e.restored ? 1 : 0, e.cleanupPending ? 1 : 0, id);
   }
 
+  // --- pauses (Milestone 7) ----------------------------------------------------
+
+  /** Opens a pause. Fails (unique index) if the session already has an open one. */
+  beginPause(sessionId: string, at: string): number {
+    return Number(this.db.prepare("INSERT INTO capture_pauses (capture_session_id, started_at) VALUES (?, ?)").run(sessionId, at).lastInsertRowid);
+  }
+
+  /** Closes the session's open pause, if any. */
+  endPause(sessionId: string, e: { at: string; reason: NonNullable<PauseInterval["endReason"]>; resumeDeviceEpochMs?: number | null }) {
+    this.db
+      .prepare("UPDATE capture_pauses SET ended_at = ?, end_reason = ?, resume_device_epoch_ms = ? WHERE capture_session_id = ? AND ended_at IS NULL")
+      .run(e.at, e.reason, e.resumeDeviceEpochMs ?? null, sessionId);
+  }
+
+  /** Adds lines discarded during the session's open pause. */
+  addPauseDroppedLines(sessionId: string, n: number) {
+    if (n <= 0) return;
+    this.db.prepare("UPDATE capture_pauses SET dropped_lines = dropped_lines + ? WHERE capture_session_id = ? AND ended_at IS NULL").run(n, sessionId);
+  }
+
+  /** Adds lines from a paused window that arrived after the resume (a logcat replay) to the session's latest pause. */
+  addLatestPauseDroppedLines(sessionId: string, n: number) {
+    if (n <= 0) return;
+    this.db
+      .prepare(
+        `UPDATE capture_pauses SET dropped_lines = dropped_lines + ?
+          WHERE id = (SELECT id FROM capture_pauses WHERE capture_session_id = ? ORDER BY started_at DESC, id DESC LIMIT 1)`,
+      )
+      .run(n, sessionId);
+  }
+
+  pauseRows(sessionId: string): PauseRow[] {
+    return (this.db.prepare("SELECT * FROM capture_pauses WHERE capture_session_id = ? ORDER BY started_at, id").all(sessionId) as Row[]).map((r) => ({
+      ...(r as unknown as PauseRow),
+      dropped_lines: Number(r.dropped_lines),
+      resume_device_epoch_ms: r.resume_device_epoch_ms === null ? null : Number(r.resume_device_epoch_ms),
+    }));
+  }
+
+  pauses(sessionId: string): PauseInterval[] {
+    return this.pauseRows(sessionId).map(pauseInterval);
+  }
+
+  /** Imports: the file's pauses, stored as given (an open one is closed at `closeOpenAt`). */
+  insertPauses(sessionId: string, pauses: readonly PauseInterval[], closeOpenAt: string) {
+    const st = this.db.prepare("INSERT INTO capture_pauses (capture_session_id, started_at, ended_at, end_reason) VALUES (?, ?, ?, ?)");
+    for (const p of pauses) {
+      if (p.endedAt === null) st.run(sessionId, p.startedAt, closeOpenAt > p.startedAt ? closeOpenAt : p.startedAt, p.endReason ?? "agent_exited_without_stopping");
+      else st.run(sessionId, p.startedAt, p.endedAt, p.endReason);
+    }
+  }
+
   /**
    * Sessions a previous agent process left active (it crashed or was killed).
    * Each is closed as `aborted` / `agent_exited_without_stopping`, ended at its
@@ -234,7 +305,11 @@ export class Repository {
     return this.transaction(() =>
       rows.map((r) => {
         const last = this.db.prepare("SELECT max(received_at) AS t FROM raw_records WHERE capture_session_id = ?").get(r.id) as { t: string | null };
-        const endedAt = last.t && last.t > r.started_at ? last.t : r.started_at;
+        // A paused capture stopped collecting when the pause began, which can be after its last line.
+        const open = this.db.prepare("SELECT started_at FROM capture_pauses WHERE capture_session_id = ? AND ended_at IS NULL").get(r.id) as { started_at: string } | undefined;
+        let endedAt = last.t && last.t > r.started_at ? last.t : r.started_at;
+        if (open && open.started_at > endedAt) endedAt = open.started_at;
+        if (open) this.endPause(r.id, { at: endedAt, reason: "agent_exited_without_stopping" });
         const android = r.platform === "android";
         this.db
           .prepare("UPDATE capture_sessions SET status = 'aborted', ended_at = ?, end_reason = 'agent_exited_without_stopping', cleanup_pending = ? WHERE id = ?")
@@ -246,7 +321,9 @@ export class Repository {
           severity: "warning",
           message:
             `The agent stopped without closing this capture (it crashed or was killed while the session was ${r.status}). ` +
-            `The session was closed when the agent started again at ${now}; it ends at the last stored line (${endedAt}). ` +
+            (open
+              ? `The session was closed when the agent started again at ${now}; it ends when its last pause began (${endedAt}). `
+              : `The session was closed when the agent started again at ${now}; it ends at the last stored line (${endedAt}). `) +
             `Nothing the device logged after that is in this session.` +
             (android ? " The Firebase log tags are restored as soon as the device is connected." : " iOS captures change nothing on the device, so there is nothing to restore."),
           rawIds: [],
@@ -280,9 +357,10 @@ export class Repository {
       (SELECT count(*) FROM diagnostics g WHERE g.capture_session_id = s.id) AS diagnostic_count
     FROM capture_sessions s LEFT JOIN devices d ON d.id = s.device_id`;
 
-  private static listRow(r: Row): SessionListRow {
+  private listRow(r: Row): SessionListRow {
     return {
       ...(r as unknown as SessionListRow),
+      pauses: this.pauses(String(r.id)),
       event_count: Number(r.event_count),
       rejected_count: Number(r.rejected_count),
       raw_count: Number(r.raw_count),
@@ -292,8 +370,8 @@ export class Repository {
 
   /** Newest first. */
   listSessions(opts: { limit: number; offset: number } = { limit: -1, offset: 0 }): SessionListRow[] {
-    return (this.db.prepare(`${Repository.LIST_SELECT} ORDER BY s.started_at DESC, s.rowid DESC LIMIT ? OFFSET ?`).all(opts.limit, opts.offset) as Row[]).map(
-      Repository.listRow,
+    return (this.db.prepare(`${Repository.LIST_SELECT} ORDER BY s.started_at DESC, s.rowid DESC LIMIT ? OFFSET ?`).all(opts.limit, opts.offset) as Row[]).map((r) =>
+      this.listRow(r),
     );
   }
 
@@ -303,7 +381,7 @@ export class Repository {
 
   getSessionListRow(id: string): SessionListRow | undefined {
     const r = this.db.prepare(`${Repository.LIST_SELECT} WHERE s.id = ?`).get(id) as Row | undefined;
-    return r ? Repository.listRow(r) : undefined;
+    return r ? this.listRow(r) : undefined;
   }
 
   getDevice(id: string): DeviceRow | undefined {

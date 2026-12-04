@@ -45,6 +45,20 @@ export function VirtualList({ ids, rowHeight, selectedId, onSelect, renderRow, l
     }
   }, [ids, rowHeight]);
 
+  // An outside selection (Needs attention, the inspector's related events) scrolls its row into view.
+  // Only on a new selection, not on every arriving event.
+  const revealed = useRef<string | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !selectedId || revealed.current === selectedId) return;
+    const i = ids.indexOf(selectedId);
+    if (i < 0) return;
+    revealed.current = selectedId;
+    const top = i * rowHeight;
+    if (top < el.scrollTop) el.scrollTop = top;
+    else if (top + rowHeight > el.scrollTop + el.clientHeight) el.scrollTop = top + rowHeight - el.clientHeight;
+  }, [selectedId, ids, rowHeight]);
+
   const onScroll = () => {
     const el = ref.current;
     if (!el) return;
@@ -88,7 +102,7 @@ export function VirtualList({ ids, rowHeight, selectedId, onSelect, renderRow, l
   }
 
   return (
-    <div ref={ref} onScroll={onScroll} onKeyDown={onKeyDown} tabIndex={0} role="listbox" aria-label={label} className="relative min-h-0 flex-1 overflow-y-auto outline-none">
+    <div ref={ref} onScroll={onScroll} onKeyDown={onKeyDown} tabIndex={0} role="listbox" aria-label={label} className="nx-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]">
       <div style={{ height: ids.length * rowHeight, position: "relative" }}>{rows}</div>
     </div>
   );

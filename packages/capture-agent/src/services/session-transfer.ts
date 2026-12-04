@@ -59,6 +59,8 @@ export function exportSession(repo: Repository, sessionId: string, meta: { agent
     ...(mode ? { capture_mode: mode } : {}),
     ...(s.platform_details ? { platform_details: JSON.parse(s.platform_details) as Record<string, JsonValue> } : {}),
   };
+  // Milestone 7: written only when the capture was paused (no version bump; see export-format.ts).
+  const pauses = repo.pauses(sessionId);
   return {
     format: SESSION_EXPORT_FORMAT,
     // Version 3 only when the session carries its fields: Android exports stay version 2.
@@ -90,6 +92,7 @@ export function exportSession(repo: Repository, sessionId: string, meta: { agent
       cleanup_pending: Number(s.cleanup_pending) === 1 ? 1 : 0,
       imported_at: s.imported_at ?? null,
       ...iosFields,
+      ...(pauses.length > 0 ? { pauses } : {}),
     },
     device: device
       ? {
@@ -200,6 +203,8 @@ export function importSession(repo: Repository, data: unknown, opts: { copy: boo
       x.device ?? { id: s.device_id, platform: s.platform, model: null, os_version: null, first_seen_at: s.started_at, last_seen_at: s.ended_at ?? s.started_at },
     );
     repo.insertImportedSession(row);
+    // A pause still open in a file exported mid-capture is closed where the imported session ends.
+    if (s.pauses?.length) repo.insertPauses(sessionId, s.pauses, row.ended_at ?? opts.now);
     for (const r of x.rawRecords) rawId.set(r.id, repo.insertImportedRaw(sessionId, { ...r, id: remapRaw ? null : r.id }));
     for (const e of x.events) {
       const ev: NormalizedEvent = {

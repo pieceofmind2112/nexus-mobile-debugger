@@ -6,9 +6,10 @@
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { QA_CHECK_LABELS, type RuleSet, type RuleSetList, type StoredRuleSet } from "@ga4md/event-engine/protocol";
+import { PageIntro } from "../../app/App.tsx";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
-import { Badge, Button } from "../../components/ui.tsx";
+import { Badge, Banner, Button, Card, inputClass } from "../../components/ui.tsx";
 import { ApiError } from "../../lib/api.ts";
 import { downloadText } from "../export/download.ts";
 import { checkRulesText, formatRules, rulesFileName, rulesFromFile, ruleSummary, withEventRule } from "./model.ts";
@@ -16,9 +17,7 @@ import { draftRuleStore, useRules } from "./useRules.ts";
 
 export function RulesPage({ app, recentPackages }: { app: string | null; recentPackages: () => string[] }) {
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-7xl p-4">{app ? <RulesEditor key={app} app={app} /> : <AppPicker recentPackages={recentPackages} />}</div>
-    </div>
+    <>{app ? <RulesEditor key={app} app={app} /> : <AppPicker recentPackages={recentPackages} />}</>
   );
 }
 
@@ -36,26 +35,28 @@ function AppPicker({ recentPackages }: { recentPackages: () => string[] }) {
   const others = [...new Set([streamApp, typedApp, ...recentPackages()].filter((x): x is string => !!x))].filter((a) => !saved.some((r) => r.appIdentifier === a));
   return (
     <>
-      <h1 className="text-[15px] font-semibold text-neutral-100">QA Rules</h1>
-      <p className="mt-1 max-w-3xl text-[12px] text-neutral-400">
-        Rules are kept per app (Android package or iOS bundle ID) on this computer. Choose an app to edit its rules. An app without saved rules uses the defaults: only the duplicate-event heuristic, as a warning.
-      </p>
+      <PageIntro
+        page="Rules"
+        title="QA rules"
+        description="Rules are kept per app (Android package or iOS bundle ID) on this computer. An app without saved rules uses the defaults: only the duplicate-event heuristic, as a warning."
+      />
       {error && (
-        <p role="alert" className="mt-2 text-red-300">
-          Could not list saved rules: {error}
-        </p>
+        <div className="mb-4">
+          <Banner tone="error">Could not list saved rules: {error}</Banner>
+        </div>
       )}
-      <h2 className="mt-4 mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">Apps with saved rules</h2>
+      <Card title="Choose an app" icon="rules" bodyClassName="p-5">
+      <h2 className="mb-1.5 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Apps with saved rules</h2>
       {saved.length === 0 ? (
-        <p className="text-[12px] text-neutral-500">{list ? "None yet." : "Loading…"}</p>
+        <p className="text-[12px] text-muted">{list ? "None yet." : "Loading…"}</p>
       ) : (
         <ul className="flex flex-col gap-1">
           {saved.map((r) => (
             <li key={r.appIdentifier} className="flex items-center gap-2 text-[12.5px]">
-              <a href={href.rules(r.appIdentifier)} className="font-mono text-sky-400 hover:underline">
+              <a href={href.rules(r.appIdentifier)} className="font-mono text-accent-ink hover:underline">
                 {r.appIdentifier}
               </a>
-              <span className="text-neutral-500">
+              <span className="text-muted">
                 rev {r.revision} · {r.eventRules} event rule{r.eventRules === 1 ? "" : "s"} · saved {r.updatedAt}
               </span>
             </li>
@@ -64,11 +65,11 @@ function AppPicker({ recentPackages }: { recentPackages: () => string[] }) {
       )}
       {others.length > 0 && (
         <>
-          <h2 className="mt-4 mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">Recent apps (default rules)</h2>
+          <h2 className="mt-5 mb-1.5 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Recent apps (default rules)</h2>
           <ul className="flex flex-wrap gap-2">
             {others.map((a) => (
               <li key={a}>
-                <a href={href.rules(a)} className="font-mono text-[12.5px] text-sky-400 hover:underline">
+                <a href={href.rules(a)} className="font-mono text-[12.5px] text-accent-ink hover:underline">
                   {a}
                 </a>
               </li>
@@ -77,7 +78,7 @@ function AppPicker({ recentPackages }: { recentPackages: () => string[] }) {
         </>
       )}
       <form
-        className="mt-4 flex items-center gap-2"
+        className="mt-5 flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (typed.trim()) window.location.hash = href.rules(typed.trim());
@@ -89,12 +90,13 @@ function AppPicker({ recentPackages }: { recentPackages: () => string[] }) {
           placeholder="com.example.app"
           aria-label="App package or bundle ID"
           spellCheck={false}
-          className="w-72 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 font-mono text-[12px]"
+          className={`${inputClass} w-72 font-mono`}
         />
         <Button type="submit" disabled={!typed.trim()}>
           Open rules
         </Button>
       </form>
+      </Card>
     </>
   );
 }
@@ -205,51 +207,49 @@ function RulesEditor({ app }: { app: string }) {
 
   if (rules.state === "error") {
     return (
-      <p role="alert" className="text-red-300">
-        Could not read the rules for {app}: {rules.message}
-      </p>
+      <>
+        <PageIntro page="Rules" title={<span className="font-mono text-[clamp(22px,2vw,30px)] tracking-[-0.6px] break-all">{app}</span>} description="QA rules for this app." />
+        <Banner tone="error">
+          Could not read the rules for {app}: {rules.message}
+        </Banner>
+      </>
     );
   }
-  if (base === null || text === null) return <p className="text-neutral-500">Loading rules for {app}…</p>;
+  if (base === null || text === null) return <p className="text-muted">Loading rules for {app}…</p>;
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <a href={href.rules()} className="text-[12px] text-sky-400 hover:underline">
-          ← QA Rules
-        </a>
-        <h1 className="font-mono text-[15px] text-neutral-100">{app}</h1>
-        {stored?.stored ? <Badge tone="info">saved rev {stored.revision}</Badge> : <Badge>defaults (not saved)</Badge>}
-        {dirty && <Badge tone="warn">unsaved changes</Badge>}
-        {check.ok ? <Badge tone="ok">valid</Badge> : <Badge tone="error">invalid</Badge>}
-      </div>
-      {changedElsewhere && (
-        <div role="status" className="mt-2 flex items-center gap-2 rounded border border-amber-800 bg-amber-950/40 px-2 py-1.5 text-[12px] text-amber-200">
-          <span className="flex-1">
-            The saved rules changed (now {stored?.stored ? `revision ${stored.revision}` : "deleted"}) since this editor loaded them. Saving will be refused until you reload them.
+      <PageIntro
+        page="Rules"
+        title={<span className="font-mono text-[clamp(22px,2vw,30px)] tracking-[-0.6px] break-all">{app}</span>}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            {stored?.stored ? <Badge tone="info">saved rev {stored.revision}</Badge> : <Badge>defaults (not saved)</Badge>}
+            {dirty && <Badge tone="warn">unsaved changes</Badge>}
+            {check.ok ? <Badge tone="ok">valid</Badge> : <Badge tone="error">invalid</Badge>}
           </span>
-          <Button onClick={reloadSaved}>Reload saved rules{dirty ? " (discards your edit)" : ""}</Button>
+        }
+        actions={
+          <a href={href.rules()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-control px-3.5 text-[13px] font-medium text-ink hover:bg-hover">
+            All apps
+          </a>
+        }
+      />
+      {changedElsewhere && (
+        <div className="mb-3">
+          <Banner tone="warn" actions={<Button onClick={reloadSaved}>Reload saved rules{dirty ? " (discards your edit)" : ""}</Button>}>
+            The saved rules changed (now {stored?.stored ? `revision ${stored.revision}` : "deleted"}) since this editor loaded them. Saving will be refused until you reload them.
+          </Banner>
         </div>
       )}
       {notice && (
-        <p
-          role={notice.tone === "error" ? "alert" : "status"}
-          className={`mt-2 rounded border px-2 py-1.5 text-[12px] ${
-            notice.tone === "error"
-              ? "border-red-900 bg-red-950/50 text-red-200"
-              : notice.tone === "warn"
-                ? "border-amber-800 bg-amber-950/40 text-amber-200"
-                : notice.tone === "ok"
-                  ? "border-emerald-900 bg-emerald-950/40 text-emerald-200"
-                  : "border-sky-900 bg-sky-950/40 text-sky-200"
-          }`}
-        >
-          {notice.text}
-        </p>
+        <div className="mb-3">
+          <Banner tone={notice.tone}>{notice.text}</Banner>
+        </div>
       )}
-      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-label="Rule set JSON" className="min-w-0">
-          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-label="Rule set JSON" className="min-w-0 rounded-xl border border-line bg-surface p-4 shadow-card">
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
             <Button kind="primary" disabled={!check.ok || !dirty || busy !== null || changedElsewhere} onClick={() => void save()}>
               {busy === "save" ? "Saving…" : "Save"}
             </Button>
@@ -298,10 +298,10 @@ function RulesEditor({ app }: { app: string }) {
             spellCheck={false}
             aria-label={`QA rules for ${app} (JSON)`}
             aria-invalid={!check.ok}
-            className="h-[60vh] w-full resize-y rounded border border-neutral-700 bg-neutral-950 p-2 font-mono text-[12px] leading-[1.45] text-neutral-100"
+            className="nx-scroll h-[60vh] w-full resize-y rounded-lg border border-line-strong bg-soft p-3 font-mono text-[12px] leading-[1.5] text-ink"
           />
           {!check.ok && (
-            <ul role="alert" className="mt-1 flex flex-col gap-0.5 text-[12px] text-red-300">
+            <ul role="alert" className="mt-1 flex flex-col gap-0.5 text-[12px] text-error">
               {check.issues.map((i, k) => (
                 <li key={k} className="font-mono break-all">
                   {i}
@@ -310,10 +310,10 @@ function RulesEditor({ app }: { app: string }) {
             </ul>
           )}
         </section>
-        <aside className="min-w-0 text-[12px]">
-          <h2 className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">What these rules check</h2>
+        <aside className="min-w-0 self-start rounded-xl border border-line bg-surface p-4 text-[12.5px] shadow-card">
+          <h2 className="mb-1 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">What these rules check</h2>
           {check.ok ? (
-            <ul className="flex list-disc flex-col gap-0.5 pl-4 text-neutral-300">
+            <ul className="flex list-disc flex-col gap-0.5 pl-4 text-ink">
               {ruleSummary(check.value).map((l, i) => (
                 <li key={i} className="break-words">
                   {l}
@@ -321,7 +321,7 @@ function RulesEditor({ app }: { app: string }) {
               ))}
             </ul>
           ) : (
-            <p className="text-neutral-500">Fix the errors to see the summary.</p>
+            <p className="text-muted">Fix the errors to see the summary.</p>
           )}
           <Help />
         </aside>
@@ -332,24 +332,24 @@ function RulesEditor({ app }: { app: string }) {
 
 function Help() {
   return (
-    <div className="mt-4 flex flex-col gap-2 text-neutral-400">
-      <h2 className="text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">What each check can and cannot conclude</h2>
+    <div className="mt-4 flex flex-col gap-2 text-sub">
+      <h2 className="text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">What each check can and cannot conclude</h2>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-        <dt className="text-neutral-300">{QA_CHECK_LABELS.required}</dt>
+        <dt className="text-ink">{QA_CHECK_LABELS.required}</dt>
         <dd>Fails when the event was logged without the parameter (name or short name).</dd>
-        <dt className="text-neutral-300">{QA_CHECK_LABELS.type}</dt>
+        <dt className="text-ink">{QA_CHECK_LABELS.type}</dt>
         <dd>
           Only when an upload batch dump stated the type. Verbose log text carries no types, so on Android captures this is usually <em>not checkable</em>: never a pass, never a fail.
         </dd>
-        <dt className="text-neutral-300">{QA_CHECK_LABELS.text_format}</dt>
+        <dt className="text-ink">{QA_CHECK_LABELS.text_format}</dt>
         <dd>What the exact logged text looks like. Android prints the number 3 and the text &quot;3&quot; the same way, so this says nothing about the type.</dd>
-        <dt className="text-neutral-300">{QA_CHECK_LABELS.allowed_values}</dt>
+        <dt className="text-ink">{QA_CHECK_LABELS.allowed_values}</dt>
         <dd>Exact match on the logged text (case-sensitive unless ignoreCase).</dd>
-        <dt className="text-neutral-300">{QA_CHECK_LABELS.event_name}</dt>
+        <dt className="text-ink">{QA_CHECK_LABELS.event_name}</dt>
         <dd>The whole name must match. SDK events (origin auto) are skipped unless checkAutoEvents.</dd>
-        <dt className="text-neutral-300">{QA_CHECK_LABELS.items_structure}</dt>
+        <dt className="text-ink">{QA_CHECK_LABELS.items_structure}</dt>
         <dd>Only on items logged as a typed array. Android verbose logging has not been seen to log nested items, so on today&apos;s captures this is <em>not checkable</em>.</dd>
-        <dt className="text-neutral-300">{QA_CHECK_LABELS.duplicate}</dt>
+        <dt className="text-ink">{QA_CHECK_LABELS.duplicate}</dt>
         <dd>A warning, never a failure: same name and identical parameters within the window. An app can log the same event twice on purpose.</dd>
       </dl>
       <p>

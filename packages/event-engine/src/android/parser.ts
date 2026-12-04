@@ -153,6 +153,29 @@ export class AndroidLogcatParser {
     return outputs;
   }
 
+  /**
+   * The capture was paused (Milestone 7): the collector stops, and the next
+   * line will come from after the resume. A record still open at this point
+   * (an upload batch dump) is cut in half. It is dropped with a warning and
+   * never completed with lines from after the resume; its lines stay stored
+   * raw. Per-thread context is dropped as in reset().
+   */
+  cutForPause(): ParserOutput[] {
+    const outputs: ParserOutput[] = [];
+    for (const [key, lines] of this.batches) {
+      outputs.push(
+        diag("event_cut_by_pause", "warning",
+          `an upload batch dump from ${key} was still open when the capture was paused; it was dropped (never joined with lines logged after the resume). Its lines are kept raw.`,
+          lines.map((l) => l.id)),
+      );
+    }
+    this.batches.clear();
+    this.serviceCtx.clear();
+    this.pendingAppId.clear();
+    this.recentByPid.clear();
+    return outputs;
+  }
+
   private remember(r: LogcatRecord) {
     const list = this.recentByPid.get(r.pid) ?? [];
     list.push(r);

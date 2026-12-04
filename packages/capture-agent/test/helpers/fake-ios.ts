@@ -50,6 +50,8 @@ export class FakeIos implements IosToolbox {
   /** Default fixture for every spawn without a plan. */
   fixture = IOS_FIXTURE;
   syslogPlan: SyslogPlan[] = [];
+  /** Milestone 7 tests: idevicesyslog echoes what the test writes to its stdin. */
+  echoStdin = false;
   calls: Array<{ tool: string; args: string[] }> = [];
   spawns: Array<{ args: string[]; child: ChildProcessWithoutNullStreams }> = [];
 
@@ -79,7 +81,10 @@ export class FakeIos implements IosToolbox {
   spawnSyslog(args: string[]): ChildProcessWithoutNullStreams {
     this.calls.push({ tool: "idevicesyslog", args });
     const plan = this.syslogPlan.shift() ?? { exitAfter: -1, code: 0 };
-    const child = spawn(process.execPath, [FAKE_SYSLOG, plan.fixture ?? this.fixture, String(plan.exitAfter), String(plan.code), String(plan.exitDelayMs ?? 0), args[args.indexOf("-u") + 1]], { stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [FAKE_SYSLOG, plan.fixture ?? this.fixture, String(plan.exitAfter), String(plan.code), String(plan.exitDelayMs ?? 0), args[args.indexOf("-u") + 1]], {
+      stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env, FAKE_ECHO_STDIN: this.echoStdin ? "1" : "0" },
+    });
     this.spawns.push({ args, child });
     return child;
   }

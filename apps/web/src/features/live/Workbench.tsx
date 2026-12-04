@@ -1,0 +1,525 @@
+/**
+ * The Live debugger workbench (Milestone 7): event stream, inspector and Needs
+ * attention. Three columns at ≥1440 px; stream + inspector with a toggleable
+ * Needs attention panel from 1024 px; one column with tabs below that.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { CaptureStatusInfo, NormalizedEvent, QaResult } from "@ga4md/event-engine/protocol";
+import { useActions, useApp } from "../../app/context.tsx";
+import { href } from "../../app/route.ts";
+import { Icon } from "../../components/icons.tsx";
+import { Badge, Button, Card, Kbd, SourceBadge } from "../../components/ui.tsx";
+import { createStore } from "../../lib/store.ts";
+import { Inspector } from "../inspector/Inspector.tsx";
+import { QA_FILTER_LABELS, QA_FILTERS, totals, type QaFilter } from "../qa/model.ts";
+import type { EventQaState } from "../qa/QaViews.tsx";
+import { eventNameCounts, filterIds, isFiltering, noFilters, STATUS_FILTERS, STATUS_LABELS, type StatusFilter, type StreamFilters } from "../live-events/filters.ts";
+import { deviceTime } from "../live-events/format.ts";
+import { displayedIds, pendingWhilePaused } from "../live-events/stream.ts";
+import { VirtualList } from "../live-events/VirtualList.tsx";
+import { EventIcon } from "./EventIcon.tsx";
+import { needsAttention, worstFinding, type AttentionItem } from "./model.ts";
+
+/** Filters outlive the page component, so leaving Live and coming back keeps them. */
+const filterStore = createStore<StreamFilters>(noFilters);
+/** 1024–1439 px: whether the Needs attention panel is shown. */
+const attentionOpenStore = createStore(false);
+/** Below 1024 px: which panel the tabs show. */
+type NarrowTab = "stream" | "inspector" | "attention";
+const narrowTabStore = createStore<NarrowTab>("stream");
+
+const ROW_HEIGHT = 44;
+const COLS = "grid-cols-[minmax(82px,.6fr)_minmax(0,2.2fr)_minmax(58px,.6fr)_18px]";
+
+type Layout = "wide" | "medium" | "narrow";
+function useLayout(): Layout {
+  const q = (m: string) => typeof window !== "undefined" && window.matchMedia(m).matches;
+  const read = (): Layout => (q("(min-width: 1440px)") ? "wide" : q("(min-width: 1024px)") ? "medium" : "narrow");
+  return useSyncExternalStore(
+    (cb) => {
+      const ms = [window.matchMedia("(min-width: 1440px)"), window.matchMedia("(min-width: 1024px)")];
+      for (const m of ms) m.addEventListener("change", cb);
+      return () => {
+        for (const m of ms) m.removeEventListener("change", cb);
+      };
+    },
+    read,
+  );
+}
+
+export interface WorkbenchProps {
+  active: CaptureStatusInfo | null;
+  app: string | null;
+  qa: ReadonlyMap<string, QaResult[]>;
+  rules: { state: "loading" } | { state: "error"; message: string } | { state: "ok"; stored: boolean; revision: number | null; appIdentifier: string };
+}
+
+export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
+  const actions = useActions();
+  const stream = useApp((s) => s.stream);
+  const selectedEventId = useApp((s) => s.selectedEventId);
+  const layout = useLayout();
+  const attentionOpen = useSyncExternalStore(attentionOpenStore.subscribe, attentionOpenStore.get);
+  const narrowTab = useSyncExternalStore(narrowTabStore.subscribe, narrowTabStore.get);
+
+  const shown = useMemo(() => displayedIds(stream), [stream]);
+  const attention = useMemo(() => needsAttention(shown, stream.byId, qa), [shown, stream.byId, qa]);
+  const selected = selectedEventId ? (stream.byId.get(selectedEventId) ?? null) : null;
+
+  const select = useCallback(
+    (id: string) => {
+      actions.selectEvent(id);
+      if (layout === "narrow") narrowTabStore.set("inspector");
+    },
+    [actions, layout],
+  );
+
+  const selectedQa: EventQaState | undefined = !selected
+    ? undefined
+    : rules.state === "ok"
+      ? {
+          state: "ok",
+          results: qa.get(selected.id) ?? [],
+          rules: { appIdentifier: rules.appIdentifier, stored: rules.stored, revision: rules.revision },
+          note: stream.notLoaded > 0 ? `Computed over the ${stream.byId.size} events loaded here; duplicates among older events are found in the timeline.` : undefined,
+        }
+      : rules.state === "error"
+        ? { state: "error", message: rules.message }
+        : { state: "loading" };
+
+  const streamCard = (
+    <StreamCard
+      active={active}
+      app={app}
+      qa={qa}
+      rules={rules}
+      onSelect={select}
+      attentionToggle={
+        layout === "medium" ? (
+          <Button
+            kind={attentionOpen ? "primary" : "default"}
+            icon="warning"
+            aria-pressed={attentionOpen}
+            onClick={() => attentionOpenStore.set(!attentionOpen)}
+            title="Show or hide events with QA findings"
+          >
+            Needs attention
+            <span className={`rounded px-1.5 font-mono text-[11px] ${attentionOpen ? "bg-white/20" : "bg-soft text-sub"}`}>{attention.length}</span>
+          </Button>
+        ) : null
+      }
+    />
+  );
+  const inspectorCard = (
+    <section aria-label="Event inspector" className="min-w-0 rounded-xl border border-line bg-surface shadow-card min-[1024px]:sticky min-[1024px]:top-4 min-[1024px]:max-h-[calc(100vh-88px)] min-[1024px]:overflow-y-auto nx-scroll">
+      <Inspector eventId={selected ? selected.id : null} liveEvent={selected} qa={selectedQa} onSelectEvent={select} />
+    </section>
+  );
+  const attentionCard = <AttentionCard items={attention} selectedId={selectedEventId} onSelect={select} grid={layout === "medium"} />;
+
+  if (layout === "narrow") {
+    const tabs: Array<{ id: NarrowTab; label: string; badge?: number }> = [
+      { id: "stream", label: "Stream" },
+      { id: "inspector", label: "Inspector" },
+      { id: "attention", label: "Needs attention", badge: attention.length },
+    ];
+    return (
+      <div>
+        <div role="tablist" aria-label="Workbench" className="mb-3 flex gap-1 rounded-lg border border-line bg-soft p-1">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={narrowTab === t.id}
+              onClick={() => narrowTabStore.set(t.id)}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold ${narrowTab === t.id ? "bg-surface text-accent-ink shadow-card" : "text-sub hover:text-ink"}`}
+            >
+              {t.label}
+              {t.badge !== undefined && <span className="rounded bg-bg px-1.5 font-mono text-[11px] text-sub">{t.badge}</span>}
+            </button>
+          ))}
+        </div>
+        <div role="tabpanel">{narrowTab === "stream" ? streamCard : narrowTab === "inspector" ? inspectorCard : attentionCard}</div>
+      </div>
+    );
+  }
+  if (layout === "medium") {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-[minmax(330px,1fr)_minmax(390px,1.25fr)] items-start gap-4">
+          {streamCard}
+          {inspectorCard}
+        </div>
+        {attentionOpen && attentionCard}
+      </div>
+    );
+  }
+  return (
+    <div className="grid grid-cols-[minmax(340px,1fr)_minmax(430px,1.4fr)_minmax(270px,.8fr)] items-start gap-4">
+      {streamCard}
+      {inspectorCard}
+      {attentionCard}
+    </div>
+  );
+}
+
+function StreamCard({
+  active,
+  app,
+  qa,
+  rules,
+  onSelect,
+  attentionToggle,
+}: WorkbenchProps & { onSelect: (id: string) => void; attentionToggle: ReactNode }) {
+  const actions = useActions();
+  const stream = useApp((s) => s.stream);
+  const selectedEventId = useApp((s) => s.selectedEventId);
+  const connection = useApp((s) => s.connection);
+  const filters = useSyncExternalStore(filterStore.subscribe, filterStore.get);
+  const setFilters = (f: Partial<StreamFilters>) => filterStore.set((x) => ({ ...x, ...f }));
+  const searchRef = useRef<HTMLInputElement>(null);
+  const qaTotals = useMemo(() => totals(qa), [qa]);
+  const shown = useMemo(() => displayedIds(stream), [stream]);
+  const ids = useMemo(() => filterIds(shown, stream.byId, filters, qa), [shown, stream.byId, filters, qa]);
+  const pending = useMemo(() => pendingWhilePaused(stream), [stream]);
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+  // ⌘K / Ctrl-K and "/" focus search; "p" freezes or unfreezes the view (when not typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        return;
+      }
+      const t = e.target as HTMLElement | null;
+      const typing = t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA");
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === "p") {
+        if (stream.paused) actions.resumeDisplay();
+        else actions.pauseDisplay();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [actions, stream.paused]);
+
+  const renderRow = useCallback(
+    (id: string, isSelected: boolean) => {
+      const e = stream.byId.get(id);
+      if (!e) return null;
+      return <StreamRow e={e} selected={isSelected} worst={worstFinding(qa.get(id))} />;
+    },
+    [stream.byId, qa],
+  );
+
+  const status = footerStatus(active, connection.kind === "live");
+
+  return (
+    <Card
+      title="Event stream"
+      icon="stream"
+      count={ids.length}
+      bodyClassName=""
+      actions={
+        <>
+          {attentionToggle}
+          {stream.paused ? (
+            <Button kind="primary" icon="play" onClick={actions.resumeDisplay} title="Unfreeze the view (p)">
+              Unfreeze{pending > 0 ? ` (${pending} new)` : ""}
+            </Button>
+          ) : (
+            <Button kind="ghost" icon="pause" onClick={actions.pauseDisplay} title="Freeze the view; capture keeps running (p)">
+              Freeze view
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="flex flex-wrap gap-2 px-4 pt-3 pb-2">
+        <label className="flex min-w-[180px] flex-1 items-center gap-2 rounded-md border border-line-strong bg-control px-2.5 text-muted focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus">
+          <Icon name="search" size={16} />
+          <input
+            ref={searchRef}
+            value={filters.search}
+            onChange={(e) => setFilters({ search: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setFilters({ search: "" });
+                e.currentTarget.blur();
+              }
+            }}
+            placeholder="Search event names"
+            aria-label="Search event names"
+            spellCheck={false}
+            className="w-full min-w-0 border-0 bg-transparent py-0 text-[13px] leading-9 text-ink outline-none placeholder:text-muted focus-visible:outline-none"
+          />
+          <Kbd>{mac ? "⌘K" : "Ctrl K"}</Kbd>
+        </label>
+        <FiltersMenu filters={filters} setFilters={setFilters} />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 text-[11.5px] text-muted">
+        <span className="inline-flex items-center gap-1" title="The stream is always sorted by device time, newest first">
+          <Icon name="order" size={13} /> Newest first
+        </span>
+        {app &&
+          (rules.state === "ok" ? (
+            <a href={href.rules(app)} className="hover:text-accent-ink hover:underline" title="QA rules applied to this stream">
+              {rules.stored ? `QA rules rev ${rules.revision}` : "Default QA rules (duplicate heuristic only)"}
+              {" · "}
+              <span className={qaTotals.fail ? "font-medium text-error" : ""}>{qaTotals.fail} failed</span>
+              {" · "}
+              <span className={qaTotals.warning ? "font-medium text-warn" : ""}>{qaTotals.warning} possible duplicate</span>
+            </a>
+          ) : rules.state === "error" ? (
+            <span className="text-error">QA rules could not be read: {rules.message}</span>
+          ) : (
+            <span>reading QA rules…</span>
+          ))}
+        <span className="ml-auto flex items-center gap-2">
+          <Button kind="ghost" onClick={actions.clearVisible} disabled={shown.length === 0} title="Hide the events listed now. Nothing is deleted.">
+            Clear visible
+          </Button>
+          {stream.hidden.size > 0 && (
+            <Button kind="ghost" onClick={actions.restoreCleared}>
+              Show {stream.hidden.size} cleared
+            </Button>
+          )}
+        </span>
+      </div>
+      {stream.notLoaded > 0 && stream.sessionId && (
+        <p className="border-t border-line bg-soft px-4 py-1.5 text-[11.5px] text-sub">
+          {stream.notLoaded} older events of this session are stored but not loaded here; QA findings here cover the loaded ones.{" "}
+          <a href={href.session(stream.sessionId)} className="text-accent-ink hover:underline">
+            Open the full session in the timeline →
+          </a>
+        </p>
+      )}
+      <div className={`grid ${COLS} min-h-8 items-center gap-2.5 border-y border-line bg-soft px-4 text-[10px] font-bold tracking-[1.2px] text-muted uppercase`}>
+        <span title="Device clock, as logged">Time</span>
+        <span>Event name</span>
+        <span>Source</span>
+        <span className="sr-only">QA status</span>
+      </div>
+      <div className="flex h-[clamp(325px,50vh,620px)] flex-col">
+        {ids.length === 0 ? (
+          <EmptyState hasSession={!!stream.sessionId} anyShown={shown.length > 0} cleared={stream.hidden.size > 0} live={connection.kind === "live"} capturing={!!active} />
+        ) : (
+          <VirtualList ids={ids} rowHeight={ROW_HEIGHT} selectedId={selectedEventId} onSelect={onSelect} renderRow={renderRow} label="Captured events, newest first" />
+        )}
+      </div>
+      <div className="flex min-h-[34px] items-center justify-between gap-2 border-t border-line px-4 py-1.5 text-[12px] text-muted">
+        <span>
+          {ids.length !== shown.length ? `${ids.length} of ${shown.length}` : ids.length} event{ids.length === 1 ? "" : "s"}
+          {stream.hidden.size > 0 ? ` · ${stream.hidden.size} cleared from view` : ""}
+          {stream.paused ? ` · view frozen${pending > 0 ? `, ${pending} new waiting` : ""}` : ""}
+        </span>
+        <span className={`flex items-center gap-1.5 ${status.cls}`} role="status">
+          <span className={`h-1.5 w-1.5 rounded-full bg-current ${status.pulse ? "animate-pulse" : ""}`} aria-hidden />
+          {status.label}
+        </span>
+      </div>
+    </Card>
+  );
+}
+
+export function footerStatus(active: CaptureStatusInfo | null, agentLive: boolean): { label: string; cls: string; pulse?: boolean } {
+  if (!agentLive) return { label: "Disconnected", cls: "text-slate" };
+  if (!active) return { label: "Not capturing", cls: "text-muted" };
+  if (active.state === "paused") return { label: "Paused", cls: "text-info" };
+  if (active.state === "device_disconnected") return { label: "Disconnected", cls: "text-slate" };
+  if (active.state === "running") return { label: "Listening", cls: "text-ok", pulse: true };
+  return { label: active.state === "restarting" ? "Restarting" : active.state === "starting" ? "Starting" : "Stopping", cls: "text-info" };
+}
+
+function StreamRow({ e, selected, worst }: { e: NormalizedEvent; selected: boolean; worst: "fail" | "warning" | null }) {
+  return (
+    <div className={`relative grid h-full cursor-default ${COLS} items-center gap-2.5 border-b border-line px-4 ${selected ? "bg-selected" : "hover:bg-hover"}`}>
+      {selected && <span className="absolute inset-y-0 left-0 w-[3px] bg-accent" aria-hidden />}
+      <span className="font-mono text-[12px] whitespace-nowrap text-sub tabular-nums">{deviceTime(e)}</span>
+      <span className="flex min-w-0 items-center gap-2.5 font-mono text-[13px] font-semibold tracking-[-0.2px] text-ink">
+        <EventIcon name={e.eventName} />
+        <span className="truncate" title={e.eventName}>
+          {e.eventName}
+        </span>
+        {e.warnings.length > 0 && (
+          <span className="flex-none text-warn" title={`Parse warnings:\n${e.warnings.join("\n")}`}>
+            <Icon name="warning" size={13} />
+            <span className="sr-only">{e.warnings.length} parse warnings</span>
+          </span>
+        )}
+      </span>
+      <SourceBadge />
+      <span className="grid place-items-center">
+        {worst === "fail" ? (
+          <span className="text-error" title="QA rule failure">
+            <Icon name="error" size={15} />
+            <span className="sr-only">QA rule failure</span>
+          </span>
+        ) : worst === "warning" ? (
+          <span className="text-warn" title="Possible duplicate (heuristic)">
+            <Icon name="warning" size={15} />
+            <span className="sr-only">Possible duplicate</span>
+          </span>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+function FiltersMenu({ filters, setFilters }: { filters: StreamFilters; setFilters: (f: Partial<StreamFilters>) => void }) {
+  const stream = useApp((s) => s.stream);
+  const names = useMemo(() => eventNameCounts(stream.byId), [stream.byId]);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const active = [filters.eventName !== null, filters.status !== "all", filters.qa !== "any"].filter(Boolean).length;
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <Button
+        size="md"
+        icon="filter"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen((x) => !x)}
+        className={`h-[38px] min-h-[38px] ${active ? "border-accent bg-accent-soft text-accent-ink" : ""}`}
+      >
+        Filters{active > 0 && <span className="rounded bg-accent px-1.5 font-mono text-[11px] text-on-accent">{active}</span>}
+      </Button>
+      {open && (
+        <div role="dialog" aria-label="Stream filters" className="absolute top-[45px] right-0 z-20 w-[260px] rounded-[10px] border border-line bg-surface p-4 shadow-pop">
+          <div className="flex items-center justify-between">
+            <b className="text-[14px] text-ink">Filters</b>
+            <button
+              type="button"
+              className="rounded px-1 text-[13px] font-semibold text-accent-ink hover:underline disabled:opacity-45"
+              disabled={!isFiltering(filters)}
+              onClick={() => filterStore.set({ ...noFilters, search: filters.search })}
+            >
+              Reset
+            </button>
+          </div>
+          <label className="mt-3 block text-[12px] font-semibold text-muted">
+            Event name
+            <select
+              value={filters.eventName ?? ""}
+              onChange={(e) => setFilters({ eventName: e.target.value || null })}
+              className="mt-1 w-full rounded-md border border-line-strong bg-control px-2 py-1.5 text-[13px] font-normal text-ink"
+            >
+              <option value="">All event names</option>
+              {names.map((n) => (
+                <option key={n.name} value={n.name}>
+                  {n.name} ({n.count})
+                </option>
+              ))}
+            </select>
+          </label>
+          <RadioGroup legend="QA status" value={filters.qa} options={QA_FILTERS.map((q) => ({ value: q, label: QA_FILTER_LABELS[q] }))} onChange={(v) => setFilters({ qa: v as QaFilter })} />
+          <RadioGroup legend="Capture status" value={filters.status} options={STATUS_FILTERS.map((s) => ({ value: s, label: STATUS_LABELS[s] }))} onChange={(v) => setFilters({ status: v as StatusFilter })} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RadioGroup({ legend, value, options, onChange }: { legend: string; value: string; options: Array<{ value: string; label: string }>; onChange: (v: string) => void }) {
+  return (
+    <fieldset className="mt-3 border-0 p-0">
+      <legend className="mb-1 p-0 text-[12px] font-semibold text-muted">{legend}</legend>
+      {options.map((o) => (
+        <label key={o.value} className="flex cursor-pointer items-center gap-2 py-0.5 text-[13px] text-ink">
+          <input type="radio" name={legend} className="h-[15px] w-[15px] accent-accent" checked={value === o.value} onChange={() => onChange(o.value)} />
+          {o.label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function AttentionCard({ items, selectedId, onSelect, grid }: { items: AttentionItem[]; selectedId: string | null; onSelect: (id: string) => void; grid: boolean }) {
+  return (
+    <Card title="Needs attention" icon="warning" count={items.length} bodyClassName="">
+      <p className="border-b border-line px-4 py-2.5 text-[12px] text-muted">Events with QA findings, newest first. Choose one to inspect it.</p>
+      {items.length === 0 ? (
+        <div className="grid min-h-[160px] place-content-center justify-items-center gap-2 p-5 text-center text-[13px] text-muted">
+          <Icon name="check" size={24} className="text-ok" />
+          <b className="text-[14px] text-ink">No QA findings</b>
+          <span>No loaded event has a rule failure or a possible duplicate.</span>
+        </div>
+      ) : (
+        <ul className={`nx-scroll overflow-auto ${grid ? "grid max-h-[330px] grid-cols-3" : "max-h-[600px]"}`}>
+          {items.map((it) => (
+            <li key={it.event.id} className={grid ? "border-r border-line" : ""}>
+              <button
+                type="button"
+                aria-current={selectedId === it.event.id ? "true" : undefined}
+                onClick={() => onSelect(it.event.id)}
+                className={`block w-full border-b border-line px-4 py-3 text-left ${selectedId === it.event.id ? "bg-selected" : "hover:bg-hover"}`}
+              >
+                <span className="flex items-baseline justify-between gap-2">
+                  <b className="font-mono text-[13px] font-semibold break-all text-ink">{it.event.eventName}</b>
+                  <time className="font-mono text-[11px] text-muted">{deviceTime(it.event)}</time>
+                </span>
+                <span className="mt-1 mb-1.5 flex items-center gap-1.5 text-[11px] text-muted">
+                  <SourceBadge />
+                  {it.worst === "fail" ? <Badge tone="error">rule failure</Badge> : <Badge tone="warn">possible duplicate</Badge>}
+                </span>
+                {it.issues.map((x) => (
+                  <span key={x.id} className={`mt-1.5 flex items-start gap-1.5 font-mono text-[11px] ${x.status === "fail" ? "text-error" : "text-warn"}`}>
+                    <Icon name={x.status === "fail" ? "error" : "warning"} size={13} className="mt-px" />
+                    <span className="min-w-0">
+                      <span className="sr-only">{x.status === "fail" ? "Rule failure: " : "Possible duplicate: "}</span>
+                      <span className="break-all">{x.path}</span>
+                      <small className="mt-0.5 block font-sans text-[12px] leading-[1.4] break-words text-ink">{x.message}</small>
+                    </span>
+                  </span>
+                ))}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function EmptyState(props: { hasSession: boolean; anyShown: boolean; cleared: boolean; live: boolean; capturing: boolean }) {
+  const { hasSession, anyShown, cleared, live, capturing } = props;
+  let title: string;
+  let text: string;
+  if (anyShown) [title, text] = ["No matching events", "No events match the search or filters."];
+  else if (cleared) [title, text] = ["View cleared", "New events appear here; cleared ones are still stored (Show cleared brings them back)."];
+  else if (!live && !hasSession) [title, text] = ["Waiting for the agent", "The page connects to the local agent automatically."];
+  else if (!hasSession) [title, text] = ["No capture yet", "Choose a device and an app in Change device, then start a capture."];
+  else if (capturing) [title, text] = ["Listening", "Use the app on the phone; its events appear here as they are logged."];
+  else [title, text] = ["No events", "No events to show for this session."];
+  return (
+    <div className="grid flex-1 place-content-center justify-items-center gap-2 p-6 text-center text-[13px] text-muted">
+      <Icon name="stream" size={25} className="text-accent-ink" />
+      <b className="text-[15px] text-ink">{title}</b>
+      <p className="max-w-[320px]">{text}</p>
+      {!hasSession && (
+        <a href={href.devices()} className="mt-1 text-accent-ink hover:underline">
+          Change device →
+        </a>
+      )}
+    </div>
+  );
+}

@@ -18,7 +18,7 @@ import {
   type RedactionRule,
 } from "@ga4md/event-engine/protocol";
 import { useApi } from "../../app/context.tsx";
-import { Badge, Button } from "../../components/ui.tsx";
+import { Badge, Button, IconButton } from "../../components/ui.tsx";
 import { downloadText } from "./download.ts";
 import { activeRules, exportFile, initialChoice, redact as redactData, toggleRule, type ExportData, type RedactionChoice } from "./model.ts";
 
@@ -86,35 +86,33 @@ export function ExportDialog({ source, onClose }: { source: Source; onClose: () 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a122b88] p-6 backdrop-blur-[3px]" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-full w-[720px] max-w-full flex-col rounded-md border border-neutral-700 bg-neutral-900 shadow-xl"
+        className="flex max-h-full w-[720px] max-w-full flex-col rounded-[14px] border border-line bg-surface shadow-pop"
       >
-        <header className="flex items-center justify-between border-b border-neutral-800 px-4 py-2">
-          <h2 className="font-semibold text-neutral-100">{title}</h2>
-          <Button kind="ghost" onClick={onClose} aria-label="Close">
-            ✕
-          </Button>
+        <header className="flex items-center justify-between border-b border-line px-4 py-2">
+          <h2 className="font-semibold text-ink">{title}</h2>
+          <IconButton icon="close" label="Close export" onClick={onClose} />
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-4 text-[12.5px]">
           {error && (
-            <p role="alert" className="rounded border border-red-900 bg-red-950/50 px-2 py-1.5 text-red-200">
+            <p role="alert" className="rounded-lg border border-error-line bg-error-soft px-2 py-1.5 text-error">
               Could not build the export: {error}
             </p>
           )}
-          {!data && !error && <p className="text-neutral-500">Reading what the agent stored…</p>}
+          {!data && !error && <p className="text-muted">Reading what the agent stored…</p>}
           {data && <Contents data={data} />}
           {data && (
             <section className="mt-4">
               <label className="flex items-start gap-2">
                 <input type="checkbox" checked={choice.on} onChange={(e) => setChoice({ ...choice, on: e.target.checked })} className="mt-0.5" />
                 <span>
-                  <span className="text-neutral-100">Redact identifiers</span>
-                  <span className="block text-[11.5px] text-neutral-500">
+                  <span className="text-ink">Redact identifiers</span>
+                  <span className="block text-[11.5px] text-muted">
                     Replaces the identifiers of the rules you tick with same-shaped placeholders, consistently across raw lines and parameters, in the exported copy only. Event
                     names and other values are kept as logged. This is not anonymisation: check the preview. The file records the rules applied.
                   </span>
@@ -126,20 +124,20 @@ export function ExportDialog({ source, onClose }: { source: Source; onClose: () 
                     <label key={k} className="flex items-start gap-1.5 text-[12px]" title={REDACTION_RULES[k]}>
                       <input type="checkbox" checked={choice.rules.has(k)} onChange={() => setChoice((c) => toggleRule(c, k))} className="mt-0.5" />
                       <span>
-                        <span className="font-mono text-neutral-200">{k}</span>
-                        <span className="block text-[11px] text-neutral-500">{REDACTION_RULES[k]}</span>
+                        <span className="font-mono text-ink">{k}</span>
+                        <span className="block text-[11px] text-muted">{REDACTION_RULES[k]}</span>
                       </span>
                     </label>
                   ))}
                 </fieldset>
               )}
-              {choice.on && activeRules(choice).length === 0 && <p className="mt-2 ml-6 text-amber-300">No rule is ticked: the file is saved unredacted.</p>}
+              {choice.on && activeRules(choice).length === 0 && <p className="mt-2 ml-6 text-warn">No rule is ticked: the file is saved unredacted.</p>}
             </section>
           )}
           {redacted && <Preview rules={redacted.rules} byRule={redacted.byRule} replacements={redacted.replacements} samples={redacted.samples} />}
         </div>
-        <footer className="flex items-center justify-end gap-2 border-t border-neutral-800 px-4 py-2">
-          <span className="mr-auto text-[11px] text-neutral-500">Saved to this computer only.</span>
+        <footer className="flex items-center justify-end gap-2 border-t border-line px-4 py-2">
+          <span className="mr-auto text-[11px] text-muted">Saved to this computer only.</span>
           <Button onClick={onClose}>Cancel</Button>
           <Button kind="primary" disabled={!data} onClick={save}>
             {redacted ? "Save redacted file" : "Save file"}
@@ -160,7 +158,7 @@ function Contents({ data: d }: { data: ExportData }) {
           {d.filtered ? " (the ones the list shows now)" : ""}, one row per parameter ({rows} rows). Raw values are the exact logged text; values are not escaped against spreadsheet
           formulas (import the file as text).
         </p>
-        <p className="text-neutral-400">The last column, redaction_rules, lists the redaction rules applied (empty when the file is not redacted).</p>
+        <p className="text-sub">The last column, redaction_rules, lists the redaction rules applied (empty when the file is not redacted).</p>
       </div>
     );
   }
@@ -172,7 +170,7 @@ function Contents({ data: d }: { data: ExportData }) {
           The event as stored ({data.event.parameters.length} parameters), its {data.evidence.length} raw log line{data.evidence.length === 1 ? "" : "s"}, the parser version (
           <span className="font-mono">{data.event.capture.parserVersion}</span>) and the event model version ({data.eventModelVersion}).
         </p>
-        <p className="text-neutral-400">
+        <p className="text-sub">
           {data.qa
             ? `QA: ${data.qa.results.length} result${data.qa.results.length === 1 ? "" : "s"} for this event (passes included), with the rules they were computed with (${data.qa.ruleSetRevision === null ? "defaults" : `revision ${data.qa.ruleSetRevision}`}).`
             : "QA results are not included: the rules changed while the export was read. Close and export again."}
@@ -186,31 +184,31 @@ function Contents({ data: d }: { data: ExportData }) {
   return (
     <div className="flex flex-col gap-2">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
-        <dt className="text-neutral-500">Session</dt>
+        <dt className="text-muted">Session</dt>
         <dd className="font-mono break-all">{data.session.id}</dd>
-        <dt className="text-neutral-500">Events</dt>
+        <dt className="text-muted">Events</dt>
         <dd>{data.events.length}</dd>
-        <dt className="text-neutral-500">Raw log lines</dt>
+        <dt className="text-muted">Raw log lines</dt>
         <dd>
           {data.rawRecords.length}
-          {otherApp > 0 && <span className="text-amber-300"> (including {otherApp} logged for other apps)</span>}
+          {otherApp > 0 && <span className="text-warn"> (including {otherApp} logged for other apps)</span>}
         </dd>
-        <dt className="text-neutral-500">Rejected events</dt>
+        <dt className="text-muted">Rejected events</dt>
         <dd>{data.rejectedEvents.length}</dd>
-        <dt className="text-neutral-500">Diagnostics</dt>
+        <dt className="text-muted">Diagnostics</dt>
         <dd>{data.diagnostics.length}</dd>
-        <dt className="text-neutral-500">QA findings</dt>
+        <dt className="text-muted">QA findings</dt>
         <dd>
           {data.qa
             ? `${data.qa.summary.fail} failed · ${data.qa.summary.warning} possible duplicate (heuristic) · ${data.qa.summary.not_checkable} not checkable, with the rules used (${data.qa.ruleSetRevision === null ? "defaults" : `revision ${data.qa.ruleSetRevision}`}), computed now`
             : "none in this file"}
         </dd>
-        <dt className="text-neutral-500">Versions</dt>
+        <dt className="text-muted">Versions</dt>
         <dd>
           format {data.formatVersion}, event model {data.eventModelVersion}, parser {data.session.parser_version}
         </dd>
       </dl>
-      <p className="text-neutral-400">The file reopens in this tool with Sessions → Import, with the same events and evidence.</p>
+      <p className="text-sub">The file reopens in this tool with Sessions → Import, with the same events and evidence.</p>
       <RawWarning />
     </div>
   );
@@ -218,7 +216,7 @@ function Contents({ data: d }: { data: ExportData }) {
 
 function RawWarning() {
   return (
-    <p className="rounded border border-amber-900/60 bg-amber-950/30 px-2 py-1.5 text-amber-200">
+    <p className="rounded-lg border border-warn-line bg-warn-soft px-2 py-1.5 text-warn">
       This file contains raw device log lines exactly as captured. Do not commit it to a repository or share it unredacted.
     </p>
   );
@@ -236,8 +234,8 @@ function Preview({
   samples: Array<{ where: string; before: string; after: string }>;
 }) {
   return (
-    <section className="mt-3 rounded border border-neutral-800 p-3">
-      <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">Redaction preview: {replacements} replacements</h3>
+    <section className="mt-3 rounded-lg border border-line p-3">
+      <h3 className="mb-2 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Redaction preview: {replacements} replacements</h3>
       <ul className="mb-3 flex flex-wrap gap-1.5">
         {ALL_REDACTION_RULES.map((k) => (
           <li key={k}>
@@ -248,14 +246,14 @@ function Preview({
         ))}
       </ul>
       {samples.length === 0 ? (
-        <p className="text-neutral-500">Nothing in this file matched a redaction rule.</p>
+        <p className="text-muted">Nothing in this file matched a redaction rule.</p>
       ) : (
         <ol className="flex flex-col gap-2">
           {samples.map((s, i) => (
             <li key={i} className="font-mono text-[11px]">
-              <div className="mb-0.5 font-sans text-neutral-500">{s.where}</div>
-              <div className="break-all whitespace-pre-wrap text-red-300/90">− {s.before}</div>
-              <div className="break-all whitespace-pre-wrap text-emerald-300/90">+ {s.after}</div>
+              <div className="mb-0.5 font-sans text-muted">{s.where}</div>
+              <div className="break-all whitespace-pre-wrap text-error">− {s.before}</div>
+              <div className="break-all whitespace-pre-wrap text-ok">+ {s.after}</div>
             </li>
           ))}
         </ol>

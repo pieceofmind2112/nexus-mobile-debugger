@@ -12,7 +12,7 @@ export function CopyButton({ text, label = "copy", title, className = "" }: { te
     <button
       type="button"
       title={title}
-      className={`rounded px-1 text-[11px] text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 ${className}`}
+      className={`rounded px-1 text-[11px] text-muted hover:bg-hover hover:text-ink ${className}`}
       onClick={(e) => {
         e.stopPropagation();
         if (!navigator.clipboard) return setState("failed");

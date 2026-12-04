@@ -3,12 +3,15 @@
  * device time, with rejected events and diagnostics in context, search, and
  * the Event Inspector beside it.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { NormalizedEvent, QaResult, RejectedEvent, SessionDetail, SessionDiagnostic } from "@ga4md/event-engine/protocol";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { SplitView } from "../../components/SplitView.tsx";
-import { Badge, Button, Kbd } from "../../components/ui.tsx";
+import { PageIntro } from "../../app/App.tsx";
+import { Icon } from "../../components/icons.tsx";
+import { Badge, Button, Card, Kbd, inputClass } from "../../components/ui.tsx";
+import { captureDuration, formatDuration } from "../live/model.ts";
 import { ExportDialog } from "../export/ExportDialog.tsx";
 import { Inspector } from "../inspector/Inspector.tsx";
 import { deviceTime } from "../live-events/format.ts";
@@ -16,7 +19,7 @@ import { formatLocal, isSessionActive, statusTone } from "./history.ts";
 import { checkLabel, findingsFor, QA_FILTER_LABELS, QA_FILTERS, sortForDisplay, targetText, totals, type QaFilter } from "../qa/model.ts";
 import { QaRowBadges, QaStatusBadge, type EventQaState } from "../qa/QaViews.tsx";
 import { useRules, type RulesLoad } from "../qa/useRules.ts";
-import { buildTimeline, defaultTimelineFilter, durationText, eventsOf, filterTimeline, loadAllEvents, matchingParams, type TimelineFilter, type TimelineItem } from "./timeline.ts";
+import { buildTimeline, defaultTimelineFilter, durationText, eventsOf, filterTimeline, loadAllEvents, matchingParams, withPauses, type TimelineFilter, type TimelineItem } from "./timeline.ts";
 
 interface Data {
   session: SessionDetail;
@@ -78,18 +81,19 @@ export function SessionTimeline({ sessionId, eventId }: { sessionId: string; eve
 
   if (load.state === "loading") {
     return (
-      <div className="p-6 text-neutral-500">
-        Loading session…{load.total !== null ? ` ${load.loaded} of ${load.total} events` : ""}
-      </div>
+      <>
+        <PageIntro page="Sessions" title="Session timeline" description={`Loading session…${load.total !== null ? ` ${load.loaded} of ${load.total} events` : ""}`} />
+      </>
     );
   }
   if (load.state === "error") {
     return (
-      <div className="p-6">
-        <p role="alert" className="text-red-300">
+      <div>
+        <PageIntro page="Sessions" title="Session timeline" description="One stored capture, oldest first by device time." />
+        <p role="alert" className="text-error">
           {load.notFound ? "This session is not in the local history (it may have been deleted)." : `Could not read the session: ${load.message}`}
         </p>
-        <a href={href.sessions()} className="mt-2 inline-block text-sky-400 hover:underline">
+        <a href={href.sessions()} className="mt-2 inline-block text-accent-ink hover:underline">
           ← All sessions
         </a>
       </div>
@@ -111,14 +115,7 @@ function Loaded({ data, selected, onSelect, onReload }: { data: Data; selected: 
       : rules.state === "error"
         ? { state: "error", message: rules.message }
         : { state: "loading" };
-  return (
-    <SplitView
-      name="timeline"
-      sideLabel="Event inspector"
-      main={<TimelineMain data={data} selected={selected} onSelect={onSelect} onReload={onReload} qa={qa} rules={rules} />}
-      side={<Inspector eventId={selected} liveEvent={selectedEvent} qa={selectedQa} onSelectEvent={onSelect} />}
-    />
-  );
+  return <TimelineMain data={data} selected={selected} onSelect={onSelect} onReload={onReload} qa={qa} rules={rules} side={<Inspector eventId={selected} liveEvent={selectedEvent} qa={selectedQa} onSelectEvent={onSelect} />} />;
 }
 
 function TimelineMain(props: {
@@ -128,8 +125,9 @@ function TimelineMain(props: {
   onReload: () => void;
   qa: ReadonlyMap<string, QaResult[]>;
   rules: RulesLoad;
+  side: ReactNode;
 }) {
-  const { data, selected, onSelect, onReload, qa, rules } = props;
+  const { data, selected, onSelect, onReload, qa, rules, side } = props;
   const capture = useApp((s) => s.capture);
   const [filter, setFilter] = useState<TimelineFilter>(defaultTimelineFilter);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -141,7 +139,8 @@ function TimelineMain(props: {
   const listRef = useRef<HTMLOListElement>(null);
 
   const timeline = useMemo(() => buildTimeline(data.events, data.rejected, data.diagnostics), [data]);
-  const items = useMemo(() => filterTimeline(timeline.items, filter, qa), [timeline, filter, qa]);
+  const allItems = useMemo(() => withPauses(timeline.items, data.session.pauses), [timeline, data.session.pauses]);
+  const items = useMemo(() => filterTimeline(allItems, filter, qa), [allItems, filter, qa]);
   const qaTotals = useMemo(() => totals(qa), [qa]);
   const visibleEvents = useMemo(() => eventsOf(items), [items]);
   const active = isSessionActive(data.session, capture);
@@ -188,12 +187,11 @@ function TimelineMain(props: {
   // CSV goes through the export dialog too, for the same redaction choice and preview.
   const exportCsv = () => setExporting({ kind: "csv", sessionId: s.id, events: visibleEvents, filtered: filter.query.trim() !== "" });
 
-  return (
+  const main = (
     <>
-      <SessionHeader session={s} active={active} onReload={onReload} />
       {timeline.sessionDiagnostics.length > 0 && filter.showDiagnostics && (
-        <section className="border-b border-neutral-800 px-4 py-2" aria-label="Session diagnostics">
-          <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">Session diagnostics (no raw line)</h3>
+        <section className="border-b border-line px-4 py-2" aria-label="Session diagnostics">
+          <h3 className="mb-1 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Session diagnostics (no raw line)</h3>
           <ul className="flex flex-col gap-1">
             {timeline.sessionDiagnostics.map((d) => (
               <li key={d.id}>
@@ -203,8 +201,9 @@ function TimelineMain(props: {
           </ul>
         </section>
       )}
-      <div className="flex flex-wrap items-center gap-2 border-b border-neutral-800 bg-neutral-900/50 px-3 py-2">
-        <div className="relative">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+        <label className="flex w-80 max-w-full items-center gap-2 rounded-md border border-line-strong bg-control px-2.5 text-muted focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus">
+          <Icon name="search" size={15} />
           <input
             ref={searchRef}
             value={filter.query}
@@ -218,25 +217,23 @@ function TimelineMain(props: {
             placeholder="Search events, parameters, values"
             aria-label="Search within this session"
             spellCheck={false}
-            className="w-72 rounded border border-neutral-700 bg-neutral-950 py-1 pr-7 pl-2 font-mono text-[12px] placeholder:text-neutral-600"
+            className="w-full min-w-0 border-0 bg-transparent text-[13px] leading-8 text-ink outline-none placeholder:text-muted focus-visible:outline-none"
           />
-          <span className="pointer-events-none absolute top-1.5 right-1.5">
-            <Kbd>/</Kbd>
-          </span>
-        </div>
-        <label className="flex items-center gap-1 text-[12px] text-neutral-400">
-          <input type="checkbox" checked={filter.showRejected} onChange={(e) => setFilter((f) => ({ ...f, showRejected: e.target.checked }))} />
+          <Kbd>/</Kbd>
+        </label>
+        <label className="flex items-center gap-1.5 text-[12px] text-sub">
+          <input type="checkbox" className="accent-accent" checked={filter.showRejected} onChange={(e) => setFilter((f) => ({ ...f, showRejected: e.target.checked }))} />
           rejected ({data.rejected.length})
         </label>
-        <label className="flex items-center gap-1 text-[12px] text-neutral-400">
-          <input type="checkbox" checked={filter.showDiagnostics} onChange={(e) => setFilter((f) => ({ ...f, showDiagnostics: e.target.checked }))} />
+        <label className="flex items-center gap-1.5 text-[12px] text-sub">
+          <input type="checkbox" className="accent-accent" checked={filter.showDiagnostics} onChange={(e) => setFilter((f) => ({ ...f, showDiagnostics: e.target.checked }))} />
           diagnostics ({data.diagnostics.length})
         </label>
         <select
           value={filter.qa}
           onChange={(e) => setFilter((f) => ({ ...f, qa: e.target.value as QaFilter }))}
           aria-label="Filter by QA result"
-          className="rounded border border-neutral-700 bg-neutral-950 px-1.5 py-1 text-[12px]"
+          className={`${inputClass} py-1 text-[12px]`}
         >
           {QA_FILTERS.map((q) => (
             <option key={q} value={q}>
@@ -244,22 +241,16 @@ function TimelineMain(props: {
             </option>
           ))}
         </select>
-        <Button kind="ghost" onClick={() => setExpanded(new Set(items.map((i) => i.key)))}>
-          Expand all
-        </Button>
-        <Button kind="ghost" onClick={() => setExpanded(new Set())}>
-          Collapse all
-        </Button>
-        <div className="ml-auto flex items-center gap-2">
-          <Button onClick={exportCsv} disabled={visibleEvents.length === 0} title="One row per event parameter; the events listed now">
-            Export CSV ({visibleEvents.length})…
+        <span className="ml-auto flex items-center gap-1">
+          <Button kind="ghost" onClick={() => setExpanded(new Set(items.map((i) => i.key)))}>
+            Expand all
           </Button>
-          <Button onClick={() => setExporting({ kind: "session", sessionId: s.id })} title="Everything stored for this session, re-importable">
-            Export session JSON…
+          <Button kind="ghost" onClick={() => setExpanded(new Set())}>
+            Collapse all
           </Button>
-        </div>
+        </span>
       </div>
-      <div className="flex flex-wrap gap-x-3 border-b border-neutral-800 px-3 py-1 text-[11px] text-neutral-500">
+      <div className="flex flex-wrap gap-x-3 border-b border-line bg-soft px-4 py-1.5 text-[11.5px] text-muted">
         <span>
           {visibleEvents.length} of {data.events.length} events{filter.query.trim() || filter.qa !== "any" ? " match" : ""} · oldest first, by device time
         </span>
@@ -267,26 +258,26 @@ function TimelineMain(props: {
           QA:{" "}
           {rules.state === "ok" ? (
             <>
-              {rules.data.stored ? `rules rev ${rules.data.revision}` : "default rules"} · <span className={qaTotals.fail ? "text-red-300" : ""}>{qaTotals.fail} failed</span> ·{" "}
-              <span className={qaTotals.warning ? "text-amber-300" : ""}>{qaTotals.warning} possible duplicate (heuristic)</span> · {qaTotals.not_checkable} not checkable · {qaTotals.events} events with
+              {rules.data.stored ? `rules rev ${rules.data.revision}` : "default rules"} · <span className={qaTotals.fail ? "font-medium text-error" : ""}>{qaTotals.fail} failed</span> ·{" "}
+              <span className={qaTotals.warning ? "font-medium text-warn" : ""}>{qaTotals.warning} possible duplicate (heuristic)</span> · {qaTotals.not_checkable} not checkable · {qaTotals.events} events with
               findings
             </>
           ) : rules.state === "error" ? (
-            <span className="text-red-300">rules could not be read: {rules.message}</span>
+            <span className="text-error">rules could not be read: {rules.message}</span>
           ) : (
             "reading rules…"
           )}{" "}
-          <a href={href.rules(s.app_identifier)} className="text-sky-400 hover:underline">
+          <a href={href.rules(s.app_identifier)} className="text-accent-ink hover:underline">
             Edit rules →
           </a>
         </span>
       </div>
       {items.length === 0 ? (
-        <p className="p-6 text-center text-neutral-500">{data.events.length === 0 ? "This session has no events." : "Nothing matches the search."}</p>
+        <p className="p-6 text-center text-muted">{data.events.length === 0 ? "This session has no events." : "Nothing matches the search."}</p>
       ) : (
-        <ol ref={listRef} className="min-h-0 flex-1 overflow-y-auto" aria-label="Session timeline">
+        <ol ref={listRef} className="nx-scroll min-h-0 flex-1 overflow-y-auto" aria-label="Session timeline">
           {items.map((it) => (
-            <li key={it.key} className="border-b border-neutral-900 [contain-intrinsic-size:auto_30px] [content-visibility:auto]">
+            <li key={it.key} className="border-b border-line [contain-intrinsic-size:auto_30px] [content-visibility:auto]">
               <Row
                 item={it}
                 expanded={expanded.has(it.key)}
@@ -300,6 +291,32 @@ function TimelineMain(props: {
           ))}
         </ol>
       )}
+    </>
+  );
+  return (
+    <>
+      <PageIntro
+        page="Sessions"
+        title={<span className="font-mono tracking-[-1.2px] break-all">{s.app_identifier}</span>}
+        description={`Session timeline · ${s.device_model ?? s.device_id} · oldest first, by device time`}
+        actions={
+          <>
+            <a href={href.sessions()} className="text-[13px] font-medium text-accent-ink hover:underline">
+              ← All sessions
+            </a>
+            <Button size="md" icon="download" onClick={exportCsv} disabled={visibleEvents.length === 0} title="One row per event parameter; the events listed now">
+              Export CSV ({visibleEvents.length})…
+            </Button>
+            <Button size="md" icon="download" onClick={() => setExporting({ kind: "session", sessionId: s.id })} title="Everything stored for this session, re-importable">
+              Export session JSON…
+            </Button>
+          </>
+        }
+      />
+      <SessionHeader session={s} active={active} onReload={onReload} />
+      <div className="h-[clamp(520px,calc(100vh-140px),1100px)] overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+        <SplitView name="timeline" sideLabel="Event inspector" main={main} side={side} />
+      </div>
       {exporting && <ExportDialog source={exporting} onClose={closeExport} />}
     </>
   );
@@ -307,63 +324,70 @@ function TimelineMain(props: {
 
 function SessionHeader({ session: s, active, onReload }: { session: SessionDetail; active: boolean; onReload: () => void }) {
   const duration = durationText(s.started_at, s.ended_at);
+  const pauses = s.pauses ?? [];
+  const d = s.ended_at ? captureDuration(s.started_at, s.ended_at, pauses, Date.parse(s.ended_at)) : null;
+  const facts: Array<[string, ReactNode, string?]> = [
+    ["Device", <span key="device">{s.device_model ?? "unknown model"} · {s.platform} {s.device_os_version ?? ""} · <span className="font-mono">{s.device_id}</span></span>],
+    ["App version", s.app_version ? `${s.app_version}${s.app_version_code ? ` (${s.app_version_code})` : ""}` : "unknown"],
+    ["Capture start", formatLocal(s.started_at), s.started_at],
+    ["Capture end", <span key="end">{formatLocal(s.ended_at)}{duration ? ` (${duration})` : ""}</span>, s.ended_at ?? undefined],
+    ["Captured time", d ? `${formatDuration(d.activeMs)}${d.pausedMs > 0 ? ` (${formatDuration(d.pausedMs)} paused)` : ""}` : "—", "Duration excluding pauses"],
+    ["Pauses", pauses.length === 0 ? "none" : `${pauses.length}`],
+    ["Counts", `${s.event_count} events · ${s.rejected_count} rejected · ${s.diagnostic_count} diagnostics · ${s.raw_count} raw lines`],
+    ["Parser", <span key="parser" className="font-mono">{s.parser_version}</span>],
+    ["End reason", <span key="reason" className="font-mono break-all">{s.end_reason ?? "—"}</span>],
+  ];
   return (
-    <header className="border-b border-neutral-800 px-4 py-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <a href={href.sessions()} className="text-[12px] text-sky-400 hover:underline">
-          ← Sessions
-        </a>
-        <h1 className="font-mono text-[14px] text-neutral-100">{s.app_identifier}</h1>
-        <span className="text-neutral-500">{s.app_version ?? "version unknown"}</span>
-        <Badge tone={statusTone(s.status)} title={s.end_reason ?? undefined}>
-          {s.status}
-        </Badge>
-        {s.imported_at && (
-          <Badge tone="info" title={`Imported ${s.imported_at}`}>
-            imported
+    <Card
+      className="mb-4"
+      title={<span className="font-mono text-[14px] font-medium tracking-normal">{s.id}</span>}
+      icon="layers"
+      actions={
+        <>
+          <Badge tone={statusTone(s.status)} title={s.end_reason ?? undefined}>
+            {s.status}
           </Badge>
-        )}
-        {active && (
-          <>
-            <Badge tone="live">capturing: this is a snapshot</Badge>
-            <Button onClick={onReload}>Refresh</Button>
-          </>
-        )}
-      </div>
-      <dl className="mt-2 grid grid-cols-[auto_1fr_auto_1fr] gap-x-4 gap-y-0.5 text-[12px]">
-        <dt className="text-neutral-500">Device</dt>
-        <dd>
-          {s.device_model ?? "unknown model"} · {s.platform} {s.device_os_version ?? ""} · <span className="font-mono">{s.device_id}</span>
-        </dd>
-        <dt className="text-neutral-500">Capture start</dt>
-        <dd title={s.started_at}>{formatLocal(s.started_at)}</dd>
-        <dt className="text-neutral-500">Counts</dt>
-        <dd>
-          {s.event_count} events · {s.rejected_count} rejected · {s.diagnostic_count} diagnostics · {s.raw_count} raw lines
-        </dd>
-        <dt className="text-neutral-500">Capture end</dt>
-        <dd title={s.ended_at ?? undefined}>
-          {formatLocal(s.ended_at)}
-          {duration ? ` (${duration})` : ""}
-        </dd>
-        <dt className="text-neutral-500">Parser</dt>
-        <dd className="font-mono">{s.parser_version}</dd>
-        <dt className="text-neutral-500">End reason</dt>
-        <dd className="font-mono break-all">{s.end_reason ?? "—"}</dd>
-        <dt className="text-neutral-500">Collector</dt>
-        <dd className="col-span-3 font-mono text-[11px] break-all text-neutral-400">{s.collector_command.join(" ")}</dd>
+          {s.imported_at && (
+            <Badge tone="info" title={`Imported ${s.imported_at}`}>
+              imported
+            </Badge>
+          )}
+          {active && (
+            <>
+              <Badge tone="live">capturing: this is a snapshot</Badge>
+              <Button icon="refresh" onClick={onReload}>
+                Refresh
+              </Button>
+            </>
+          )}
+        </>
+      }
+    >
+      <dl className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-6 gap-y-2 text-[12.5px]">
+        {facts.map(([k, v, t]) => (
+          <div key={k} className="min-w-0">
+            <dt className="text-[11px] font-semibold text-muted">{k}</dt>
+            <dd className="m-0 break-words text-ink" title={t}>
+              {v}
+            </dd>
+          </div>
+        ))}
+        <div className="col-span-full min-w-0">
+          <dt className="text-[11px] font-semibold text-muted">Collector</dt>
+          <dd className="m-0 font-mono text-[11px] break-all text-sub">{s.collector_command.join(" ")}</dd>
+        </div>
       </dl>
-      <p className="mt-2 text-[11px] text-neutral-600">
+      <p className="mt-3 text-[11.5px] text-muted">
         A session here is one local capture, not a GA4 session. GA4&apos;s own session id appears only where the app logged it (e.g. a ga_session_id parameter).
       </p>
-    </header>
+    </Card>
   );
 }
 
 function Row(props: { item: TimelineItem; expanded: boolean; onToggle: () => void; selected: boolean; onSelect: (id: string) => void; query: string; qa?: readonly QaResult[] }) {
   const { item: it, expanded, onToggle, selected, onSelect, query, qa } = props;
   const chevron = (
-    <button type="button" onClick={(e) => (e.stopPropagation(), onToggle())} aria-expanded={expanded} aria-label={expanded ? "Collapse" : "Expand"} className="w-4 text-neutral-500 hover:text-neutral-200">
+    <button type="button" onClick={(e) => (e.stopPropagation(), onToggle())} aria-expanded={expanded} aria-label={expanded ? "Collapse" : "Expand"} className="w-4 text-muted hover:text-ink">
       {expanded ? "▾" : "▸"}
     </button>
   );
@@ -372,14 +396,14 @@ function Row(props: { item: TimelineItem; expanded: boolean; onToggle: () => voi
     const hits = query.trim() ? new Set(matchingParams(e, query)) : null;
     const open = expanded || (hits !== null && hits.size > 0);
     return (
-      <div data-event-id={e.id} className={selected ? "bg-sky-900/40" : "hover:bg-neutral-800/40"}>
+      <div data-event-id={e.id} className={selected ? "bg-selected" : "hover:bg-hover"}>
         <div className="flex cursor-default items-center gap-2 px-3 py-1 text-[12.5px]" onClick={() => onSelect(e.id)}>
           {chevron}
-          <span className="w-24 shrink-0 font-mono text-neutral-400 tabular-nums" title={e.timestamps.deviceText}>
+          <span className="w-24 shrink-0 font-mono text-sub tabular-nums" title={e.timestamps.deviceText}>
             {deviceTime(e)}
           </span>
-          <span className="min-w-0 flex-1 truncate font-mono text-neutral-100">{e.eventName}</span>
-          <span className="text-[11px] text-neutral-500 tabular-nums">{e.parameters.length} params</span>
+          <span className="min-w-0 flex-1 truncate font-mono text-ink">{e.eventName}</span>
+          <span className="text-[11px] text-muted tabular-nums">{e.parameters.length} params</span>
           {e.warnings.length > 0 && (
             <Badge tone="warn" title={e.warnings.join("\n")}>
               ⚠ {e.warnings.length}
@@ -396,10 +420,10 @@ function Row(props: { item: TimelineItem; expanded: boolean; onToggle: () => voi
               .map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center gap-1.5">
                   <QaStatusBadge status={r.status} />
-                  <span className="text-neutral-400">{checkLabel(r)}</span>
-                  <span className="font-mono text-neutral-300">{targetText(r)}</span>
-                  <span className="text-neutral-400">— {r.message}</span>
-                  <span className="font-mono text-[10.5px] text-neutral-600" title={r.rulePath}>
+                  <span className="text-sub">{checkLabel(r)}</span>
+                  <span className="font-mono text-ink">{targetText(r)}</span>
+                  <span className="text-sub">— {r.message}</span>
+                  <span className="font-mono text-[10.5px] text-muted" title={r.rulePath}>
                     ({r.ruleLabel})
                   </span>
                 </li>
@@ -408,14 +432,14 @@ function Row(props: { item: TimelineItem; expanded: boolean; onToggle: () => voi
         )}
         {open && (
           <dl className="grid grid-cols-[minmax(0,14rem)_1fr_auto] gap-x-3 pr-3 pb-1.5 pl-[8.5rem] font-mono text-[11.5px]">
-            {e.parameters.length === 0 && <dd className="col-span-3 text-neutral-500">no parameters</dd>}
+            {e.parameters.length === 0 && <dd className="col-span-3 text-muted">no parameters</dd>}
             {e.parameters.map((p, i) => (
-              <div key={i} className={`contents ${hits?.has(i) ? "[&>*]:bg-amber-900/30" : ""}`}>
-                <dt className="truncate text-neutral-400" title={p.shortName ? `${p.name} (${p.shortName})` : p.name}>
+              <div key={i} className={`contents ${hits?.has(i) ? "[&>*]:bg-warn-soft" : ""}`}>
+                <dt className="truncate text-sub" title={p.shortName ? `${p.name} (${p.shortName})` : p.name}>
                   {p.name}
                 </dt>
-                <dd className="break-all whitespace-pre-wrap text-neutral-200">{p.rawValue}</dd>
-                <dd className="text-right text-[10.5px] text-neutral-500">{p.type}</dd>
+                <dd className="break-all whitespace-pre-wrap text-ink">{p.rawValue}</dd>
+                <dd className="text-right text-[10.5px] text-muted">{p.type}</dd>
               </div>
             ))}
           </dl>
@@ -423,31 +447,32 @@ function Row(props: { item: TimelineItem; expanded: boolean; onToggle: () => voi
       </div>
     );
   }
+  if (it.kind === "pause") return <PauseBand pause={it.pause} />;
   if (it.kind === "rejected") {
     const r = it.rejected;
     return (
-      <div className="bg-red-950/20">
+      <div className="bg-error-soft">
         <div className="flex items-center gap-2 px-3 py-1 text-[12.5px]">
           {chevron}
-          <span className="w-24 shrink-0 font-mono text-neutral-400 tabular-nums" title={r.device_timestamp ?? "no device time"}>
+          <span className="w-24 shrink-0 font-mono text-sub tabular-nums" title={r.device_timestamp ?? "no device time"}>
             {r.device_timestamp ? r.device_timestamp.slice(11, 23) : "—"}
           </span>
           <Badge tone="error" title="The SDK refused this event; it was not logged">
             rejected by SDK
           </Badge>
-          <span className="min-w-0 flex-1 truncate font-mono text-red-200">{r.event_name}</span>
+          <span className="min-w-0 flex-1 truncate font-mono text-error">{r.event_name}</span>
         </div>
         {expanded ? (
           <div className="pr-3 pb-1.5 pl-[8.5rem] text-[12px]">
-            <p className="text-red-200/90">{r.reason}</p>
+            <p className="text-error">{r.reason}</p>
             {r.evidence.map((l) => (
-              <p key={l.rawRecordId} className="mt-1 font-mono text-[11px] break-all whitespace-pre-wrap text-neutral-400">
+              <p key={l.rawRecordId} className="mt-1 font-mono text-[11px] break-all whitespace-pre-wrap text-sub">
                 #{l.rawRecordId} {l.rawText}
               </p>
             ))}
           </div>
         ) : (
-          <p className="truncate pr-3 pb-1 pl-[8.5rem] text-[11.5px] text-red-200/70">{r.reason}</p>
+          <p className="truncate pr-3 pb-1 pl-[8.5rem] text-[11.5px] text-error">{r.reason}</p>
         )}
       </div>
     );
@@ -464,16 +489,41 @@ function DiagnosticLine({ d, expanded = true, onToggle }: { d: SessionDiagnostic
   return (
     <div className="flex items-start gap-2 text-[12px]">
       {onToggle && (
-        <button type="button" onClick={onToggle} aria-expanded={expanded} className="w-4 text-neutral-500 hover:text-neutral-200">
+        <button type="button" onClick={onToggle} aria-expanded={expanded} className="w-4 text-muted hover:text-ink">
           {expanded ? "▾" : "▸"}
         </button>
       )}
       <Badge tone={tone}>
         {d.source} {d.severity}
       </Badge>
-      <span className="font-mono text-neutral-400">{d.code}</span>
-      <span className={`min-w-0 flex-1 text-neutral-300 ${expanded ? "break-words" : "truncate"}`}>{d.message}</span>
-      {d.rawRecordIds.length > 0 && <span className="font-mono text-[10.5px] text-neutral-600">raw #{d.rawRecordIds.join(", #")}</span>}
+      <span className="font-mono text-sub">{d.code}</span>
+      <span className={`min-w-0 flex-1 text-ink ${expanded ? "break-words" : "truncate"}`}>{d.message}</span>
+      {d.rawRecordIds.length > 0 && <span className="font-mono text-[10.5px] text-muted">raw #{d.rawRecordIds.join(", #")}</span>}
+    </div>
+  );
+}
+
+/** A pause of the capture: a labelled gap. Nothing logged inside it was captured. */
+function PauseBand({ pause: p }: { pause: NonNullable<SessionDetail["pauses"]>[number] }) {
+  const end = p.endedAt;
+  const d = end ? captureDuration(p.startedAt, end, [], Date.parse(end)).totalMs : null;
+  const t = (iso: string) => {
+    const x = new Date(iso);
+    return Number.isNaN(x.getTime()) ? iso : x.toLocaleTimeString();
+  };
+  const how = p.endReason === "resumed" ? "resumed" : p.endReason === "stopped" ? "stopped while paused" : p.endReason === "agent_exited_without_stopping" ? "agent exited while paused" : "still paused";
+  return (
+    <div
+      role="note"
+      aria-label={`Capture paused${d !== null ? ` for ${formatDuration(d)}` : ""}`}
+      className="flex items-center gap-2 border-y border-dashed border-info-line bg-[repeating-linear-gradient(135deg,var(--nx-info-soft)_0_8px,transparent_8px_16px)] px-4 py-2 text-[12px] text-info"
+    >
+      <Icon name="pause" size={13} />
+      <strong className="font-semibold">Paused{d !== null ? ` ${formatDuration(d)}` : ""}</strong>
+      <span className="text-ink">
+        {t(p.startedAt)} – {end ? t(end) : "…"} (host clock) · {how}
+      </span>
+      <span className="ml-auto text-[11px] text-sub">Nothing logged while paused was captured.</span>
     </div>
   );
 }

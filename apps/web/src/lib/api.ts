@@ -31,6 +31,7 @@ import {
   SessionListSchema,
   StartCaptureResponseSchema,
   StopCaptureResponseSchema,
+  PauseCaptureResponseSchema,
   type IosCaptureMode,
 } from "@ga4md/event-engine/protocol";
 
@@ -142,6 +143,10 @@ export function createApi(token: string | (() => string), fetchImpl: typeof fetc
     /** iOS mode "launch_debug" needs acknowledgeProductionImpact, sent only after the user ticked it in the dialog. */
     startCapture: (deviceId: string, body: StartCaptureBody) => call(StartCaptureResponseSchema, "POST", `${dev(deviceId)}/capture/start`, body),
     stopCapture: (deviceId: string) => call(StopCaptureResponseSchema, "POST", `${dev(deviceId)}/capture/stop`, {}),
+    /** Milestone 7. 409 not_capturing / already_paused / capture_busy; 404 no_capture. */
+    pauseCapture: (deviceId: string) => call(PauseCaptureResponseSchema, "POST", `${dev(deviceId)}/capture/pause`, {}),
+    /** 409 not_paused / device_not_ready (the capture stays paused) / capture_busy; 404 no_capture. */
+    resumeCapture: (deviceId: string) => call(PauseCaptureResponseSchema, "POST", `${dev(deviceId)}/capture/resume`, {}),
     /** iOS: pass the bundle id to get what the log showed for that app. */
     debugMode: (deviceId: string, bundleId?: string) =>
       call(AnyDebugModeStatusSchema, "GET", `${dev(deviceId)}/debug-mode${bundleId ? `?bundleId=${encodeURIComponent(bundleId)}` : ""}`),

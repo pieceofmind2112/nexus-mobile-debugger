@@ -5,6 +5,7 @@
 import {
   ResumeDeduper,
   ANDROID_PARSER_VERSION,
+  logcatLineEpochMs,
   type AgentNotification,
   type CaptureStatusInfo,
   type IngestCounts,
@@ -16,6 +17,7 @@ import { parseAdbDevices } from "../adb/devices.ts";
 import { newId, type Repository, type SessionStatus } from "../db/repository.ts";
 import { ChildCollector } from "../adapters/collector.ts";
 import { CaptureError, DEFAULT_TIMING, type CaptureTiming, type DeviceCapture } from "../adapters/types.ts";
+import { checkCanPause, checkCanResume, PauseGate } from "../adapters/pause.ts";
 import { SessionIngest } from "./ingest.ts";
 
 export { CaptureError, DEFAULT_TIMING, type CaptureTiming } from "../adapters/types.ts";
@@ -58,6 +60,17 @@ export class AndroidCapture implements DeviceCapture {
   private stderrTail = "";
   private timer: NodeJS.Timeout | null = null;
   private stopping: Promise<StopReport> | null = null;
+  /** Milestone 7: drops lines while paused. */
+  private readonly gate = new PauseGate();
+  /** A pause or resume in progress. */
+  private transition: Promise<unknown> | null = null;
+  /**
+   * Device time the latest resume started logcat from. Lines older than this
+   * belong to a paused window (logcat -T replay) and are never stored.
+   */
+  private floorEpochMs: number | null = null;
+  /** Lines older than floorEpochMs dropped since the last resume (reported once per resume). */
+  private replayDropped = 0;
 
   constructor(deps: {
     adb: Adb;
@@ -176,10 +189,18 @@ export class AndroidCapture implements DeviceCapture {
     this.collectorCommand = [this.adb.path, ...args];
     if (resume) this.dedupe.beginReplay();
     const collector: ChildCollector = new ChildCollector(this.adb.spawn(args), {
-      onLines: (lines, at) => {
+      onLines: (all, at) => {
         if (this.collector !== collector) return;
+        const lines = this.gate.filter(all);
         const keep: string[] = [];
         for (const line of lines) {
+          if (this.floorEpochMs !== null) {
+            const ms = logcatLineEpochMs(line);
+            if (ms !== null && ms < this.floorEpochMs) {
+              this.dropReplayed();
+              continue;
+            }
+          }
           if (this.dedupe.isDuplicate(line)) {
             this.duplicatesDropped++;
             continue;
@@ -209,8 +230,12 @@ export class AndroidCapture implements DeviceCapture {
   private onCollectorExit(collector: ChildCollector, code: number | null, signal: NodeJS.Signals | null, tail: string | null) {
     if (this.collector !== collector) return;
     this.collector = null;
-    if (tail !== null) this.ingest.handlePartial(tail);
-    if (this.stopping || this.state === "stopping" || this.state === "stopped" || this.state === "failed") return;
+    if (tail !== null) {
+      // An unterminated line at a pause arrived after the pause began: dropped like every other such line.
+      if (this.gate.paused) this.gate.drop();
+      else this.ingest.handlePartial(tail);
+    }
+    if (this.gate.paused || this.stopping || this.state === "stopping" || this.state === "stopped" || this.state === "failed") return;
 
     const stderr = this.stderrTail.trim();
     this.lastError = `collector exited (code ${code}, signal ${signal})${stderr ? `: ${stderr.slice(-500)}` : ""}`;
@@ -220,7 +245,7 @@ export class AndroidCapture implements DeviceCapture {
 
   private async recover() {
     const state = await this.deviceState();
-    if (this.stopping) return;
+    if (this.stopping || this.gate.paused) return;
     if (state !== "device") {
       this.setState("device_disconnected");
       this.ingest.agentDiagnostic("device_disconnected", "warning", `device ${this.serial} is ${state ?? "not connected"}; waiting for it to come back`);
@@ -240,7 +265,7 @@ export class AndroidCapture implements DeviceCapture {
     const delay = this.timing.restartBaseDelayMs * this.restartTimes.length;
     this.timer = setTimeout(() => {
       this.timer = null;
-      if (this.stopping) return;
+      if (this.stopping || this.gate.paused) return;
       this.resumeCollector("collector_restarted");
     }, delay);
   }
@@ -248,21 +273,108 @@ export class AndroidCapture implements DeviceCapture {
   private pollForDevice() {
     this.timer = setTimeout(async () => {
       this.timer = null;
-      if (this.stopping) return;
+      if (this.stopping || this.gate.paused) return;
       const state = await this.deviceState();
-      if (this.stopping) return;
+      if (this.stopping || this.gate.paused) return;
       if (state !== "device") return this.pollForDevice();
       // Props survive a USB disconnect but not a reboot: set them again either way.
       for (const t of FA_TAGS) await this.adb.run(cmd.setVerbose(this.serial, t));
+      if (this.stopping || this.gate.paused) return;
       this.resumeCollector("device_reconnected");
     }, this.timing.reconnectPollMs);
   }
 
   private resumeCollector(code: string) {
-    const from = this.dedupe.resumeFromEpochMs ?? this.startEpochMs;
+    // Never from before the latest capture resume: that would replay a paused window.
+    const from = Math.max(this.dedupe.resumeFromEpochMs ?? this.startEpochMs, this.floorEpochMs ?? -Infinity);
     this.spawnCollector(from, true);
     this.ingest.agentDiagnostic(code, "info", `collector resumed from device time ${from} (lines already stored are de-duplicated)`);
     this.setState("running");
+  }
+
+  private dropReplayed() {
+    this.replayDropped++;
+    this.repo.addLatestPauseDroppedLines(this.sessionId, 1);
+    if (this.replayDropped === 1) {
+      this.ingest.agentDiagnostic("pause_replay_dropped", "info",
+        `logcat printed lines from before the resume (device time < ${this.floorEpochMs}); they belong to the paused window and are not stored`);
+    }
+  }
+
+  // --- pause (Milestone 7) ---------------------------------------------------
+
+  async pause(): Promise<CaptureStatusInfo> {
+    checkCanPause(this.serial, this.state, this.transition !== null);
+    const p = this.pauseInner();
+    this.transition = p;
+    try {
+      return await p;
+    } finally {
+      this.transition = null;
+    }
+  }
+
+  private async pauseInner(): Promise<CaptureStatusInfo> {
+    const at = new Date().toISOString();
+    // From here on nothing that reaches the agent is stored.
+    this.gate.paused = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.repo.beginPause(this.sessionId, at);
+    await this.killCollector();
+    this.repo.addPauseDroppedLines(this.sessionId, this.gate.takeDropped());
+    // No collector runs while paused: nothing for a later agent to stop.
+    this.repo.clearCollectorPid(this.sessionId);
+    if (this.stopping) return this.status();
+    this.ingest.cutForPause(at);
+    this.ingest.agentDiagnostic("capture_paused", "info",
+      `capture paused at ${at}: adb logcat is stopped and nothing the device logs is stored until the capture is resumed. ` +
+        `The Firebase log tags stay VERBOSE (they are restored on stop); debug mode is unchanged.`,
+      [], at);
+    this.setState("paused");
+    return this.status();
+  }
+
+  async resume(): Promise<CaptureStatusInfo> {
+    checkCanResume(this.serial, this.state, this.transition !== null);
+    const p = this.resumeInner();
+    this.transition = p;
+    try {
+      return await p;
+    } finally {
+      this.transition = null;
+    }
+  }
+
+  private async resumeInner(): Promise<CaptureStatusInfo> {
+    const state = await this.deviceState();
+    if (state !== "device") {
+      throw new CaptureError("device_not_ready", 409, `device ${this.serial} is ${state ?? "not connected"}; the capture stays paused`, { rawState: state });
+    }
+    // Tags survive a USB disconnect but not a reboot: set them again, as the reconnect path does.
+    for (const t of FA_TAGS) await this.adb.run(cmd.setVerbose(this.serial, t));
+    const after = await this.readTags();
+    if (Object.values(after).some((v) => v !== "VERBOSE")) {
+      throw new CaptureError("setprop_failed", 500, `could not set Firebase log tags to VERBOSE: ${JSON.stringify(after)}; the capture stays paused`);
+    }
+    const epoch = parseDeviceEpoch((await this.adb.run(cmd.deviceEpoch(this.serial))).stdout);
+    if (epoch === null) throw new CaptureError("device_time_unavailable", 500, "could not read device time; the capture stays paused");
+    if (this.stopping) return this.status();
+    const at = new Date().toISOString();
+    this.floorEpochMs = epoch;
+    this.replayDropped = 0;
+    this.repo.endPause(this.sessionId, { at, reason: "resumed", resumeDeviceEpochMs: epoch });
+    this.gate.paused = false;
+    this.gate.takeDropped();
+    this.restartTimes = [];
+    this.lastError = null;
+    this.stderrTail = "";
+    // A fresh logcat from the device's current time: nothing from the paused window is replayed (lines older than it are dropped too).
+    this.spawnCollector(epoch, false);
+    this.ingest.agentDiagnostic("capture_resumed", "info",
+      `capture resumed at ${at}: adb logcat restarted from device time ${epoch}; nothing logged while paused is in this session`, [], at);
+    this.setState("running");
+    return this.status();
   }
 
   // --- stop ------------------------------------------------------------------
@@ -277,10 +389,15 @@ export class AndroidCapture implements DeviceCapture {
   }
 
   private async doShutdown(final: "stopped" | "failed", reason: string): Promise<StopReport> {
+    const wasPaused = this.gate.paused;
     this.setState("stopping");
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     await this.killCollector();
+    if (wasPaused || this.gate.paused) {
+      this.repo.addPauseDroppedLines(this.sessionId, this.gate.takeDropped());
+      this.repo.endPause(this.sessionId, { at: new Date().toISOString(), reason: "stopped" });
+    }
     this.ingest?.flush();
 
     const connected = (await this.deviceState()) === "device";
@@ -370,6 +487,7 @@ export class AndroidCapture implements DeviceCapture {
       lastError: this.lastError,
       stderrTail: this.stderrTail,
       counts: this.ingest?.counts ?? emptyCounts(),
+      pauses: this.repo.pauses(this.sessionId),
     };
   }
 }

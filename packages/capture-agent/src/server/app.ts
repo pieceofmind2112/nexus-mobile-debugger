@@ -315,6 +315,17 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     return { stopped: await deps.manager.stop(serial) };
   });
 
+  // Milestone 7: pause keeps the session open with the collector stopped; resume starts a new collector in it.
+  app.post("/api/devices/:id/capture/pause", async (req) => {
+    const serial = SerialSchema.parse((req.params as { id: string }).id);
+    return { capture: await deps.manager.pause(serial) };
+  });
+
+  app.post("/api/devices/:id/capture/resume", async (req) => {
+    const serial = SerialSchema.parse((req.params as { id: string }).id);
+    return { capture: await deps.manager.resume(serial) };
+  });
+
   app.get("/api/capture/status", async () => deps.manager.status());
 
   // --- debug mode (explicit opt-in) ---------------------------------------------

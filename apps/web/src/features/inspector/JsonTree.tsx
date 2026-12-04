@@ -4,12 +4,12 @@ import type { JsonValue } from "@ga4md/event-engine/protocol";
 import { containerPaths, flattenTree, type TreeKind } from "./model.ts";
 
 const KIND_CLASS: Record<TreeKind, string> = {
-  string: "text-emerald-300",
-  number: "text-sky-300",
-  boolean: "text-violet-300",
-  null: "text-neutral-500",
-  object: "text-neutral-500",
-  array: "text-neutral-500",
+  string: "text-cat-life",
+  number: "text-cat-touch",
+  boolean: "text-cat-shop",
+  null: "text-muted",
+  object: "text-muted",
+  array: "text-muted",
 };
 
 export function JsonTree({ value, rootLabel, initialDepth = 1, rootPath = "$" }: { value: JsonValue; rootLabel?: string; initialDepth?: number; rootPath?: string }) {
@@ -26,10 +26,10 @@ export function JsonTree({ value, rootLabel, initialDepth = 1, rootPath = "$" }:
   return (
     <div className="font-mono text-[12px]">
       <div className="mb-1 flex gap-2 text-[11px]">
-        <button type="button" className="text-neutral-500 hover:text-neutral-200" onClick={() => setExpanded(new Set(containerPaths(value, rootPath)))}>
+        <button type="button" className="text-muted hover:text-ink" onClick={() => setExpanded(new Set(containerPaths(value, rootPath)))}>
           expand all
         </button>
-        <button type="button" className="text-neutral-500 hover:text-neutral-200" onClick={() => setExpanded(new Set())}>
+        <button type="button" className="text-muted hover:text-ink" onClick={() => setExpanded(new Set())}>
           collapse all
         </button>
       </div>
@@ -45,14 +45,14 @@ export function JsonTree({ value, rootLabel, initialDepth = 1, rootPath = "$" }:
             className="flex items-start gap-1 leading-5"
           >
             {r.expandable ? (
-              <button type="button" onClick={() => toggle(r.path)} className="w-3 shrink-0 text-neutral-500 hover:text-neutral-200" aria-label={r.expanded ? "Collapse" : "Expand"}>
+              <button type="button" onClick={() => toggle(r.path)} className="w-3 shrink-0 text-muted hover:text-ink" aria-label={r.expanded ? "Collapse" : "Expand"}>
                 {r.expanded ? "▾" : "▸"}
               </button>
             ) : (
               <span className="w-3 shrink-0" />
             )}
-            <span className="shrink-0 text-neutral-400">{r.label ?? rootLabel ?? ""}</span>
-            {(r.label !== null || rootLabel) && <span className="text-neutral-600">:</span>}
+            <span className="shrink-0 text-sub">{r.label ?? rootLabel ?? ""}</span>
+            {(r.label !== null || rootLabel) && <span className="text-muted">:</span>}
             <span className={`break-all whitespace-pre-wrap ${KIND_CLASS[r.kind]}`}>{r.text}</span>
           </li>
         ))}
