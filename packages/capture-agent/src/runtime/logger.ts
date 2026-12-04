@@ -59,6 +59,7 @@ export const LOG_EVENTS = {
   "settings.updated": { msg: "settings updated", fields: ["key"] },
   // security
   "security.request_refused": { msg: "request refused", fields: ["status", "errorCode", "method", "path"] },
+  "security.inline_script_unexpected": { msg: "index.html does not hold exactly one inline script; served without a script hash (the dark theme may flash)", fields: ["scriptCount", "expected"] },
 } as const satisfies Record<string, Spec>;
 
 export type LogCode = keyof typeof LOG_EVENTS;

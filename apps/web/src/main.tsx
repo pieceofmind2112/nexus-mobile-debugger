@@ -13,8 +13,9 @@ import { fetchAgentToken, readAgentToken } from "./lib/token.ts";
 import "./styles/index.css";
 
 const prefs = loadPrefs();
-// Before the first render. The CSS default is light, so a dark preference can
-// show a light page for the moment between first paint and this module running.
+// Before the first render. The inline script in index.html has already set a
+// stored dark theme before the first paint (Milestone 10); this applies the
+// same stored value again, so the two always agree.
 const theme = createThemeStore(prefs.theme ?? DEFAULT_THEME);
 applyTheme(document.documentElement, theme.get());
 // Replaced (in memory only) when the agent restarts with a new token.

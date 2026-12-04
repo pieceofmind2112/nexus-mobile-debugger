@@ -115,7 +115,7 @@ function Loaded({ data, selected, onSelect, onReload }: { data: Data; selected: 
       : rules.state === "error"
         ? { state: "error", message: rules.message }
         : { state: "loading" };
-  return <TimelineMain data={data} selected={selected} onSelect={onSelect} onReload={onReload} qa={qa} rules={rules} side={<Inspector eventId={selected} liveEvent={selectedEvent} qa={selectedQa} onSelectEvent={onSelect} />} />;
+  return <TimelineMain data={data} selected={selected} onSelect={onSelect} onReload={onReload} qa={qa} rules={rules} side={(query) => <Inspector eventId={selected} liveEvent={selectedEvent} qa={selectedQa} onSelectEvent={onSelect} searchQuery={query} />} />;
 }
 
 function TimelineMain(props: {
@@ -125,7 +125,8 @@ function TimelineMain(props: {
   onReload: () => void;
   qa: ReadonlyMap<string, QaResult[]>;
   rules: RulesLoad;
-  side: ReactNode;
+  /** The Inspector, given the search so it can mark matching parameters (Milestone 10). */
+  side: (query: string) => ReactNode;
 }) {
   const { data, selected, onSelect, onReload, qa, rules, side } = props;
   const capture = useApp((s) => s.capture);
@@ -315,7 +316,7 @@ function TimelineMain(props: {
       />
       <SessionHeader session={s} active={active} onReload={onReload} />
       <div className="h-[clamp(520px,calc(100vh-140px),1100px)] overflow-hidden rounded-xl border border-line bg-surface shadow-card">
-        <SplitView name="timeline" sideLabel="Event inspector" main={main} side={side} />
+        <SplitView name="timeline" sideLabel="Event inspector" main={main} side={side(filter.query)} />
       </div>
       {exporting && <ExportDialog source={exporting} onClose={closeExport} />}
     </>

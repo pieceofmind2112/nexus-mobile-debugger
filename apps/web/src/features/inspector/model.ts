@@ -9,6 +9,7 @@
  *  - Nested values are walked as they are; nothing is parsed out of log text.
  */
 import type { EvidenceLine, JsonValue, NormalizedEvent, Parameter } from "@nexus-mobile/event-engine/protocol";
+import { matchingParams } from "../live-events/search.ts";
 
 export interface ParamRow {
   index: number;
@@ -293,4 +294,20 @@ export function iosFacts(e: NormalizedEvent): IosFact[] {
     });
   }
   return out;
+}
+
+/**
+ * Milestone 10: what the Inspector marks for the list's search: the parameters
+ * the shared matcher (`matchingParams`) finds, by index, with their names for
+ * the note. Empty when the query is empty or matches no parameter (the event
+ * may still match by name, warning or finding).
+ */
+export interface SearchMarks {
+  params: ReadonlySet<number>;
+  names: string[];
+}
+
+export function searchMarks(e: NormalizedEvent, query: string): SearchMarks {
+  const idx = matchingParams(e, query);
+  return { params: new Set(idx), names: idx.map((i) => e.parameters[i].name) };
 }

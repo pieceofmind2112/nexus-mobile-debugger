@@ -30,6 +30,7 @@ import {
   paramRows,
   rawChecks,
   ROLE_NOTES,
+  searchMarks,
   roleLabel,
   segments,
   typeNote,
@@ -55,6 +56,9 @@ type Detail = { id: string } & ({ state: "error"; message: string } | { state: "
 /**
  * `qa`: the event's QA results as the list beside it computed them (Live
  * stream, Timeline). Without it (the event's own page) the agent computes them.
+ *
+ * `searchQuery` (Milestone 10): the list's search. Parameters it matches are
+ * marked in the Table and JSON views, with a note naming them.
  */
 export function Inspector({
   eventId,
@@ -62,12 +66,14 @@ export function Inspector({
   showOpenLink = true,
   qa,
   onSelectEvent,
+  searchQuery = "",
 }: {
   eventId: string | null;
   liveEvent?: NormalizedEvent | null;
   showOpenLink?: boolean;
   qa?: EventQaState;
   onSelectEvent?: (id: string) => void;
+  searchQuery?: string;
 }) {
   const api = useApi();
   const [fetched, setFetched] = useState<Detail | null>(null);
@@ -107,7 +113,7 @@ export function Inspector({
   }
   const event = detail?.state === "ok" ? detail.event : liveEvent;
   if (!event) return <p className="p-4 text-muted">Loading event…</p>;
-  return <InspectorBody event={event} evidence={detail?.state === "ok" ? detail.evidence : null} showOpenLink={showOpenLink} qa={qa} onSelectEvent={onSelectEvent} />;
+  return <InspectorBody event={event} evidence={detail?.state === "ok" ? detail.evidence : null} showOpenLink={showOpenLink} qa={qa} onSelectEvent={onSelectEvent} searchQuery={searchQuery} />;
 }
 
 /** The event's QA results computed by the agent over its whole session (used where no list computed them). */
@@ -140,8 +146,8 @@ function useAgentQa(e: NormalizedEvent, skip: boolean): EventQaState {
   return qa && qa.key === key ? qa.value : { state: "loading" };
 }
 
-function InspectorBody(props: { event: NormalizedEvent; evidence: EvidenceLine[] | null; showOpenLink: boolean; qa?: EventQaState; onSelectEvent?: (id: string) => void }) {
-  const { event: e, evidence, showOpenLink, onSelectEvent } = props;
+function InspectorBody(props: { event: NormalizedEvent; evidence: EvidenceLine[] | null; showOpenLink: boolean; qa?: EventQaState; onSelectEvent?: (id: string) => void; searchQuery: string }) {
+  const { event: e, evidence, showOpenLink, onSelectEvent, searchQuery } = props;
   const agentQa = useAgentQa(e, props.qa !== undefined);
   const qa = props.qa ?? agentQa;
   const qaResults: QaResult[] = qa.state === "ok" ? qa.results : [];
@@ -152,6 +158,8 @@ function InspectorBody(props: { event: NormalizedEvent; evidence: EvidenceLine[]
   const checks = useMemo(() => (evidence ? rawChecks(e, evidence) : e.parameters.map((): RawCheck => "not_checked")), [e, evidence]);
   const [exporting, setExporting] = useState<{ kind: "event"; event: NormalizedEvent; evidence: EvidenceLine[] } | null>(null);
   const [focusParam, setFocusParam] = useState<number | null>(null);
+  const marks = useMemo(() => searchMarks(e, searchQuery), [e, searchQuery]);
+  const hits = marks.params;
   const closeExport = useCallback(() => setExporting(null), []);
   const tabId = useId();
 
@@ -165,6 +173,7 @@ function InspectorBody(props: { event: NormalizedEvent; evidence: EvidenceLine[]
         </Button>
       </div>
 
+      <SearchHits names={marks.names} shown={tab === "payload" && view !== "tree"} />
       <div role="tablist" aria-label="Inspector" className="flex gap-5 border-b border-line px-4">
         {(
           [
@@ -214,8 +223,8 @@ function InspectorBody(props: { event: NormalizedEvent; evidence: EvidenceLine[]
               <RawSide event={e} evidence={evidence} focus={focusParam} onFocus={setFocusParam} />
               <div className="min-w-0">
                 <SectionLabel className="mb-1.5">Normalized (stored event)</SectionLabel>
-                {view === "json" && <CodeView event={e} qa={qaResults} focus={focusParam} onFocus={setFocusParam} />}
-                {view === "table" && <ParamTable rows={rows} checks={checks} event={e} qa={qaResults} focus={focusParam} onFocus={setFocusParam} />}
+                {view === "json" && <CodeView event={e} qa={qaResults} focus={focusParam} onFocus={setFocusParam} hits={hits} />}
+                {view === "table" && <ParamTable rows={rows} checks={checks} event={e} qa={qaResults} focus={focusParam} onFocus={setFocusParam} hits={hits} />}
                 {view === "tree" && (
                   <div className="rounded-lg border border-line p-2">
                     <JsonTree value={e as unknown as JsonValue} rootLabel="event" initialDepth={2} />
@@ -403,6 +412,34 @@ function RawSide({ event: e, evidence, focus, onFocus }: { event: NormalizedEven
   );
 }
 
+/**
+ * Milestone 10: names the parameters the list's search matched. They are marked
+ * in the Table and JSON views; from Tree or Metadata one click shows the Table.
+ */
+function SearchHits({ names, shown }: { names: readonly string[]; shown: boolean }) {
+  if (names.length === 0) return null;
+  return (
+    <p role="status" className="mx-4 mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-accent-soft px-2.5 py-1.5 text-[12px] text-ink">
+      <Icon name="search" size={13} className="text-accent-ink" />
+      <span>
+        {names.length === 1 ? "1 parameter matches" : `${names.length} parameters match`} the search: <span className="font-mono break-all">{names.join(", ")}</span>
+      </span>
+      {!shown && (
+        <button
+          type="button"
+          className="font-semibold text-accent-ink underline underline-offset-2"
+          onClick={() => {
+            tabStore.set("payload");
+            viewStore.set("table");
+          }}
+        >
+          Show in Table
+        </button>
+      )}
+    </p>
+  );
+}
+
 const TOKEN_CLASS: Record<TokenKind, string> = { key: "text-code-key", str: "text-code-str", num: "text-code-num", lit: "text-code-lit", punct: "" };
 
 /**
@@ -410,7 +447,7 @@ const TOKEN_CLASS: Record<TokenKind, string> = { key: "text-code-key", str: "tex
  * Markers come only from QA findings that name a parameter; required failures
  * for a parameter the event lacks show as dashed rows that are not part of the JSON.
  */
-function CodeView({ event: e, qa, focus, onFocus }: { event: NormalizedEvent; qa: readonly QaResult[]; focus: number | null; onFocus: (i: number | null) => void }) {
+function CodeView({ event: e, qa, focus, onFocus, hits }: { event: NormalizedEvent; qa: readonly QaResult[]; focus: number | null; onFocus: (i: number | null) => void; hits: ReadonlySet<number> }) {
   const json = useMemo(() => eventJson(e), [e]);
   const a = useMemo(() => annotateEventJson(json, qa), [json, qa]);
   const missingRows = a.missing.map((m) => (
@@ -436,12 +473,13 @@ function CodeView({ event: e, qa, focus, onFocus }: { event: NormalizedEvent; qa
         {a.lines.map((l) => {
           const f = l.findings;
           const sev = f.length === 0 ? null : f[0].status === "fail" ? "fail" : "warning";
+          const hit = l.paramIndex !== null && hits.has(l.paramIndex);
           return (
-            <div key={l.no}>
+            <div key={l.no} data-search-match={hit || undefined}>
               <div
                 onMouseEnter={l.paramIndex !== null ? () => onFocus(l.paramIndex) : undefined}
                 onMouseLeave={l.paramIndex !== null ? () => onFocus(null) : undefined}
-                className={`flex min-w-max border-l-2 ${sev === "fail" ? "border-[#ef7c8b] bg-[#f96b7d19]" : sev === "warning" ? "border-[#e2ae58] bg-[#ffba4917]" : l.paramIndex !== null && focus === l.paramIndex ? "border-transparent bg-[#3de6c314]" : "border-transparent"}`}
+                className={`flex min-w-max border-l-2 ${sev === "fail" ? "border-[#ef7c8b] bg-[#f96b7d19]" : sev === "warning" ? "border-[#e2ae58] bg-[#ffba4917]" : hit ? "border-[#3de6c3] bg-[#3de6c31f]" : l.paramIndex !== null && focus === l.paramIndex ? "border-transparent bg-[#3de6c314]" : "border-transparent"}`}
               >
                 <span className="w-9 flex-none pr-3 text-right text-code-dim select-none" aria-hidden>
                   {l.no}
@@ -513,8 +551,8 @@ const CHECK_BADGE: Record<RawCheck, { text: string; tone: "ok" | "warn" | "neutr
   not_checked: { text: "", tone: "neutral", title: "" },
 };
 
-function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: NormalizedEvent; qa: readonly QaResult[]; focus: number | null; onFocus: (i: number | null) => void }) {
-  const { rows, checks, event, qa, focus, onFocus } = props;
+function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: NormalizedEvent; qa: readonly QaResult[]; focus: number | null; onFocus: (i: number | null) => void; hits: ReadonlySet<number> }) {
+  const { rows, checks, event, qa, focus, onFocus, hits } = props;
   const missing = useMemo(() => missingParameters(qa), [qa]);
   if (rows.length === 0 && missing.length === 0) return <p className="text-muted">No parameters were logged.</p>;
   return (
@@ -540,15 +578,24 @@ function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: Normal
             {rows.map((p) => {
               const findings = resultsForParam(qa, p.index).filter((r) => r.status === "fail" || r.status === "warning");
               const sev = findings.some((r) => r.status === "fail") ? "fail" : findings.length ? "warning" : null;
+              const hit = hits.has(p.index);
               return (
                 <tr
                   key={p.index}
+                  data-search-match={hit || undefined}
                   onMouseEnter={() => onFocus(p.index)}
                   onMouseLeave={() => onFocus(null)}
-                  className={`group border-t border-line align-top ${sev === "fail" ? "bg-error-soft" : sev === "warning" ? "bg-warn-soft" : focus === p.index ? "bg-accent-soft" : ""}`}
+                  className={`group border-t border-line align-top ${sev === "fail" ? "bg-error-soft" : sev === "warning" ? "bg-warn-soft" : hit || focus === p.index ? "bg-accent-soft" : ""}`}
                 >
-                  <td className="px-2.5 py-2 break-all text-ink">
+                  <td className={`px-2.5 py-2 break-all text-ink ${hit ? "shadow-[inset_3px_0_0_var(--color-accent)]" : ""}`}>
                     {p.name}
+                    {hit && (
+                      <span className="ml-1.5 inline-block font-sans align-middle">
+                        <Badge tone="neutral" title="This parameter matches the search">
+                          match
+                        </Badge>
+                      </span>
+                    )}
                     {p.shortName && <span className="block text-[10px] text-muted">{p.shortName}</span>}
                     {p.duplicateName && (
                       <span className="mt-0.5 block">

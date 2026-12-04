@@ -14,6 +14,8 @@ import { openDatabase } from "../src/db/database.ts";
 import { Repository } from "../src/db/repository.ts";
 import { AgentStartError, prepareDataDir } from "../src/runtime/data-dir.ts";
 import { buildServer, ROUTES } from "../src/server/app.ts";
+import { indexCsp, inlineScripts, scriptHash } from "../src/server/csp.ts";
+import { nullLogger, type Logger } from "../src/runtime/logger.ts";
 import { CaptureManager } from "../src/services/capture-manager.ts";
 import { FakeAdb, SERIAL } from "./helpers/fake-adb.ts";
 import { freePort } from "./helpers/net.ts";
@@ -24,11 +26,11 @@ const auth = { host: HOST, authorization: `Bearer ${TOKEN}` };
 const scratch = (name: string) => mkdtempSync(join(tmpdir(), `nexus-mobile-m6-${name}-`));
 const mode = (p: string) => (statSync(p).mode & 0o777).toString(8);
 
-function setup(webDist: string | null = null) {
+function setup(webDist: string | null = null, logger?: Logger) {
   const adb = new FakeAdb();
   const repo = new Repository(openDatabase(":memory:"));
   const manager = new CaptureManager({ makeAdb: () => adb, findAdb: () => "/fake/adb", repo, timing: { killGraceMs: 500 } });
-  const app = buildServer({ manager, repo, makeAdb: () => adb, findAdb: () => "/fake/adb", token: TOKEN, host: "127.0.0.1", port: 4173, webDist });
+  const app = buildServer({ manager, repo, makeAdb: () => adb, findAdb: () => "/fake/adb", token: TOKEN, host: "127.0.0.1", port: 4173, webDist, logger });
   return { app, manager, repo };
 }
 
@@ -196,27 +198,97 @@ describe("§3 audit: request checks", () => {
   });
 });
 
+/** The UI's real index.html (source; the build copies its inline script byte for byte). */
+const WEB_INDEX = readFileSync(fileURLToPath(new URL("../../../apps/web/index.html", import.meta.url)), "utf8");
+/** Milestone 10: the SHA-256 of the theme script in apps/web/index.html. Changing the script changes this pin. */
+const THEME_SCRIPT_HASH = "'sha256-GxJREWDSjirRs+z9XOyeGzgt0M8e972WhpaNT3u6hfw='";
+const cspWith = (scriptSrc: string, port: string | undefined) =>
+  `default-src 'self'; ${scriptSrc}; style-src 'self'; img-src 'self' data:; ` +
+  `connect-src 'self' ws://127.0.0.1:${port} ws://localhost:${port}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+const portOf = (csp: unknown) => /ws:\/\/127\.0\.0\.1:(\d+)/.exec(String(csp))?.[1];
+
+function distWith(html: string) {
+  const dist = scratch("dist");
+  mkdirSync(join(dist, "assets"));
+  writeFileSync(join(dist, "index.html"), html);
+  return dist;
+}
+
+/** Records warnings; everything else is dropped. */
+function warnSpy(): Logger & { warnings: Array<{ code: string; fields: unknown }> } {
+  const warnings: Array<{ code: string; fields: unknown }> = [];
+  return { ...nullLogger, warnings, warn: (code, fields) => void warnings.push({ code, fields }) };
+}
+
 describe("§3 audit: the served index page", () => {
   test("strict CSP, no-store, the token only in its meta tag", async () => {
-    const dist = scratch("dist");
-    mkdirSync(join(dist, "assets"));
-    writeFileSync(join(dist, "index.html"), '<!doctype html><html><head><meta name="nexus-mobile-agent-token" content="" /></head><body></body></html>');
-    const { app } = setup(dist);
+    const { app } = setup(distWith(WEB_INDEX));
     const r = await app.inject({ method: "GET", url: "/", headers: { host: HOST } });
     expect(r.statusCode).toBe(200);
     expect(r.headers["cache-control"]).toBe("no-store");
     expect(r.headers["content-security-policy"]).toContain("script-src 'self'");
     expect(r.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
     // Milestone 7: the redesign (fonts, icons, themes) needs no CSP change. The whole string is pinned.
-    const port = /ws:\/\/127\.0\.0\.1:(\d+)/.exec(String(r.headers["content-security-policy"]))?.[1];
-    expect(r.headers["content-security-policy"]).toBe(
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
-        `connect-src 'self' ws://127.0.0.1:${port} ws://localhost:${port}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
-    );
+    // Milestone 10: script-src also allows the one inline script (the theme) by its hash; nothing else changed.
+    const port = portOf(r.headers["content-security-policy"]);
+    expect(r.headers["content-security-policy"]).toBe(cspWith(`script-src 'self' ${THEME_SCRIPT_HASH}`, port));
+    expect(String(r.headers["content-security-policy"])).not.toMatch(/unsafe-inline|nonce-/);
     expect(r.body).toContain(`content="${TOKEN}"`);
     const post = await app.inject({ method: "POST", url: "/", headers: { host: HOST } });
     expect(post.statusCode).toBe(405);
     await app.close();
+  });
+
+  test("Milestone 10: the hash is the SHA-256 of the inline script in the page served", async () => {
+    const { app } = setup(distWith(WEB_INDEX));
+    const r = await app.inject({ method: "GET", url: "/", headers: { host: HOST } });
+    const served = inlineScripts(r.body);
+    expect(served).toHaveLength(1);
+    expect(served[0]).toContain('localStorage.getItem("nexus-mobile.prefs.v1")');
+    expect(scriptHash(served[0])).toBe(THEME_SCRIPT_HASH);
+    expect(String(r.headers["content-security-policy"])).toContain(scriptHash(served[0]));
+    // The token injection does not touch the script.
+    expect(inlineScripts(WEB_INDEX)).toEqual(served);
+    await app.close();
+  });
+
+  test("Milestone 10: a changed script changes the hash, picked up on the next request without a restart", async () => {
+    const dist = distWith(WEB_INDEX);
+    const { app } = setup(dist);
+    const before = (await app.inject({ method: "GET", url: "/", headers: { host: HOST } })).headers["content-security-policy"];
+    const changed = WEB_INDEX.replace('p.theme==="dark"', 'p.theme==="dark"&&1');
+    expect(changed).not.toBe(WEB_INDEX);
+    writeFileSync(join(dist, "index.html"), changed);
+    const after = (await app.inject({ method: "GET", url: "/", headers: { host: HOST } })).headers["content-security-policy"];
+    expect(after).not.toBe(before);
+    expect(String(after)).toContain(scriptHash(inlineScripts(changed)[0]));
+    expect(String(after)).not.toContain(THEME_SCRIPT_HASH);
+    // Even a whitespace change is a different script.
+    expect(scriptHash(" " + inlineScripts(WEB_INDEX)[0])).not.toBe(THEME_SCRIPT_HASH);
+    await app.close();
+  });
+
+  test("Milestone 10: no inline script, or more than one: served without a hash, warned about once", async () => {
+    const none = '<!doctype html><html><head><meta name="nexus-mobile-agent-token" content="" /><script type="module" src="/assets/x.js"></script></head><body></body></html>';
+    const two = WEB_INDEX.replace("</head>", "<script>void 0</script></head>");
+    for (const html of [none, two]) {
+      const log = warnSpy();
+      const { app } = setup(distWith(html), log);
+      for (let i = 0; i < 3; i++) {
+        const r = await app.inject({ method: "GET", url: "/", headers: { host: HOST } });
+        expect(r.statusCode).toBe(200);
+        expect(r.headers["content-security-policy"]).toBe(cspWith("script-src 'self'", portOf(r.headers["content-security-policy"])));
+      }
+      expect(log.warnings).toEqual([{ code: "security.inline_script_unexpected", fields: { scriptCount: html === none ? 0 : 2, expected: 1 } }]);
+      await app.close();
+    }
+  });
+
+  test("Milestone 10: scripts with a src are not inline; the hash covers the exact text between the tags", () => {
+    expect(inlineScripts('<script src="/a.js"></script><script type="module" crossorigin src="/b.js"></script>')).toEqual([]);
+    expect(inlineScripts("<SCRIPT>a()</SCRIPT><script>\n b() \n</script >")).toEqual(["a()", "\n b() \n"]);
+    expect(indexCsp("<script>x</script>", 1).hash).toBe(scriptHash("x"));
+    expect(indexCsp("<script>x</script><script>y</script>", 1)).toMatchObject({ hash: null, inlineScripts: 2 });
   });
 });
 

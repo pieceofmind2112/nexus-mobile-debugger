@@ -59,6 +59,7 @@ import { exportSession, importSession, TransferError } from "../services/session
 import { RulesError, saveRuleSet, sessionFindings, storedRuleSet } from "../services/qa.ts";
 import { DataManager } from "../services/data-management.ts";
 import { nullLogger, type Logger } from "../runtime/logger.ts";
+import { indexCsp } from "./csp.ts";
 import { AgentBus, WsHub } from "./ws-hub.ts";
 
 export const AGENT_VERSION = "0.1.0";
@@ -520,22 +521,19 @@ function registerUi(app: FastifyInstance, deps: ServerDeps) {
     );
     return;
   }
-  const csp = [
-    "default-src 'self'",
-    "script-src 'self'",
-    "style-src 'self'",
-    "img-src 'self' data:",
-    `connect-src 'self' ws://127.0.0.1:${deps.port} ws://localhost:${deps.port}`,
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'none'",
-    "frame-ancestors 'none'",
-  ].join("; ");
+  // Milestone 10: warned about once per agent if the page does not hold exactly one inline script.
+  let warnedInline = false;
   const assets = join(dist, "assets");
   if (existsSync(assets)) app.register(fastifyStatic, { root: assets, prefix: "/assets/", index: false, list: false, dotfiles: "deny" });
   app.get("/", async (_req, reply) => {
     // Read per request so a rebuilt UI is picked up without restarting the agent.
     const html = injectTokenMeta(readFileSync(indexPath, "utf8"), deps.token);
+    // Milestone 10: the CSP allows the page's one inline script (the theme) by its hash, computed from the page served.
+    const { csp, hash, inlineScripts } = indexCsp(html, deps.port);
+    if (!hash && !warnedInline) {
+      warnedInline = true;
+      (deps.logger ?? nullLogger).warn("security.inline_script_unexpected", { scriptCount: inlineScripts, expected: 1 });
+    }
     return reply
       .type("text/html; charset=utf-8")
       .header("cache-control", "no-store")

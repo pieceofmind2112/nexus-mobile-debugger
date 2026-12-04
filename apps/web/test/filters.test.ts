@@ -8,7 +8,7 @@ const allIds = events.map((e) => e.id);
 const names = (ids: string[]) => ids.map((id) => byId.get(id)!.eventName);
 
 describe("filters", () => {
-  test("search is a case-insensitive substring of the event name", () => {
+  test("search is case-insensitive and trimmed (M10: it also searches parameters, values and findings; see m10-search)", () => {
     const r = names(filterIds(allIds, byId, { ...noFilters, search: "  COWZ_world_FAST " }));
     expect(r).toEqual(["cowz_world_fast_travel", "cowz_world_fast_travel"]);
   });

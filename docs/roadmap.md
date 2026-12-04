@@ -12,6 +12,12 @@ The Milestone 8 shims that kept the old names working (each marked `legacy-ga4md
 
 Not changed, and staying: `docs/technical-spike.md`, the milestone prompts and `docs/clean-machine-test.md` (a Milestone 6 record) keep the old names as history.
 
+## Done in Milestone 10
+
+- **iOS resume:** tested on the iPhone 16 Pro on 2026-12-03 (`com.tactic.cfaplaypilot`, stream only, app in use during the pause), with a second `idevicesyslog` connection as ground truth. 8 s pause: 75 records (11 events) logged inside it, none stored. 75 s pause: 181 records (23 events) logged inside it, none stored. Every record logged after the resume was stored, matched by content within 1 ms. No time guard was added.
+- **Live search** matches parameters, values, warnings and findings with the matcher the Session Timeline uses (`apps/web/src/features/live-events/search.ts`).
+- **Theme flash:** a one-line inline script applies a saved dark theme before the first paint; the CSP allows it by its SHA-256.
+
 ## With the Nexus Studio integration
 
 - **Client specs and Catalog:** separate client specs with their own rules (not the per-app QA rules), including "Add to client catalog".
@@ -21,10 +27,7 @@ Not changed, and staying: `docs/technical-spike.md`, the milestone prompts and `
 
 ## Found during Milestone 7
 
-- **iOS resume:** resume relies on `idevicesyslog` streaming only new records. The iPhone 16 Pro stream-only test (2026-12-04) received nothing during the pause and replayed none of the records from before it, but the app was idle while paused, so records logged *inside* a pause were not exercised on the device. Repeat with the app in use during the pause, and add a time guard like Android's `logcat -T` if records from the pause ever appear after a resume.
-- **Live search** matches event names only (as in M6). Searching parameters, values and findings on the Live page, like the Session Timeline does, would need the same matcher over the loaded events.
 - **Info colour:** the light theme's info blue is `#3567ab`, not the planned `#3d6fb6`, which failed WCAG AA as text on its soft background. Revisit if the Nexus Studio palette defines its own info colour.
-- **Theme flash:** the theme is applied in `main.tsx` (no inline script, to keep the CSP unchanged), so a slow load can show the light background briefly before the dark theme. An inline script with a CSP hash would remove it; that needs a CSP change.
 
 ## Later, as needed
 

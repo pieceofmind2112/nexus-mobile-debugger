@@ -11,7 +11,8 @@
  *  - Nothing here infers a GA4 session: a session is one local capture.
  */
 import type { EventPage, NormalizedEvent, PauseInterval, QaResult, RejectedEvent, SessionDiagnostic } from "@nexus-mobile/event-engine/protocol";
-import { matchesQaFilter, resultMatches, type QaFilter } from "../qa/model.ts";
+import { matchesQaFilter, type QaFilter } from "../qa/model.ts";
+import { eventMatches } from "../live-events/search.ts";
 
 export type TimelineItem =
   | { kind: "event"; key: string; event: NormalizedEvent }
@@ -103,25 +104,19 @@ export function withPauses(items: readonly TimelineItem[], pauses: readonly Paus
 }
 
 /**
- * Case-insensitive text search inside one item: names, parameter names, exact
- * raw values, typed values, reasons, raw lines, and the event's QA findings
- * (rule, check, target, message; passes are not searched).
+ * Case-insensitive text search inside one item. Events use the matcher shared
+ * with the Live stream (`eventMatches`: names, parameter names, exact raw
+ * values, typed values, warnings, and QA findings; passes are not searched);
+ * rejected events match their name, reason and raw lines; diagnostics their
+ * code and message.
  */
 export function itemMatches(it: TimelineItem, query: string, qa?: readonly QaResult[]): boolean {
   const q = query.trim().toLowerCase();
   if (q === "") return true;
   const has = (s: string | undefined | null) => !!s && s.toLowerCase().includes(q);
   switch (it.kind) {
-    case "event": {
-      const e = it.event;
-      return (
-        has(e.eventName) ||
-        has(e.eventShortName) ||
-        e.parameters.some((p) => has(p.name) || has(p.shortName) || has(p.rawValue) || (p.value !== undefined && has(JSON.stringify(p.value)))) ||
-        e.warnings.some(has) ||
-        (qa ?? []).some((r) => r.status !== "pass" && resultMatches(r, q))
-      );
-    }
+    case "event":
+      return eventMatches(it.event, q, qa);
     case "rejected":
       return has(it.rejected.event_name) || has(it.rejected.reason) || it.rejected.evidence.some((l) => has(l.rawText));
     case "diagnostic":
@@ -131,16 +126,8 @@ export function itemMatches(it: TimelineItem, query: string, qa?: readonly QaRes
   }
 }
 
-/** Indexes of the parameters of `e` that match the query (to open and mark them in the timeline). */
-export function matchingParams(e: NormalizedEvent, query: string): number[] {
-  const q = query.trim().toLowerCase();
-  if (q === "") return [];
-  const out: number[] = [];
-  e.parameters.forEach((p, i) => {
-    if ([p.name, p.shortName ?? "", p.rawValue, p.value === undefined ? "" : JSON.stringify(p.value)].some((s) => s.toLowerCase().includes(q))) out.push(i);
-  });
-  return out;
-}
+/** Milestone 10: shared with the Live stream (`live-events/search.ts`). */
+export { matchingParams } from "../live-events/search.ts";
 
 export interface TimelineFilter {
   query: string;
