@@ -65,6 +65,7 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
   const shown = useMemo(() => displayedIds(stream), [stream]);
   const attention = useMemo(() => needsAttention(shown, stream.byId, qa), [shown, stream.byId, qa]);
   const selected = selectedEventId ? (stream.byId.get(selectedEventId) ?? null) : null;
+  const search = useSyncExternalStore(filterStore.subscribe, filterStore.get).search;
 
   const select = useCallback(
     (id: string) => {
@@ -112,7 +113,7 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
   );
   const inspectorCard = (
     <section aria-label="Event inspector" className="min-w-0 rounded-xl border border-line bg-surface shadow-card min-[1024px]:sticky min-[1024px]:top-4 min-[1024px]:max-h-[calc(100vh-88px)] min-[1024px]:overflow-y-auto nx-scroll">
-      <Inspector eventId={selected ? selected.id : null} liveEvent={selected} qa={selectedQa} onSelectEvent={select} />
+      <Inspector eventId={selected ? selected.id : null} liveEvent={selected} qa={selectedQa} onSelectEvent={select} searchQuery={search} />
     </section>
   );
   const attentionCard = <AttentionCard items={attention} selectedId={selectedEventId} onSelect={select} grid={layout === "medium"} />;
@@ -254,8 +255,8 @@ function StreamCard({
                 e.currentTarget.blur();
               }
             }}
-            placeholder="Search event names"
-            aria-label="Search event names"
+            placeholder="Search events, parameters, values, findings"
+            aria-label="Search events, parameters, values, findings"
             spellCheck={false}
             className="w-full min-w-0 border-0 bg-transparent py-0 text-[13px] leading-9 text-ink outline-none placeholder:text-muted focus-visible:outline-none"
           />

@@ -4,6 +4,7 @@
  */
 import type { NormalizedEvent, QaResult } from "@nexus-mobile/event-engine/protocol";
 import { matchesQaFilter, type QaFilter } from "../qa/model.ts";
+import { eventMatches } from "./search.ts";
 
 /**
  * Capture status of an event:
@@ -24,7 +25,10 @@ export const STATUS_LABELS: Record<StatusFilter, string> = {
 };
 
 export interface StreamFilters {
-  /** Case-insensitive substring of the event name. */
+  /**
+   * Case-insensitive text search (Milestone 10: the same matcher as the Session
+   * Timeline: names, parameters, values, warnings and QA findings).
+   */
   search: string;
   /** Exact event name, or null for all. */
   eventName: string | null;
@@ -40,22 +44,26 @@ export function isTyped(e: NormalizedEvent): boolean {
 }
 
 export function matchesFilters(e: NormalizedEvent, f: StreamFilters, qa?: readonly QaResult[]): boolean {
-  const q = f.search.trim().toLowerCase();
   if (!matchesQaFilter(qa, f.qa)) return false;
-  if (q && !e.eventName.toLowerCase().includes(q)) return false;
   if (f.eventName !== null && e.eventName !== f.eventName) return false;
   switch (f.status) {
     case "all":
-      return true;
+      break;
     case "warnings":
-      return e.warnings.length > 0;
+      if (e.warnings.length === 0) return false;
+      break;
     case "clean":
-      return e.warnings.length === 0;
+      if (e.warnings.length > 0) return false;
+      break;
     case "typed":
-      return isTyped(e);
+      if (!isTyped(e)) return false;
+      break;
     case "untyped":
-      return !isTyped(e);
+      if (isTyped(e)) return false;
+      break;
   }
+  // Last: the text search is the most expensive check.
+  return eventMatches(e, f.search, qa);
 }
 
 export function isFiltering(f: StreamFilters): boolean {
