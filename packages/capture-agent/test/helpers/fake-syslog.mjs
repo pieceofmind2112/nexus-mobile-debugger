@@ -7,6 +7,14 @@
 import { readFileSync } from "node:fs";
 
 const [file, exitAfter, exitCode, exitDelayMs = "0", udid = ""] = process.argv.slice(2);
+// FAKE_ECHO_STDIN=1: print the connected line, then echo what the test writes to stdin.
+if (process.env.FAKE_ECHO_STDIN === "1") {
+  process.stdout.write(`[connected:${udid}]\n`);
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk) => process.stdout.write(chunk));
+  setInterval(() => {}, 1 << 30);
+} else {
+
 const lines = readFileSync(file, "utf8").split("\n").filter((l) => l !== "");
 const limit = Number(exitAfter) >= 0 ? Number(exitAfter) : lines.length;
 const text = `[connected:${udid}]\n` + lines.slice(0, limit).map((l) => l + "\n").join("");
@@ -22,3 +30,4 @@ const step = () => {
 };
 step();
 if (Number(exitAfter) < 0) setInterval(() => {}, 1 << 30);
+}

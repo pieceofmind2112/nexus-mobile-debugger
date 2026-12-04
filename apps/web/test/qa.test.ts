@@ -196,7 +196,7 @@ describe("app state, route and API", () => {
   test("routes", () => {
     expect(parseRoute("#/rules")).toEqual({ page: "rules", app: null });
     expect(parseRoute(`#/rules/${PKG}`)).toEqual({ page: "rules", app: PKG });
-    expect(parseRoute("#/rules/<script>")).toEqual({ page: "devices" });
+    expect(parseRoute("#/rules/<script>")).toEqual({ page: "live" });
     expect(href.rules(PKG)).toBe(`#/rules/${PKG}`);
     expect(navSection({ page: "rules", app: null })).toBe("rules");
   });

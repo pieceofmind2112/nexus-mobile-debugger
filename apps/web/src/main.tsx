@@ -8,10 +8,15 @@ import { AgentClient, wsUrlFor } from "./app/sync.ts";
 import { createApi } from "./lib/api.ts";
 import { loadPrefs, savePrefs } from "./lib/prefs.ts";
 import { createStore } from "./lib/store.ts";
+import { applyTheme, createThemeStore, DEFAULT_THEME } from "./lib/theme.ts";
 import { fetchAgentToken, readAgentToken } from "./lib/token.ts";
 import "./styles/index.css";
 
 const prefs = loadPrefs();
+// Before the first render. The CSS default is light, so a dark preference can
+// show a light page for the moment between first paint and this module running.
+const theme = createThemeStore(prefs.theme ?? DEFAULT_THEME);
+applyTheme(document.documentElement, theme.get());
 // Replaced (in memory only) when the agent restarts with a new token.
 let token = readAgentToken();
 const store = createStore(initialState({ packageName: prefs.packageName ?? "", deviceId: prefs.deviceId ?? null }));
@@ -25,17 +30,22 @@ const client = new AgentClient({
 });
 const actions = createActions({ store, api, refresh: () => client.refresh() });
 
-let saved = JSON.stringify({ p: prefs.packageName, d: prefs.deviceId });
+let saved = JSON.stringify({ p: prefs.packageName, d: prefs.deviceId, t: theme.get() });
 let recent = prefs.recentPackages ?? [];
-store.subscribe(() => {
+const persist = () => {
   const s = store.get();
   const active = s.capture?.captures.map((c) => c.packageName) ?? [];
   const nextRecent = [...new Set([...active, ...recent])].slice(0, 10);
-  const key = JSON.stringify({ p: s.packageName, d: s.selectedDeviceId, r: nextRecent });
+  const key = JSON.stringify({ p: s.packageName, d: s.selectedDeviceId, r: nextRecent, t: theme.get() });
   if (key === saved) return;
   saved = key;
   recent = nextRecent;
-  savePrefs({ packageName: s.packageName, deviceId: s.selectedDeviceId, recentPackages: recent });
+  savePrefs({ packageName: s.packageName, deviceId: s.selectedDeviceId, recentPackages: recent, theme: theme.get() });
+};
+store.subscribe(persist);
+theme.subscribe(() => {
+  applyTheme(document.documentElement, theme.get());
+  persist();
 });
 
 client.start();
@@ -45,7 +55,7 @@ if (import.meta.env.DEV) Object.assign(window, { __ga4md: { client, store } });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <RuntimeProvider value={{ store, actions, client, api }}>
+    <RuntimeProvider value={{ store, actions, client, api, theme }}>
       <App recentPackages={() => recent} />
     </RuntimeProvider>
   </StrictMode>,

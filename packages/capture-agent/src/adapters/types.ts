@@ -48,6 +48,13 @@ export interface DeviceCapture {
   state: SessionStatus;
   start(): Promise<void>;
   stop(reason?: string): Promise<StopReport>;
+  /**
+   * Milestone 7: stops the collector and keeps the session open as `paused`.
+   * 409 already_paused / not_capturing / capture_busy.
+   */
+  pause(): Promise<CaptureStatusInfo>;
+  /** Starts a new collector in the same session. 409 not_paused / device_not_ready / capture_busy; the capture stays paused on failure. */
+  resume(): Promise<CaptureStatusInfo>;
   /** Synchronous last resort at process exit: kill the collector, nothing else. */
   killNow(): void;
   status(): CaptureStatusInfo;

@@ -121,6 +121,38 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
     },
 
     /**
+     * Milestone 7: pause stops the device collector; the session stays open and
+     * nothing logged while paused is stored. Resume restarts it in the same session.
+     */
+    async pauseCapture(deviceId = store.get().selectedDeviceId) {
+      if (!deviceId || store.get().busy) return;
+      set((x) => ({ ...x, busy: "pause", actionError: null }));
+      try {
+        const r = await api.pauseCapture(deviceId);
+        set((x) => ({ ...x, capture: withCapture(x.capture, r.capture) }));
+        refresh();
+      } catch (e) {
+        fail("Pause capture", e);
+      } finally {
+        set((x) => ({ ...x, busy: null }));
+      }
+    },
+
+    async resumeCapture(deviceId = store.get().selectedDeviceId) {
+      if (!deviceId || store.get().busy) return;
+      set((x) => ({ ...x, busy: "resume", actionError: null }));
+      try {
+        const r = await api.resumeCapture(deviceId);
+        set((x) => ({ ...x, capture: withCapture(x.capture, r.capture) }));
+        refresh();
+      } catch (e) {
+        fail("Resume capture", e);
+      } finally {
+        set((x) => ({ ...x, busy: null }));
+      }
+    },
+
+    /**
      * Debug mode sends debug_mode events to the PRODUCTION GA4 property. Only the
      * confirmation dialog calls this, after the user ticked the acknowledgement.
      */

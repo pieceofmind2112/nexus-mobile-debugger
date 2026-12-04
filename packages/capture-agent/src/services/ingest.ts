@@ -54,6 +54,11 @@ export class SessionIngest extends IngestCore {
     });
   }
 
+  /** The capture was paused: drop a record cut in half (with a warning) and the per-thread context. */
+  cutForPause(at = new Date().toISOString()) {
+    this.tx(() => this.apply(this.parser.cutForPause(), at));
+  }
+
   /** End of capture: report anything the parser still had open. */
   flush(at = new Date().toISOString()) {
     this.tx(() => this.apply(this.parser.flush(), at));

@@ -26,6 +26,7 @@ import {
 import { newId, type Repository, type SessionStatus } from "../../db/repository.ts";
 import { ChildCollector } from "../collector.ts";
 import { CaptureError, DEFAULT_TIMING, type CaptureTiming, type DeviceCapture } from "../types.ts";
+import { checkCanPause, checkCanResume, PauseGate } from "../pause.ts";
 import { PidResolver, type ResolverTiming } from "./attribution.ts";
 import { parseDevicectlApps, parseDevicectlDevices, parseLaunchResult, parseUdids, trustFrom, type InstalledApp } from "./devices.ts";
 import { IosIngest } from "./ios-ingest.ts";
@@ -97,6 +98,10 @@ export class IosCapture implements DeviceCapture {
   private stderrTail = "";
   private timer: NodeJS.Timeout | null = null;
   private stopping: Promise<StopReport> | null = null;
+  /** Milestone 7: drops lines while paused. */
+  private readonly gate = new PauseGate();
+  /** A pause or resume in progress. */
+  private transition: Promise<unknown> | null = null;
 
   constructor(deps: {
     tb: IosToolbox;
@@ -279,8 +284,9 @@ export class IosCapture implements DeviceCapture {
   private spawnCollector() {
     const args = iosCmd.syslog(this.serial);
     const collector: ChildCollector = new ChildCollector(this.tb.spawnSyslog(args), {
-      onLines: (lines, at) => {
+      onLines: (all, at) => {
         if (this.collector !== collector) return;
+        const lines = this.gate.filter(all);
         try {
           this.ingest!.handleLines(lines, at);
         } catch (e) {
@@ -303,6 +309,11 @@ export class IosCapture implements DeviceCapture {
   private onCollectorExit(collector: ChildCollector, code: number | null, signal: NodeJS.Signals | null, tail: string | null) {
     if (this.collector !== collector) return;
     this.collector = null;
+    if (this.gate.paused) {
+      // Stopped by a pause: the tail arrived after the pause began, and pause() cuts the open record itself.
+      if (tail !== null) this.gate.drop();
+      return;
+    }
     if (tail !== null) this.ingest!.handlePartial(tail);
     // Nothing on a new connection can continue a record that was open on this one.
     this.ingest!.connectionLost();
@@ -315,7 +326,7 @@ export class IosCapture implements DeviceCapture {
 
   private async recover() {
     const present = await this.deviceListed();
-    if (this.stopping) return;
+    if (this.stopping || this.gate.paused) return;
     if (!present) {
       this.setState("device_disconnected");
       this.gaps++;
@@ -337,29 +348,29 @@ export class IosCapture implements DeviceCapture {
     this.setState("restarting");
     this.timer = setTimeout(() => {
       this.timer = null;
-      if (this.stopping) return;
-      this.resume("collector_restarted");
+      if (this.stopping || this.gate.paused) return;
+      this.reconnect("collector_restarted");
     }, this.timing.restartBaseDelayMs * this.restartTimes.length);
   }
 
   private pollForDevice() {
     this.timer = setTimeout(async () => {
       this.timer = null;
-      if (this.stopping) return;
+      if (this.stopping || this.gate.paused) return;
       const present = await this.deviceListed();
-      if (this.stopping) return;
+      if (this.stopping || this.gate.paused) return;
       if (!present) return this.pollForDevice();
       const trust = trustFrom(await this.tb.run("idevicepair", iosCmd.validatePairing(this.serial), { timeoutMs: 10_000 }));
-      if (this.stopping) return;
+      if (this.stopping || this.gate.paused) return;
       if (trust.trust !== "trusted") {
         this.lastError = `iPhone is back but not trusted: ${trust.detail}`;
         return this.pollForDevice();
       }
-      this.resume("device_reconnected");
+      this.reconnect("device_reconnected");
     }, this.timing.reconnectPollMs);
   }
 
-  private resume(code: string) {
+  private reconnect(code: string) {
     // The exit is recorded as a diagnostic; once running again it is no longer the current error.
     this.lastError = null;
     this.stderrTail = "";
@@ -372,6 +383,76 @@ export class IosCapture implements DeviceCapture {
   private async deviceListed(): Promise<boolean> {
     const r = await this.tb.run("idevice_id", iosCmd.listUdids(), { timeoutMs: 5_000 });
     return r.code === 0 && parseUdids(r.stdout).includes(this.serial);
+  }
+
+  // --- pause (Milestone 7) ---------------------------------------------------
+
+  async pause(): Promise<CaptureStatusInfo> {
+    checkCanPause(this.serial, this.state, this.transition !== null);
+    const p = this.pauseInner();
+    this.transition = p;
+    try {
+      return await p;
+    } finally {
+      this.transition = null;
+    }
+  }
+
+  private async pauseInner(): Promise<CaptureStatusInfo> {
+    const at = new Date().toISOString();
+    // From here on nothing that reaches the agent is stored.
+    this.gate.paused = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.repo.beginPause(this.sessionId, at);
+    const c = this.collector;
+    if (c) await c.kill(this.timing.killGraceMs);
+    this.repo.addPauseDroppedLines(this.sessionId, this.gate.takeDropped());
+    // No collector runs while paused: nothing for a later agent to stop.
+    this.repo.clearCollectorPid(this.sessionId);
+    if (this.stopping) return this.status();
+    this.ingest!.cutForPause(at);
+    this.ingest!.agentDiagnostic("capture_paused", "info",
+      `capture paused at ${at}: idevicesyslog is stopped and nothing the iPhone logs is stored until the capture is resumed. ` +
+        `The relay sends only new records, so records logged while paused cannot be recovered.`,
+      [], at);
+    this.setState("paused");
+    return this.status();
+  }
+
+  async resume(): Promise<CaptureStatusInfo> {
+    checkCanResume(this.serial, this.state, this.transition !== null);
+    const p = this.resumeInner();
+    this.transition = p;
+    try {
+      return await p;
+    } finally {
+      this.transition = null;
+    }
+  }
+
+  private async resumeInner(): Promise<CaptureStatusInfo> {
+    if (!(await this.deviceListed())) {
+      throw new CaptureError("device_not_ready", 409, `iPhone ${this.serial} is not connected; the capture stays paused`);
+    }
+    const trust = trustFrom(await this.tb.run("idevicepair", iosCmd.validatePairing(this.serial), { timeoutMs: 10_000 }));
+    if (trust.trust !== "trusted") {
+      throw new CaptureError("device_not_ready", 409, `iPhone ${this.serial} is not trusted (${trust.detail}); the capture stays paused`, { trust: trust.trust });
+    }
+    if (this.stopping) return this.status();
+    const at = new Date().toISOString();
+    this.repo.endPause(this.sessionId, { at, reason: "resumed" });
+    this.gate.paused = false;
+    this.gate.takeDropped();
+    this.restartTimes = [];
+    this.lastError = null;
+    this.stderrTail = "";
+    // A new relay connection sends only records logged from now on.
+    this.spawnCollector();
+    this.ingest!.agentDiagnostic("capture_resumed", "info",
+      `capture resumed at ${at}: idevicesyslog reconnected; nothing logged while paused is in this session`, [], at);
+    this.setState("running");
+    return this.status();
   }
 
   // --- stop ------------------------------------------------------------------
@@ -392,6 +473,10 @@ export class IosCapture implements DeviceCapture {
     const c = this.collector;
     if (c) await c.kill(this.timing.killGraceMs);
     const stillRunning = c ? !c.hasExited : false;
+    if (this.gate.paused) {
+      this.repo.addPauseDroppedLines(this.sessionId, this.gate.takeDropped());
+      this.repo.endPause(this.sessionId, { at: new Date().toISOString(), reason: "stopped" });
+    }
     if (this.ingest) {
       this.ingest.flush();
       // Anything still waiting for its pid is stored as ambiguous rather than lost.
@@ -482,6 +567,7 @@ export class IosCapture implements DeviceCapture {
         gaps: this.gaps,
         launchedPid: this.launchedPid,
       },
+      pauses: this.repo.pauses(this.sessionId),
     };
   }
 }

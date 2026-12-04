@@ -1,24 +1,29 @@
 /** UI preferences kept between visits. Never captured data, never the token. */
+import { parseTheme, type Theme } from "./theme.ts";
+
 const KEY = "ga4md.prefs.v1";
 
 export interface Prefs {
   packageName?: string;
   deviceId?: string | null;
   recentPackages?: string[];
+  /** Milestone 7. Missing or unknown: light. */
+  theme?: Theme;
 }
 
 export function loadPrefs(): Prefs {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
-    if (typeof v !== "object" || v === null) return {};
+    if (typeof v !== "object" || v === null) return { theme: parseTheme(undefined) };
     const p = v as Record<string, unknown>;
     return {
       packageName: typeof p.packageName === "string" ? p.packageName : undefined,
       deviceId: typeof p.deviceId === "string" ? p.deviceId : null,
       recentPackages: Array.isArray(p.recentPackages) ? p.recentPackages.filter((x): x is string => typeof x === "string").slice(0, 10) : [],
+      theme: parseTheme(p.theme),
     };
   } catch {
-    return {};
+    return { theme: parseTheme(undefined) };
   }
 }
 

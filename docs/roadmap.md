@@ -25,6 +25,13 @@ The product's display name is **Nexus Mobile** (UI, page title, README, launcher
 - **Storage:** saved runs, saved events, catalogs and sequences live in the database, not in browser storage.
 - **Theme default:** follow the Nexus Studio setting. Until then the default is the design's light theme, with a dark toggle.
 
+## Found during Milestone 7
+
+- **iOS resume:** resume relies on `idevicesyslog` streaming only new records. The iPhone 16 Pro stream-only test (2026-12-04) received nothing during the pause and replayed none of the records from before it, but the app was idle while paused, so records logged *inside* a pause were not exercised on the device. Repeat with the app in use during the pause, and add a time guard like Android's `logcat -T` if records from the pause ever appear after a resume.
+- **Live search** matches event names only (as in M6). Searching parameters, values and findings on the Live page, like the Session Timeline does, would need the same matcher over the loaded events.
+- **Info colour:** the light theme's info blue is `#3567ab`, not the planned `#3d6fb6`, which failed WCAG AA as text on its soft background. Revisit if the Nexus Studio palette defines its own info colour.
+- **Theme flash:** the theme is applied in `main.tsx` (no inline script, to keep the CSP unchanged), so a slow load can show the light background briefly before the dark theme. An inline script with a CSP hash would remove it; that needs a CSP change.
+
 ## Later, as needed
 
 - Saved events (bookmarks), Saved runs and comparison with a regression baseline, Sequences (strict mode), the PDF report (it must apply the export redaction rules).

@@ -282,6 +282,29 @@ export class IosSyslogParser {
     return this.flush();
   }
 
+  /**
+   * The capture was paused (Milestone 7): the relay connection is closed and
+   * the next line comes from after the resume. A record still open (a header
+   * ending in "{" without its closing "}") is cut in half: it is dropped with
+   * a warning, never completed with lines logged after the resume, and its
+   * lines stay stored raw. Events whose records were complete before the pause
+   * are emitted as on reset(). Per-pid state is kept.
+   */
+  cutForPause(): IosParserOutput[] {
+    const outputs: IosParserOutput[] = [];
+    const o = this.open;
+    if (o) {
+      this.open = null;
+      outputs.push(
+        diag("event_cut_by_pause", "warning",
+          `record ${o.rec.messageCode} from ${o.rec.process}[${o.rec.pid}] was still open when the capture was paused; it was dropped (never joined with lines logged after the resume). Its lines are kept raw.`,
+          o.rec.rawIds),
+      );
+    }
+    outputs.push(...this.flush());
+    return outputs;
+  }
+
   private closeOpen(outputs: IosParserOutput[]) {
     const o = this.open;
     if (!o) return;

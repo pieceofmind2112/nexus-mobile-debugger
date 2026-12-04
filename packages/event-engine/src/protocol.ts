@@ -51,13 +51,31 @@ export const SessionStatusSchema = z.enum([
   "running",
   "device_disconnected",
   "restarting",
+  /** Milestone 7: the user paused the capture. The collector is stopped; the session stays open until resumed or stopped. */
+  "paused",
   "stopping",
   "stopped",
   "failed",
   "aborted",
 ]);
 export type SessionStatus = z.infer<typeof SessionStatusSchema>;
-export const ACTIVE_SESSION_STATUSES: readonly SessionStatus[] = ["starting", "running", "device_disconnected", "restarting", "stopping"];
+export const ACTIVE_SESSION_STATUSES: readonly SessionStatus[] = ["starting", "running", "device_disconnected", "restarting", "paused", "stopping"];
+
+/**
+ * One pause of a capture (Milestone 7), on the host clock. Nothing the device
+ * logged between `startedAt` and `endedAt` is in the session. `endedAt` is
+ * null while the capture is still paused.
+ *  resumed: the user resumed the capture;
+ *  stopped: the capture was stopped while paused;
+ *  agent_exited_without_stopping: the agent crashed or was killed while paused
+ *  (restart recovery closed it at the session's recovered end time).
+ */
+export const PauseIntervalSchema = z.object({
+  startedAt: z.string(),
+  endedAt: z.string().nullable(),
+  endReason: z.enum(["resumed", "stopped", "agent_exited_without_stopping"]).nullable(),
+});
+export type PauseInterval = z.infer<typeof PauseIntervalSchema>;
 
 export const IngestCountsSchema = z.object({
   rawLines: z.number().int(),
@@ -150,6 +168,8 @@ export const CaptureStatusInfoSchema = z.object({
   counts: IngestCountsSchema,
   /** iOS captures only. */
   ios: IosCaptureInfoSchema.optional(),
+  /** Milestone 7: every pause of this capture, oldest first. Absent from older agents. */
+  pauses: z.array(PauseIntervalSchema).optional(),
 });
 export type CaptureStatusInfo = z.infer<typeof CaptureStatusInfoSchema>;
 
@@ -199,6 +219,8 @@ export type StopReport = z.infer<typeof StopReportSchema>;
 export const StartCaptureResponseSchema = z.object({ capture: CaptureStatusInfoSchema });
 /** `POST /api/devices/:id/capture/stop`. */
 export const StopCaptureResponseSchema = z.object({ stopped: StopReportSchema });
+/** `POST /api/devices/:id/capture/pause` and `/resume` (Milestone 7): the capture after the change. */
+export const PauseCaptureResponseSchema = z.object({ capture: CaptureStatusInfoSchema });
 
 // --- devices ------------------------------------------------------------------
 
@@ -339,6 +361,8 @@ export const SessionSummarySchema = z
     capture_mode: IosCaptureModeSchema.nullable().optional(),
     /** iOS: tool versions, devicectl id, Developer Mode, clock used for year/zone inference. */
     platform_details: z.record(z.string(), z.unknown()).nullable().optional(),
+    /** Milestone 7: the session's pauses, oldest first. Absent from older agents. */
+    pauses: z.array(PauseIntervalSchema).optional(),
   })
   .loose();
 export type SessionSummary = z.infer<typeof SessionSummarySchema>;

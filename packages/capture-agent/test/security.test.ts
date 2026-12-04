@@ -165,6 +165,14 @@ describe("§3 audit: request checks", () => {
       statuses[id] = r.statusCode;
     }
     expect(statuses).toEqual({ "-s": 400, "--help": 400, "-x.y": 400 });
+    // Milestone 7: pause and resume take the same device id check.
+    for (const action of ["pause", "resume"]) {
+      const p = await app.inject({ method: "POST", url: `/api/devices/${encodeURIComponent("-s")}/capture/${action}`, headers: { ...auth, "content-type": "application/json" }, payload: "{}" });
+      expect(p.statusCode).toBe(400);
+      const none = await app.inject({ method: "POST", url: `/api/devices/${SERIAL}/capture/${action}`, headers: { ...auth, "content-type": "application/json" }, payload: "{}" });
+      expect(none.statusCode).toBe(404);
+      expect(none.json().error.code).toBe("no_capture");
+    }
     const r = await app.inject({
       method: "POST", url: `/api/devices/${SERIAL}/capture/start`, headers: { ...auth, "content-type": "application/json" },
       payload: { packageName: "-com.example", platform: "ios" },
@@ -199,6 +207,12 @@ describe("§3 audit: the served index page", () => {
     expect(r.headers["cache-control"]).toBe("no-store");
     expect(r.headers["content-security-policy"]).toContain("script-src 'self'");
     expect(r.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    // Milestone 7: the redesign (fonts, icons, themes) needs no CSP change. The whole string is pinned.
+    const port = /ws:\/\/127\.0\.0\.1:(\d+)/.exec(String(r.headers["content-security-policy"]))?.[1];
+    expect(r.headers["content-security-policy"]).toBe(
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+        `connect-src 'self' ws://127.0.0.1:${port} ws://localhost:${port}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    );
     expect(r.body).toContain(`content="${TOKEN}"`);
     const post = await app.inject({ method: "POST", url: "/", headers: { host: HOST } });
     expect(post.statusCode).toBe(405);

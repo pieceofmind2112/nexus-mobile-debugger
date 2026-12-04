@@ -15,10 +15,12 @@ export function restartBannerText(n: AgentRestartNotice): { headline: string; de
   if (n.recoveredSessions.length > 0) {
     details.push(
       `${n.recoveredSessions.length} capture${n.recoveredSessions.length === 1 ? " was" : "s were"} still running when the previous agent stopped (crash or kill). ` +
-        "They are closed as aborted at their last stored line; nothing logged after that is in them. Session history is kept.",
+        (n.recoveredSessions.some((r) => r.previousStatus === "paused")
+          ? "They are closed as aborted at their last stored line (a paused one where its pause began); nothing logged after that is in them. Session history is kept."
+          : "They are closed as aborted at their last stored line; nothing logged after that is in them. Session history is kept."),
     );
     if (n.recoveredSessions.some((r) => r.platform === "android")) {
-      details.push("Android: the Firebase log tags are restored as soon as the phone is connected (see Devices for pending restores).");
+      details.push("Android: the Firebase log tags are restored as soon as the phone is connected (Change device on the Live debugger lists pending restores).");
     }
   }
   if (restarted && n.recoveredSessions.length === 0) details.push("Any capture that was running was stopped by the agent before it exited. Start a new capture to continue.");

@@ -82,6 +82,11 @@ export class IosIngest extends IngestCore {
     this.tx(() => this.apply(this.parser.reset(), at));
   }
 
+  /** The capture was paused: drop a record cut in half (with a warning); complete events are emitted as on a lost connection. */
+  cutForPause(at = new Date().toISOString()) {
+    this.tx(() => this.apply(this.parser.cutForPause(), at));
+  }
+
   /** End of capture: emit what the parser holds. Held outputs of unresolved pids are released by `finish`. */
   flush(at = new Date().toISOString()) {
     this.tx(() => this.apply(this.parser.flush(), at));

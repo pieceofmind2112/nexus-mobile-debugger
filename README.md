@@ -2,7 +2,7 @@
 
 Nexus Mobile is a local-first debugger for Google Analytics for Firebase events from physical Android and iOS devices.
 
-**Status:** Milestone 6 (hardening and packaging: the `bin/ga4md` launcher with a preflight check and an optional login item, retention and bulk deletion, recovery after a crash or kill, structured application logs, redaction choices for JSON and CSV exports, a security audit) is implemented and tested; see *Install and run (macOS)*, *Data, retention and deletion*, *Restart and recovery*, *Application logs* and *Security model*. Milestone 5 (iOS capture over USB: device discovery, stream-only capture and opt-in relaunch in Firebase debug mode, attribution by pid, the same storage, UI, export and QA rules as Android) is complete and verified on a real iPhone 16 Pro. Milestone 4 (QA rules: per-app rule sets, findings in the Live stream, Inspector and Session Timeline, findings in session exports) is complete and verified on a real Galaxy S21. Milestone 3 (Event Inspector, session history, Session Timeline, export and import), Milestone 2 (browser UI: Device Manager and Live Event Stream) and Milestone 1 (Android capture agent) are complete. Milestone 0 findings, including the iOS answers: [docs/technical-spike.md](docs/technical-spike.md).
+**Status:** Milestone 7 (the redesign: a new Live debugger page with a device hero card, the Needs attention panel and a JSON/Table code view; a Change device drawer; light and dark themes; the bundled Inter font; and **pause capture**) is implemented and tested; see *Using it*, *Theme and design* and *Pause and resume*. Milestone 6 (hardening and packaging: the `bin/ga4md` launcher with a preflight check and an optional login item, retention and bulk deletion, recovery after a crash or kill, structured application logs, redaction choices for JSON and CSV exports, a security audit) is implemented and tested; see *Install and run (macOS)*, *Data, retention and deletion*, *Restart and recovery*, *Application logs* and *Security model*. Milestone 5 (iOS capture over USB: device discovery, stream-only capture and opt-in relaunch in Firebase debug mode, attribution by pid, the same storage, UI, export and QA rules as Android) is complete and verified on a real iPhone 16 Pro. Milestone 4 (QA rules: per-app rule sets, findings in the Live stream, Inspector and Session Timeline, findings in session exports) is complete and verified on a real Galaxy S21. Milestone 3 (Event Inspector, session history, Session Timeline, export and import), Milestone 2 (browser UI: Device Manager and Live Event Stream) and Milestone 1 (Android capture agent) are complete. Milestone 0 findings, including the iOS answers: [docs/technical-spike.md](docs/technical-spike.md).
 
 Deferred work, including the rename of the remaining `ga4md` identifiers: [docs/roadmap.md](docs/roadmap.md).
 
@@ -146,21 +146,36 @@ The token reaches the page only through `index.html`. It never appears in a URL,
 
 ### Using it
 
-1. **Devices.** Select the phone and enter the package name (Android, e.g. `com.chickfila.play`) or bundle ID (iPhone, e.g. `com.tactic.cfaplaypilot`). Each device shows its platform; iPhones also show trust and Developer Mode.
+The masthead has four pages: **Live debugger** (the start page), **Sessions**, **Rules** and **Settings**, plus the theme toggle and the agent connection pill.
+
+1. **Change device.** On the Live debugger, open **Change device…** (or go to `#/devices`, which opens the Live debugger with the drawer open). It opens by itself once when no device is connected. Select the phone and enter the package name (Android, e.g. `com.chickfila.play`) or bundle ID (iPhone, e.g. `com.tactic.cfaplaypilot`). Each device shows its platform; iPhones also show trust and Developer Mode.
    * Readiness shows six separate states: detected, authorized, app selected, debug mode, log stream active, events parsed.
-   * Problems give the exact fix and commands.
-2. **Start capture.** Android: this sets verbose logging and relaunches the app; it does **not** turn on Firebase debug mode. iPhone: choose *Stream only* (default) or *Relaunch with debug mode* (asks for confirmation first; see *iOS capture*). **Keep the phone unlocked** (and the iPhone trusted).
-3. **Live Events.**
-   * The newest event is at the top.
-   * Search with `/`. Filter by event name, or by capture status (parse warnings, typed from an upload dump, types unknown).
-   * **Pause display** (`p`) freezes the list. Capture continues, and the button shows how many new events are waiting.
+   * Problems give the exact fix and commands. Pending log-tag restores and debug mode are listed here too.
+2. **Start capture** (top right, or on the hero card). Android: this sets verbose logging and relaunches the app; it does **not** turn on Firebase debug mode. iPhone: choose *Stream only* (default) or *Relaunch with debug mode* in the drawer (asks for confirmation first; see *iOS capture*). **Keep the phone unlocked** (and the iPhone trusted).
+3. **Hero card.** The capture status (*Live capture*, *Paused*, *Device disconnected*, *Ended*, …), the device model, OS, app and versionName, and three numbers: **Events**, **Need attention** (events with a QA failure or warning) and **Duration**, which leaves out paused time (hover it for the paused and wall-clock time). The chart shows events per second over the last 60 s, with paused seconds shaded. If other devices are capturing, *+N other captures* switches to them.
+4. **Event stream.**
+   * The newest event is at the top. Each row: time, event name with its category icon, the GA4 badge, and a QA status icon.
+   * Search event names with `⌘K` / `Ctrl K` or `/`. **Filters**: event name, QA result (including *Without QA findings*), and capture status (parse warnings, typed from an upload dump, types unknown).
+   * **Freeze view** (`p`) freezes the list. Capture continues, and the button shows how many new events are waiting. This only freezes the screen; **Pause capture** stops capturing.
    * **Clear visible** hides the listed events and deletes nothing; **Show cleared** brings them back.
-   * Click a row, or use ↑/↓, to open it in the **Event Inspector** on the right. Drag the divider (or focus it and use ←/→) to resize it; the width is remembered.
-   * If the session has more than 1000 events, a banner says how many older ones are not loaded and links to the session's timeline, which reads them all.
-   * A QA bar shows the rule revision and the counts of failures, possible duplicates and not-checkable results; rows with findings get badges; a QA filter shows only those rows. The Live page checks the events it has loaded, so the duplicate heuristic cannot see a match among older, unloaded events; the Session Timeline and the export check every stored event.
-4. **Stop capture.** The result shows whether the log tags were restored and whether debug mode is still on.
-5. **Sessions.** Every capture is kept locally until you delete it. Open one to see its **Session Timeline**, export it, or import a file someone sent you.
-6. **QA Rules.** Write the checks for an app (see *QA rules*). Findings appear at once in the Live stream, the Inspector and the Session Timeline, including for sessions captured before the rules were written.
+   * The footer says *Listening*, *Paused* or *Disconnected*.
+   * If the session has more than 1000 events, a note says how many older ones are not loaded and links to the session's timeline, which reads them all.
+   * The Live page checks the events it has loaded, so the duplicate heuristic cannot see a match among older, unloaded events; the Session Timeline and the export check every stored event.
+5. **Event Inspector** (beside the stream): click a row, or use ↑/↓. See *Event Inspector*.
+6. **Needs attention:** every event with a QA finding, in stream order, failures before warnings at the same time. At 1440 px and wider it is a third column; between 1024 and 1439 px it is a panel you show or hide; below 1024 px the stream, inspector and Needs attention are tabs. The minimum supported width is 900 px.
+7. **Pause capture / Resume capture**, **Stop.** See *Pause and resume*. Stop shows whether the log tags were restored and whether debug mode is still on.
+8. **Sessions.** Every capture is kept locally until you delete it. Open one to see its **Session Timeline**, export it, or import a file someone sent you.
+9. **Rules.** Write the QA checks for an app (see *QA rules*). Findings appear at once in the Live stream, the Inspector and the Session Timeline, including for sessions captured before the rules were written.
+
+Banners report an agent restart with a new token, action failures, the last stop, and parser warnings; agent errors appear as dismissible notices at the bottom right.
+
+### Theme and design
+
+* **Light** (default) and **dark** themes. The toggle is in the masthead; the choice is kept in the browser's `localStorage` (`ga4md.prefs.v1`, with the other UI preferences; never the token). The masthead, the hero card and the code view are dark in both themes.
+* The theme is applied in `main.tsx` before React renders, not by an inline script (the CSP allows only `'self'` scripts). A page that loads slowly can show the light background for a moment before the dark theme applies.
+* **Colour rule** (replaces the *neutral only, colour reserved for status* rule of spec §12): the design's teal accent marks navigation, selection, focus and primary actions. Status colours (green ok, amber warning, red error, blue info, slate) are used only for status, and never take the accent; the accent never means a status. Every status also has an icon or text, so nothing depends on colour alone. Text and controls meet WCAG AA contrast in both themes, and keyboard focus is always visible.
+* **Font:** Inter (variable, Latin subset, 56 KB woff2) is bundled with the UI and served by the agent: no font CDN. Its licence, the SIL Open Font License 1.1, is in `apps/web/src/assets/fonts/OFL.txt`. Code and raw log lines use the system monospace font.
+* Icons are inline SVG.
 
 The page treats the agent's REST API as the source of truth:
 
@@ -178,12 +193,15 @@ Shown beside the Live list and the Session Timeline, and on its own page (`#/eve
 * **iOS record** (iOS events only): the process as the syslog header printed it (`CFAPlay(UnityFramework)[1005]`), the bundle ID and executable the pid was resolved to, the Firebase SDK version and log level, whether the SDK marked the event debug + real-time, that the **year and time zone were inferred** (the syslog header has neither) and from which clock, and the SDK's own *Event logged* parameters (I-ACS023072).
 * **Confidence, attribution, warnings:** how sure the parser is, how the event was attributed to the app (spike doc §2.4), and every parser warning, in full.
 * **Parameters:** one row per parameter, in logged order: name, the **exact raw text** from the log, and the type. A type is only shown as known when the device said so (an upload dump); otherwise it is `unknown` and the value is never converted. Copy any raw value with one click.
-* **Raw ⇄ normalized:** the raw log line next to the normalized parameters, with each value highlighted where it occurs in the line. *in log ✓* means the exact parameter text was found in the event's log record (Android `name=value`; iOS the whole line `    name (_short) = value;`).
-* **Tree:** the normalized event as an expandable JSON tree (expand/collapse all).
-* **JSON:** the normalized event exactly as the agent stored it. **Copy event JSON** copies it.
+* **Payload** and **Metadata** tabs. Metadata groups the session, device and app (including versionCode), timing (with the host − device clock offset), attribution and source, and parser diagnostics.
+* **Raw ⇄ normalized:** the raw log line next to the normalized event, with each value highlighted where it occurs in the line. *in log ✓* means the exact parameter text was found in the event's log record (Android `name=value`; iOS the whole line `    name (_short) = value;`). The normalized side has three views:
+  * **JSON** (default): the normalized event exactly as the agent stored it, as `event.json` with line numbers. A parameter line is marked only when an existing QA finding names that parameter, with that finding's own message. A required parameter that is missing shows as a dashed row.
+  * **Table:** parameter, raw value, stored type and QA finding, with the same missing rows.
+  * **Tree:** an expandable JSON tree (expand/collapse all).
+* **Copy JSON** copies the stored event, unchanged.
 * **Items:** an `items` table is shown only when the parser stored `items` as a typed array of objects. Android verbose logging has not been seen to log nested `items` (spike doc §2.5), so with today's captures `items` shows as its raw text. See *Limitations*.
 * **Evidence:** every raw log line behind the event, with its role: *context* (a nearby line used to attribute the event to the app), *event* (the `Logging event` line or, on iOS, record), *typed source* (the upload dump that gave types), and on iOS *SDK debug mark* (I-ACS023073) and *SDK event logged* (I-ACS023072).
-* **QA checks:** every rule result for the event: status, check, target (parameter and its index, or an item path), message, the rule (`rulePath`) and what it expected. Passes are hidden until **show passes**. Failing parameters are also marked in the parameter table. For a possible duplicate, the matched events are links. **Start a rule from this event…** opens *QA Rules* with a draft rule for this event name (see *QA rules*).
+* **QA checks** (the *QA rules · N findings* box): every rule result for the event: status, check, target (parameter and its index, or an item path), message, the rule (`rulePath`) and what it expected. Passes are hidden until **show passes**. Failing parameters are also marked in the parameter table. For a possible duplicate, the matched events are links. **Start a rule from this event…** opens *Rules* with a draft rule for this event name (see *QA rules*).
 * **Export event JSON** saves the event with its evidence and its QA results (see *Export and import*).
 
 ### Sessions and the Session Timeline
@@ -192,7 +210,8 @@ Shown beside the Live list and the Session Timeline, and on its own page (`#/eve
 * **Delete** asks for confirmation and removes the session with its raw lines, events, rejected events and diagnostics. It is refused (409 `session_active`) while that session is still capturing.
 * **Delete several:** tick sessions (or the header box for the whole page), then **Delete selected (N)…**. The dialog shows the totals. A session that is capturing cannot be ticked. The delete is all or nothing: if one of them started capturing meanwhile, nothing is deleted. See *Data, retention and deletion* for retention and *Delete all local data*.
 * **Session Timeline** (`#/sessions/<id>`):
-  * the session's metadata: device, OS, app, versions, parser version, the collector command, status and end reason;
+  * the session's metadata: device, OS, app, versions, parser version, the collector command, status and end reason, the captured time without pauses, and the number of pauses;
+  * each pause as a shaded band at the point where capture stopped, with its length, host-clock start and end, and how it ended (resumed, stopped while paused, or agent exited while paused);
   * events in device-time order, oldest first, every stored event (not only the newest 1000);
   * rejected events in place by device time, and agent diagnostics after the event whose raw lines come just before theirs; diagnostics with no raw lines are listed at the top for the whole session;
   * expand a row to see its parameters, or expand/collapse all; click a row to open it in the inspector; ↑/↓ move between events; the URL keeps the selected event, so a link reopens it;
@@ -226,7 +245,7 @@ Results never contain a captured value. The UI shows the value from the event, a
 * There is one rule set per app package, stored in the agent's SQLite database. An app with no saved rules uses the defaults: only the duplicate heuristic, at 1000 ms.
 * Findings are computed when read, never stored. A rule change applies at once to every stored session of that app, including sessions captured earlier.
 * Each save gets a new revision. A save carries the revision it was based on. If someone saved in between (another tab, or `curl`), the save is refused with 409 `rules_changed`, and the page shows the change.
-* **QA Rules** (`#/rules/<package>`) is a JSON editor with live validation. Its buttons:
+* **Rules** (`#/rules/<package>`) is a JSON editor with live validation. Its buttons:
   * **Save**, **Revert**, **Format**, **Delete saved rules…**;
   * **Export rules file** saves a `ga4md-rules-<package>.json`;
   * **Import file…** reads a rules file, or the rules inside a session export. The file must be for the same app, and it is not saved until you click **Save**.
@@ -339,7 +358,7 @@ In a JSON export, `redaction.rules` lists **the rules you chose**, whether or no
 * Files up to 64 MiB. The whole file is checked before anything is written, and written in one transaction: a failed import stores nothing.
 * Checks: format and versions, the shape of every record (unknown fields are refused), size limits (1M raw lines, 250k events, nesting depth 64), and that every reference in the file resolves (events and diagnostics to raw lines, events to the session and device).
 * Format versions 1, 2 and 3 import. A version 1 file that contains `qa` is refused.
-* A `qa` section is checked: its rule set must be valid and for the session's app, and every finding's event and matched events must be in the file. It is then reported (`qaInFile`: count, engine version, rule revision) but **not stored**. The findings are not trusted: the imported session is checked against *this* machine's rules for the app, like any other session. To see the sender's rules, use QA Rules → **Import file…** with the session file.
+* A `qa` section is checked: its rule set must be valid and for the session's app, and every finding's event and matched events must be in the file. It is then reported (`qaInFile`: count, engine version, rule revision) but **not stored**. The findings are not trusted: the imported session is checked against *this* machine's rules for the app, like any other session. To see the sender's rules, use Rules → **Import file…** with the session file.
 * CSV exports are unchanged: they have no QA columns.
 * Events are stored exactly as in the file; re-exporting an imported session gives the same content (only `exportedAt` and the session's `imported_at` differ).
 * **Already in history** (409 `session_exists`): the UI offers to open the stored one, or to **Import as a copy** (`?as=copy`), which gives the session, events, rejected events and diagnostics new ids, and raw lines new ids where needed.
@@ -443,13 +462,15 @@ idevicesyslog -u <udid> --no-colors -m FirebaseAnalytics -x
 | GET | `/api/ws` | WebSocket: typed, versioned `AgentMessage`s (see below) |
 | GET | `/api/devices` | Android and iOS devices, each with `platform`. `status`: `adb_missing` / `no_device` / `ok` (adb's). Each device is `connected` / `unauthorized` / `offline` / `unknown`; for iPhones `connected` means trusted, and `ios` holds `trust`, `developerMode`, `devicectlId`. `ios`: `status` (`tools_missing` / `error` / `no_device` / `ok`), tool paths and version, and devicectl availability with how `DEVELOPER_DIR` was found |
 | POST | `/api/devices/:id/capture/start` | Android `{ packageName, relaunch? }`. iOS `{ packageName: <bundle id>, mode?: "stream" \| "launch_debug", acknowledgeProductionImpact? }`; the platform is looked up from the device id (or pass `platform`). 409 if a capture already runs on the device; iOS: 400 `acknowledgement_required`, 404 `app_not_installed`, 409 `device_not_ready` / `devicectl_unavailable` / `developer_mode_disabled`, 503 `ios_tools_missing` |
+| POST | `/api/devices/:id/capture/pause` | `{ capture }` with `state: "paused"` and `pauses`. 404 `no_capture`; 409 `already_paused` / `not_capturing` (only `running`, `restarting` or `device_disconnected` can be paused) / `capture_busy`. See *Pause and resume* |
+| POST | `/api/devices/:id/capture/resume` | `{ capture }`, running again in the same session. 404 `no_capture`; 409 `not_paused` / `capture_busy` / `device_not_ready`; Android 500 `setprop_failed` / `device_time_unavailable`. On failure the capture stays paused |
 | POST | `/api/devices/:id/capture/stop` | Android: the tag restore and whether debug mode is still on. iOS: `logTags.notApplicable: true`, and `ios.debug` (what the log showed) |
-| GET | `/api/capture/status` | `captures` (running), `ended` (last ended capture per device, so a failure stays visible), `pendingCleanups`. iOS captures add `platform` and `ios` (mode, processes seen with their attribution and debug state, observed debug state, gaps, launched pid) and the counts `pendingAttribution` / `ambiguousEvents` |
+| GET | `/api/capture/status` | `captures` (running or paused, each with `pauses`), `ended` (last ended capture per device, so a failure stays visible), `pendingCleanups`. iOS captures add `platform` and `ios` (mode, processes seen with their attribution and debug state, observed debug state, gaps, launched pid) and the counts `pendingAttribution` / `ambiguousEvents` |
 | GET | `/api/devices/:id/debug-mode` | Android: current `debug.firebase.analytics.app` value. iOS (`?bundleId=`): `observed` (what the log showed), `canLaunch` / `cannotLaunchReason`, and the exact devicectl commands |
 | POST | `/api/devices/:id/debug-mode/enable` | Android `{ packageName, acknowledgeProductionImpact: true }`. iOS `{ packageName, acknowledgeProductionImpact: true, acknowledgeRelaunch: true }`: relaunches with `-FIRDebugEnabled` |
 | POST | `/api/devices/:id/debug-mode/disable` | Android: `setprop debug.firebase.analytics.app .none.`. iOS `{ packageName, acknowledgeRelaunch: true }`: launches once with `-FIRDebugDisabled` |
 | GET | `/api/sessions` | `?limit=1–1000 (default 200)&offset=`; newest first, with device, app version and counts; returns `total` |
-| GET | `/api/sessions/:id` | one session with counts |
+| GET | `/api/sessions/:id` | one session with counts and `pauses` |
 | GET | `/api/sessions/:id/events` | `?order=asc\|desc&limit=&offset=&name=`; returns `total` |
 | GET | `/api/sessions/:id/rejected-events`, `/diagnostics`, `/raw-records` | |
 | GET | `/api/events/:id` | normalized event + raw evidence |
@@ -488,6 +509,17 @@ Every message is `{ v: 1, seq, at, type, payload }`. The first message is always
 | `sessions.deleted` | Sessions were deleted: `ids`, `all` (delete-all), `trigger` (`user`, `bulk`, `retention`, `delete_all`). Open lists re-read; the Live page drops a deleted session |
 
 A client that falls too far behind is disconnected (code 1013); it then reconnects and re-reads over REST.
+
+### Pause and resume
+
+**Pause capture** keeps the session open and stops the collector (`adb logcat` or `idevicesyslog`). **Nothing the device logs while paused is stored**, and lines that reach the agent after the pause began are discarded. **Resume capture** starts a new collector in the same session:
+
+* **Android:** the log tags stay VERBOSE while paused (they are restored on stop, as usual) and debug mode is not touched. Resume checks the device, sets the tags again if needed, reads the device clock and starts `adb logcat -T <device time>`, so logcat does not print the paused window again; any line from before the resume that still arrives is discarded.
+* **iOS:** `idevicesyslog` streams only new records, so the paused window is not replayed.
+* Each pause is stored (migration 7, table `capture_pauses`) on the host clock with how it ended: `resumed`, `stopped` (stopped while paused) or `agent_exited_without_stopping`. A `capture_paused` / `capture_resumed` diagnostic is added to the session.
+* **Stop** works while paused and ends the pause.
+* Session exports carry `pauses` (no format change; older files without it still import). Durations on the hero card and the Session Timeline leave paused time out.
+* If the agent is killed while paused, the next start closes the session where the pause began (see *Restart and recovery*).
 
 ### Firebase debug mode (Android): explicit opt-in only
 
@@ -537,9 +569,9 @@ Only one agent runs per data directory: a second one stops with `already_running
 
 When the agent was killed or crashed during a capture (SIGKILL, power loss), the next start:
 
-1. **Closes every session it left open** as `aborted`, with end reason `agent_exited_without_stopping`. Its end time is the time of its last stored raw line (its start time if it has none). It adds a warning diagnostic `agent_restart_recovery` that says so. Nothing stored is lost; whatever the phone logged after that point is not in the session. Each one is logged (`recovery.session_closed`).
+1. **Closes every session it left open** as `aborted`, with end reason `agent_exited_without_stopping`. Its end time is the time of its last stored raw line (its start time if it has none). A session that was paused ends where its pause began, and the pause is closed with the same end reason. It adds a warning diagnostic `agent_restart_recovery` that says so. Nothing stored is lost; whatever the phone logged after that point is not in the session. Each one is logged (`recovery.session_closed`).
 2. **Stops the collectors the killed agent left running.** SIGKILL does not reach the agent's children, so an `adb logcat` or `idevicesyslog` it started keeps running. Each collector's pid is recorded (migration 6). At start the agent sends it SIGTERM, then SIGKILL after 2 s, but only if that pid's command line is still that session's collector (`adb -s <serial> logcat …` / `idevicesyslog -u <udid> …`). A pid reused by another program is left alone. Logged as `recovery.collector_stopped`.
-3. **Android:** marks the log-tag restore as pending (`recovery.cleanup_pending`; *Devices* and `/api/capture/status` list it). When the phone is connected, the agent restores `log.tag.FA` / `log.tag.FA-SVC` (`recovery.cleanup_done`). It also reads `debug.firebase.analytics.app` once and logs `recovery.debug_mode_on` if debug mode is on. It reports this and changes nothing.
+3. **Android:** marks the log-tag restore as pending (`recovery.cleanup_pending`; *Change device* and `/api/capture/status` list it). When the phone is connected, the agent restores `log.tag.FA` / `log.tag.FA-SVC` (`recovery.cleanup_done`). It also reads `debug.firebase.analytics.app` once and logs `recovery.debug_mode_on` if debug mode is on. It reports this and changes nothing.
 4. **iOS:** nothing to restore on the iPhone. The session is closed as above.
 5. Issues a new token. Open pages fetch it and reconnect by themselves, and show a banner: the agent restarted, the token changed, and which sessions were closed (with links).
 
@@ -566,7 +598,7 @@ On a clean stop (Ctrl-C, `ga4md stop`, SIGTERM, logout with the login item), the
   * the API token: it is scrubbed from every string;
   * a captured parameter value, a raw device log line or a request body: each code has a fixed list of fields, and any other field is dropped.
 
-  Device ids appear only in capture lifecycle and recovery entries, as on the Devices page. Strings are capped at 500 characters.
+  Device ids appear only in capture lifecycle and recovery entries, as in the Change device drawer. Strings are capped at 500 characters.
 
 **Delete all local data** can also empty the log files.
 
@@ -589,7 +621,7 @@ The agent is a local tool for one user. It protects the captured data and the de
 | Device commands | Fixed templates run as argument arrays with `execFile`/`spawn`, never a shell. Serials, UDIDs, devicectl ids, package names and bundle ids are validated first, and none may start with `-`. The only launch arguments are `-FIRDebugEnabled` / `-FIRDebugDisabled`. |
 | Debug mode | Never turned on without an explicit request that acknowledges the production impact. |
 | Captured values | Rendered as text, never HTML. They never reach the application log. |
-| Network | No telemetry, update checks or other outbound connections. |
+| Network | No telemetry, update checks or other outbound connections. The UI font is bundled, not loaded from a CDN. |
 
 Not covered: anything running as your own user can read your files, including the token and the database. Use FileVault for data at rest. Exported files contain raw device logs, so redact them before you share them.
 
@@ -676,10 +708,10 @@ On the phones it changes nothing. If a capture was cut off and the agent cannot 
 | `ga4md start --background` says the agent did not come up | It prints the end of `<data dir>/logs/console.log`, which has the start error and its fix. |
 | CSV opens with values turned into formulas or numbers | Import the CSV as text in the spreadsheet; the file holds the exact logged text. |
 | No startup events after Start capture | The phone was locked, so the relaunch was paused. Unlock it, stop, and start again. |
-| QA Rules: *changed elsewhere* / save refused (409 `rules_changed`) | Someone saved the rules after you loaded them (another tab, or the API). Copy your edit, click **Reload saved rules**, and apply it again. |
-| QA Rules: Save is disabled, red issue list | The JSON does not match the format. Each issue names its path (for example `events.2.parameters.0.ignoreCase: ignoreCase only applies to allowedValues`). |
-| QA Rules: `app_mismatch` on save or import | The file's `appIdentifier` is another app. Edit it, or open that app's rules. |
-| QA Rules: `not_a_rule_set` / `unsupported_version` on import | The file is not a `ga4md.rules` file (or a session export with a `qa` section), or it was made by a newer version. |
+| Rules: *changed elsewhere* / save refused (409 `rules_changed`) | Someone saved the rules after you loaded them (another tab, or the API). Copy your edit, click **Reload saved rules**, and apply it again. |
+| Rules: Save is disabled, red issue list | The JSON does not match the format. Each issue names its path (for example `events.2.parameters.0.ignoreCase: ignoreCase only applies to allowedValues`). |
+| Rules: `app_mismatch` on save or import | The file's `appIdentifier` is another app. Edit it, or open that app's rules. |
+| Rules: `not_a_rule_set` / `unsupported_version` on import | The file is not a `ga4md.rules` file (or a session export with a `qa` section), or it was made by a newer version. |
 | `stored_rules_invalid` (500) | The stored row no longer passes the schema (edited by hand, or written by a newer version). Delete the rules (`DELETE /api/rules/<app>`) and import a valid file. |
 | A type rule always shows *not checkable* | Expected with verbose logging: log text carries no type. Use `textFormat` to check what the text looks like, or capture an upload-batch dump (it states types). |
 | `items` structure always *not checkable* | Expected: Android verbose logging has not been seen to log nested items (spike doc §2.5). |
@@ -702,6 +734,7 @@ On the phones it changes nothing. If a capture was cut off and the agent cannot 
 * Rule revisions restart at 1 after the rules are deleted and saved again.
 * Packaging is macOS only and runs from the source checkout. It is not signed or notarized, and there is no auto-update.
 * Retention's size limit counts stored capture data, not the database file. The file shrinks only after **Delete all local data**, which runs `VACUUM`.
+* The Live debugger search matches event names only; the Session Timeline search also matches parameters, values, warnings and findings.
 * At a short window height, the Session Timeline's header and diagnostics leave little room for the list; make the window taller.
 
 ## Fixtures

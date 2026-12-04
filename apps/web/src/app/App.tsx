@@ -1,27 +1,29 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { isIosDebugStatus } from "@ga4md/event-engine/protocol";
-import { Badge, Button } from "../components/ui.tsx";
-import { DeviceManager } from "../features/devices/DeviceManager.tsx";
+/**
+ * App shell (Milestone 7): masthead (wordmark, nav, theme toggle, agent
+ * connection pill), app-wide banners and toasts, and the page.
+ */
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Icon, type IconName } from "../components/icons.tsx";
+import { Badge, Banner, Button, StatusPill, type Tone } from "../components/ui.tsx";
 import { EventPage } from "../features/inspector/EventPage.tsx";
-import { LiveEvents } from "../features/live-events/LiveEvents.tsx";
+import { LiveDebugger } from "../features/live/LiveDebugger.tsx";
 import { RulesPage } from "../features/qa/RulesPage.tsx";
 import { SessionHistory } from "../features/sessions/SessionHistory.tsx";
 import { SessionTimeline } from "../features/sessions/SessionTimeline.tsx";
 import { SettingsPage } from "../features/settings/SettingsPage.tsx";
-import { useActions, useApp, useRuntime } from "./context.tsx";
-import { navSection, parseRoute, type Route } from "./route.ts";
-import { activeCaptureFor, dismissRestartNotice, endedCaptureFor, type Connection } from "./state.ts";
-import { href } from "./route.ts";
+import { otherTheme } from "../lib/theme.ts";
+import { useApp, useRuntime, useTheme } from "./context.tsx";
 import { restartBannerText } from "./restart.ts";
+import { deviceDrawerOpen, href, navSection, parseRoute, type Route } from "./route.ts";
+import { dismissRestartNotice, type Connection } from "./state.ts";
 
 type Section = ReturnType<typeof navSection>;
 
-const NAV: Array<{ section: Section | null; label: string; note?: string; title?: string }> = [
-  { section: "devices", label: "Devices" },
-  { section: "live", label: "Live Events" },
-  { section: "sessions", label: "Sessions", title: "Session history, timelines, export and import" },
-  { section: "rules", label: "QA Rules", title: "Rules per app, checked against captured events" },
-  { section: "settings", label: "Data & settings", title: "Retention, deleting local data, where the logs are" },
+const NAV: Array<{ section: Section; label: string; icon: IconName; href: string }> = [
+  { section: "live", label: "Live debugger", icon: "pulse", href: href.live() },
+  { section: "sessions", label: "Sessions", icon: "layers", href: href.sessions() },
+  { section: "rules", label: "Rules", icon: "rules", href: href.rules() },
+  { section: "settings", label: "Settings", icon: "gear", href: href.settings() },
 ];
 
 function useRoute(): Route {
@@ -38,7 +40,8 @@ function useRoute(): Route {
 function Page({ route, recentPackages }: { route: Route; recentPackages: () => string[] }) {
   switch (route.page) {
     case "live":
-      return <LiveEvents />;
+    case "devices":
+      return <LiveDebugger drawerOpen={deviceDrawerOpen(route)} recentPackages={recentPackages} />;
     case "sessions":
       return <SessionHistory />;
     case "session":
@@ -49,152 +52,144 @@ function Page({ route, recentPackages }: { route: Route; recentPackages: () => s
       return <RulesPage app={route.app} recentPackages={recentPackages} />;
     case "settings":
       return <SettingsPage />;
-    case "devices":
-      return <DeviceManager recentPackages={recentPackages} />;
   }
 }
 
 export function App({ recentPackages }: { recentPackages: () => string[] }) {
   const route = useRoute();
-  const section = navSection(route);
   return (
-    <div className="flex h-full flex-col">
-      <Header />
-      <ConnectionBanner />
-      <RestartBanner />
-      <div className="flex min-h-0 flex-1">
-        <nav className="w-44 shrink-0 border-r border-neutral-800 bg-neutral-950 py-2" aria-label="Main">
-          {NAV.map((n) =>
-            n.section ? (
-              <a
-                key={n.label}
-                href={`#/${n.section}`}
-                title={n.title}
-                aria-current={section === n.section ? "page" : undefined}
-                className={`block px-4 py-1.5 text-[13px] ${section === n.section ? "bg-neutral-800/70 text-white" : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200"}`}
-              >
-                {n.label}
-              </a>
-            ) : (
-              <span key={n.label} className="flex items-center justify-between px-4 py-1.5 text-[13px] text-neutral-600" title={`Not built yet (${n.note})`}>
-                {n.label}
-                <span className="text-[10px]">{n.note}</span>
-              </span>
-            ),
-          )}
-        </nav>
-        <main className="min-w-0 flex-1 overflow-hidden">
+    <div className="flex h-full min-w-[900px] flex-col">
+      <Masthead section={navSection(route)} />
+      <main className="nx-scroll min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[1760px] px-[clamp(20px,3.1vw,60px)] pt-6 pb-8">
+          <AppBanners />
           <Page route={route} recentPackages={recentPackages} />
-        </main>
-      </div>
+        </div>
+      </main>
+      <AgentErrorToasts />
     </div>
   );
 }
 
-function Header() {
-  const actions = useActions();
-  const devices = useApp((s) => s.devices);
-  const deviceId = useApp((s) => s.selectedDeviceId);
-  const capture = useApp((s) => s.capture);
-  const busy = useApp((s) => s.busy);
-  const debugMode = useApp((s) => s.debugMode);
-  const device = devices?.devices.find((d) => d.id === deviceId);
-  const active = activeCaptureFor(capture, deviceId);
-  const ended = endedCaptureFor(capture, deviceId);
-  const dm = debugMode?.deviceId === deviceId ? debugMode.status : null;
-  // iOS: no setting to read; the running capture's log is the freshest source.
-  const iosObserved = device?.platform === "ios" ? (active?.ios?.debug ?? (isIosDebugStatus(dm) ? dm.observed : null)) : null;
-
-  // Keep the always-visible debug-mode state current for the selected, authorized device.
-  useEffect(() => {
-    if (deviceId && device?.state === "connected") void actions.refreshDebugMode(deviceId);
-  }, [actions, deviceId, device?.state]);
-
+/** Page title row: crumb "NEXUS MOBILE / <page>", H1, one line of description, and the page's actions. */
+export function PageIntro({ page, title, description, actions }: { page: string; title?: ReactNode; description: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="flex h-11 shrink-0 items-center gap-4 border-b border-neutral-800 bg-neutral-900 px-4">
-      <span className="font-semibold tracking-wide text-neutral-100">Nexus Mobile</span>
-      <span className="text-neutral-500">
-        Device: <span className="text-neutral-200">{device ? (device.model ?? device.id) : "none"}</span>
-      </span>
-      <span className="flex items-center gap-1.5 text-neutral-500">
-        Capture: <CaptureBadge state={active?.state ?? (ended?.state === "failed" ? "failed" : null)} />
-      </span>
-      <span className="flex items-center gap-1.5 text-neutral-500">
-        Debug mode:{" "}
-        {device?.platform === "ios" ? (
-          iosObserved?.state === "on" ? (
-            <Badge tone="warn" title={iosObserved.detail}>ON (seen in the log)</Badge>
-          ) : iosObserved?.state === "off" ? (
-            <Badge tone="error" title={iosObserved.detail}>off: no iOS events</Badge>
-          ) : (
-            <Badge title="iOS has no setting to read: debug mode shows in the log when the app starts">not seen yet</Badge>
-          )
-        ) : dm && !isIosDebugStatus(dm) ? (
-          dm.enabledFor ? (
-            <Badge tone="warn" title={dm.description}>ON for {dm.enabledFor}</Badge>
-          ) : (
-            <Badge>off</Badge>
-          )
-        ) : (
-          <Badge>unknown</Badge>
-        )}
-      </span>
-      <div className="ml-auto flex items-center gap-3">
-        <ConnectionBadge />
-        {active && (
-          <Button kind="danger" disabled={busy === "stop" || active.state === "stopping"} onClick={() => void actions.stopCapture(active.deviceId)}>
-            {busy === "stop" || active.state === "stopping" ? "Stopping…" : "Stop capture"}
-          </Button>
-        )}
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="min-w-0">
+        <p className="mb-1.5 flex items-center gap-2 text-[10px] font-bold tracking-[1.65px] text-muted uppercase">
+          <span className="h-1.5 w-1.5 rounded-[1px] bg-accent" aria-hidden />
+          Nexus Mobile <span className="font-normal text-muted" aria-hidden>/</span> <span className="sr-only">:</span>
+          {page}
+        </p>
+        <h1 className="text-[clamp(28px,2.6vw,40px)] leading-[1.12] font-semibold tracking-[-1.6px] text-ink">{title ?? page}</h1>
+        <p className="mt-1.5 text-[14px] text-sub">{description}</p>
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
+    </div>
+  );
+}
+
+function Masthead({ section }: { section: Section }) {
+  return (
+    <header data-theme="dark" className="shrink-0 bg-mast text-white">
+      <div className="mx-auto flex h-14 max-w-[1760px] items-center gap-[clamp(20px,3.5vw,64px)] px-[clamp(20px,3.1vw,60px)]">
+        <a href={href.live()} className="flex flex-none items-center gap-3 rounded" aria-label="Nexus Mobile: Live debugger">
+          <Brandmark />
+          <span className="text-[22px] leading-none font-bold tracking-[-1.2px]">Nexus Mobile</span>
+        </a>
+        <nav aria-label="Main" className="flex h-full items-stretch gap-[clamp(14px,1.8vw,26px)]">
+          {NAV.map((n) => {
+            const current = section === n.section;
+            return (
+              <a
+                key={n.section}
+                href={n.href}
+                aria-current={current ? "page" : undefined}
+                className={`relative flex items-center gap-2 px-0.5 text-[14px] font-medium whitespace-nowrap ${current ? "text-white" : "text-mast-ink hover:text-white"}`}
+              >
+                <span className={current ? "text-mast-accent" : ""}>
+                  <Icon name={n.icon} size={17} />
+                </span>
+                {n.label}
+                {current && <span className="absolute inset-x-0 bottom-0 h-[3px] bg-mast-accent" aria-hidden />}
+              </a>
+            );
+          })}
+        </nav>
+        <div className="ml-auto flex flex-none items-center gap-3">
+          <ThemeToggle />
+          <ConnectionPill />
+        </div>
       </div>
     </header>
   );
 }
 
-export function CaptureBadge({ state }: { state: string | null }) {
-  switch (state) {
-    case "running":
-      return <Badge tone="live">LIVE</Badge>;
-    case "starting":
-      return <Badge tone="info">starting</Badge>;
-    case "restarting":
-      return <Badge tone="warn">restarting</Badge>;
-    case "device_disconnected":
-      return <Badge tone="warn">device disconnected</Badge>;
-    case "stopping":
-      return <Badge tone="info">stopping</Badge>;
-    case "failed":
-      return <Badge tone="error">failed</Badge>;
-    case "stopped":
-      return <Badge>stopped</Badge>;
-    case "aborted":
-      return <Badge tone="warn">aborted</Badge>;
-    default:
-      return <Badge>idle</Badge>;
-  }
+/** Two offset chevrons drawn with SVG (after the prototype's mark; no raster). */
+function Brandmark() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false" className="flex-none">
+      <path d="M2 3.5 8.5 10 2 16.5" fill="none" stroke="#25e2b9" strokeWidth="3.2" strokeLinecap="square" />
+      <path d="M10 6.5 16.5 13 10 19.5" fill="none" stroke="#0dc3c7" strokeWidth="3.2" strokeLinecap="square" />
+    </svg>
+  );
 }
 
-function connectionLabel(c: Connection): { tone: "ok" | "warn" | "error" | "info"; text: string } {
+function ThemeToggle() {
+  const [theme, setTheme] = useTheme();
+  const next = otherTheme(theme);
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(next)}
+      aria-label={`Switch to ${next} theme`}
+      title={`Theme: ${theme}. Switch to ${next}.`}
+      className="flex items-center gap-1.5 rounded-md border border-mast-line bg-[#172839] px-2.5 py-1.5 text-[12px] whitespace-nowrap text-[#d5ebe7] hover:text-white"
+    >
+      <Icon name={theme === "dark" ? "moon" : "sun"} size={14} />
+      {theme === "dark" ? "Dark" : "Light"}
+    </button>
+  );
+}
+
+export function connectionLabel(c: Connection): { tone: Exclude<Tone, "live" | "neutral">; text: string; detail: string } {
   switch (c.kind) {
     case "live":
-      return { tone: "ok", text: "Agent connected" };
+      return { tone: "ok", text: "Agent connected", detail: "Connected to the local agent; events arrive live." };
     case "syncing":
-      return { tone: "info", text: "Syncing…" };
+      return { tone: "info", text: "Syncing", detail: "Connected; re-reading the agent's state." };
     case "connecting":
-      return { tone: "info", text: c.attempt ? `Reconnecting (${c.attempt})…` : "Connecting…" };
+      return { tone: "info", text: c.attempt ? `Reconnecting (${c.attempt})` : "Connecting", detail: "Connecting to the local agent." };
     case "waiting":
-      return { tone: "warn", text: c.agentReachable ? "Reconnecting…" : "Agent offline" };
+      return c.agentReachable
+        ? { tone: "slate", text: "Reconnecting", detail: c.reason }
+        : { tone: "slate", text: "Agent offline", detail: c.reason };
     case "auth_failed":
-      return { tone: "error", text: "Token refused" };
+      return { tone: "error", text: "Token refused", detail: c.message };
     case "protocol_mismatch":
-      return { tone: "error", text: "Version mismatch" };
+      return { tone: "error", text: "Version mismatch", detail: c.message };
   }
 }
 
-function ConnectionBadge() {
+function ConnectionPill() {
   const c = useApp((s) => s.connection);
-  const { tone, text } = connectionLabel(c);
-  return <Badge tone={tone}>{text}</Badge>;
+  const { tone, text, detail } = connectionLabel(c);
+  return (
+    <span role="status" aria-label={`Agent connection: ${text}`}>
+      <StatusPill tone={tone} title={detail} pulse={c.kind === "live"}>
+        {text}
+      </StatusPill>
+    </span>
+  );
+}
+
+function AppBanners() {
+  return (
+    <div className="flex flex-col gap-2 empty:hidden [&:not(:empty)]:mb-4">
+      <ConnectionBanner />
+      <RestartBanner />
+    </div>
+  );
 }
 
 /** The agent restarted (new token) or closed sessions a crashed agent left active. Dismissible. */
@@ -204,31 +199,28 @@ function RestartBanner() {
   if (!notice) return null;
   const t = restartBannerText(notice);
   return (
-    <div role="status" className="flex items-start gap-3 border-b border-sky-900/60 bg-sky-950/40 px-4 py-2 text-sky-100">
-      <div className="flex-1">
-        <p>{t.headline}</p>
-        {t.details.map((d) => (
-          <p key={d} className="text-[12px] text-sky-200/80">
-            {d}
-          </p>
-        ))}
-        {notice.recoveredSessions.length > 0 && (
-          <ul className="mt-1 flex flex-wrap gap-x-3 text-[12px]">
-            {notice.recoveredSessions.map((r) => (
-              <li key={r.sessionId}>
-                <a className="font-mono text-sky-300 underline" href={href.session(r.sessionId)}>
-                  {r.sessionId}
-                </a>{" "}
-                <span className="text-sky-200/70">
-                  ({r.platform}, {r.deviceId}, was {r.previousStatus})
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <Button onClick={() => store.set(dismissRestartNotice)}>Dismiss</Button>
-    </div>
+    <Banner tone="info" icon="refresh" actions={<Button onClick={() => store.set(dismissRestartNotice)}>Dismiss</Button>}>
+      <p className="font-medium">{t.headline}</p>
+      {t.details.map((d) => (
+        <p key={d} className="mt-0.5 text-[12px] text-sub">
+          {d}
+        </p>
+      ))}
+      {notice.recoveredSessions.length > 0 && (
+        <ul className="mt-1 flex flex-wrap gap-x-3 text-[12px]">
+          {notice.recoveredSessions.map((r) => (
+            <li key={r.sessionId}>
+              <a className="font-mono text-accent-ink underline" href={href.session(r.sessionId)}>
+                {r.sessionId}
+              </a>{" "}
+              <span className="text-sub">
+                ({r.platform}, {r.deviceId}, was {r.previousStatus})
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Banner>
   );
 }
 
@@ -237,24 +229,54 @@ function ConnectionBanner() {
   const { client } = useRuntime();
   if (c.kind === "auth_failed" || c.kind === "protocol_mismatch") {
     return (
-      <div role="alert" className="flex items-center gap-3 border-b border-red-900 bg-red-950/60 px-4 py-2 text-red-200">
-        <span className="flex-1">{c.message}</span>
-        <Button onClick={() => window.location.reload()}>Reload</Button>
-      </div>
+      <Banner tone="error" actions={<Button onClick={() => window.location.reload()}>Reload</Button>}>
+        {c.message}
+      </Banner>
     );
   }
   if (c.kind === "waiting") {
     return (
-      <div role="status" className="flex items-center gap-3 border-b border-amber-900/60 bg-amber-950/40 px-4 py-2 text-amber-200">
-        <span className="flex-1">
-          {c.reason} Retrying automatically.{" "}
-          {c.agentReachable
-            ? "The agent keeps capturing and storing events; this page catches up when it reconnects."
-            : "Nothing is captured while the agent is not running."}
-        </span>
-        <Button onClick={() => client.reconnectNow()}>Retry now</Button>
-      </div>
+      <Banner tone="warn" icon="plug" actions={<Button onClick={() => client.reconnectNow()}>Retry now</Button>}>
+        {c.reason} Retrying automatically.{" "}
+        {c.agentReachable
+          ? "The agent keeps capturing and storing events; this page catches up when it reconnects."
+          : "Nothing is captured while the agent is not running."}
+      </Banner>
     );
   }
   return null;
+}
+
+/** agent.error messages as toasts, newest first. Dismissing hides a toast here; the drawer's capture details keep the list. */
+function AgentErrorToasts() {
+  const errors = useApp((s) => s.agentErrors);
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  const key = (e: (typeof errors)[number]) => `${e.at}|${e.code}|${e.message}`;
+  const shown = errors.map((e) => ({ e, k: key(e) })).filter((x) => !dismissed.has(x.k)).slice(0, 4);
+  if (shown.length === 0) return null;
+  return (
+    <div className="pointer-events-none fixed right-5 bottom-5 z-40 flex w-[380px] max-w-[calc(100vw-40px)] flex-col gap-2" aria-live="polite">
+      {shown.map(({ e, k }) => (
+        <div key={k} role="alert" className="pointer-events-auto flex items-start gap-2.5 rounded-lg border border-error-line bg-surface px-3.5 py-2.5 text-[13px] shadow-pop">
+          <span className="mt-px text-error">
+            <Icon name="error" size={16} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-center gap-1.5 font-medium text-ink">
+              Agent error <Badge tone="error">{e.code}</Badge>
+            </p>
+            <p className="mt-0.5 break-words text-sub">{e.message}</p>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss this agent error"
+            className="rounded p-0.5 text-muted hover:text-ink"
+            onClick={() => setDismissed((s) => new Set([...s, k]))}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
 }

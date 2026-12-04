@@ -215,7 +215,7 @@ describe("migration 5 and data-dir upgrade", () => {
     db.close();
   }
 
-  test("a v4 database is backed up (0600), then migrated (5: settings, retention runs; 6: collector processes) with its history intact", () => {
+  test("a v4 database is backed up (0600), then migrated (5: settings, retention runs; 6: collector processes; 7: capture pauses) with its history intact", () => {
     const dir = scratch("v4");
     const path = join(dir, "agent.sqlite");
     v4Database(path);
@@ -223,9 +223,9 @@ describe("migration 5 and data-dir upgrade", () => {
     const log = createLogger({ dir: null, console: "json", write: (l) => lines.push(l) });
     const db = openDatabase(path, { backupDir: join(dir, "backups"), log, now: () => NOW });
     expect(schemaVersion(db)).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(6);
+    expect(SCHEMA_VERSION).toBe(7);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((t) => t.name);
-    expect(tables).toEqual(expect.arrayContaining(["settings", "retention_runs", "collector_processes"]));
+    expect(tables).toEqual(expect.arrayContaining(["settings", "retention_runs", "collector_processes", "capture_pauses"]));
     const repo = new Repository(db);
     expect(repo.getSession("ses_v4")).toMatchObject({ status: "stopped", app_identifier: PKG });
     expect(repo.listRaw("ses_v4", { limit: 10, afterId: 0 })).toHaveLength(1);

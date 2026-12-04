@@ -254,6 +254,22 @@ export class CaptureManager {
     return c.stop(reason);
   }
 
+  /** Milestone 7: pause the device's capture (same session, collector stopped). */
+  async pause(serial: string): Promise<CaptureStatusInfo> {
+    await this.starting.get(serial);
+    const c = this.captures.get(serial);
+    if (!c) throw new CaptureError("no_capture", 404, `no capture is running on ${serial}`);
+    return c.pause();
+  }
+
+  /** Milestone 7: resume a paused capture in the same session. */
+  async resume(serial: string): Promise<CaptureStatusInfo> {
+    await this.starting.get(serial);
+    const c = this.captures.get(serial);
+    if (!c) throw new CaptureError("no_capture", 404, `no capture is running on ${serial}`);
+    return c.resume();
+  }
+
   get(serial: string) {
     return this.captures.get(serial);
   }

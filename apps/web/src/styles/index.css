@@ -1,13 +1,251 @@
 @import "tailwindcss";
 
-/* Neutral dark base; color is reserved for status (spec §12). */
-@theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+/*
+ * Design tokens (Milestone 7). Every colour in the UI comes from the semantic
+ * variables below; Tailwind's default palette is switched off so a stray
+ * `neutral-800` or `red-300` class generates nothing.
+ *
+ * Colour rule (replaces spec §12's "neutral only, colour is for status"):
+ * - The teal accent marks the brand, navigation, selection, focus and primary
+ *   actions. It never means a status.
+ * - Status colours (error, warning, ok, info, disconnected) only mean status
+ *   and never borrow the accent. Every status is also carried by text or an
+ *   icon, never by colour alone.
+ *
+ * Themes: <html data-theme="light|dark">. Light is the CSS default, so the page
+ * is light until main.tsx sets the stored preference (before React renders;
+ * no inline script, because of the CSP). The masthead, the hero card and the
+ * code view are dark in both themes: they carry data-theme="dark" themselves,
+ * so badges and focus rings inside them use the dark values.
+ */
+
+@font-face {
+  font-family: "Inter";
+  /* Inter 4.001, variable (wght 100-900, opsz 14-32), Latin subset. SIL OFL 1.1: see ../assets/fonts/OFL.txt. */
+  src: url("../assets/fonts/Inter-Variable-Latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
 }
 
-:root {
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --nx-bg: #f5f7f8;
+  --nx-surface: #ffffff;
+  --nx-soft: #f2f5f7;
+  --nx-control: #ffffff;
+  --nx-hover: #edf4f3;
+  --nx-selected: #e3f4ef;
+  --nx-line: #e0e5e9;
+  --nx-line-strong: #c9d3d9;
+  --nx-ink: #161b30;
+  --nx-sub: #4f5b6d;
+  --nx-muted: #5f6b7e;
+
+  --nx-accent: #007f72;
+  --nx-accent-hover: #006d62;
+  --nx-accent-ink: #00756a;
+  --nx-accent-soft: #e2f4ef;
+  --nx-on-accent: #ffffff;
+  --nx-focus: #007f72;
+
+  --nx-error: #b3343f;
+  --nx-error-soft: #fdf0f0;
+  --nx-error-line: #f0c9c9;
+  --nx-warn: #8a5800;
+  --nx-warn-soft: #fff6e3;
+  --nx-warn-line: #ecd5a4;
+  --nx-ok: #1e7a3c;
+  --nx-ok-soft: #e6f4ea;
+  --nx-ok-line: #bfdfc8;
+  --nx-info: #3567ab;
+  --nx-info-soft: #ebf1fa;
+  --nx-info-line: #c4d5ee;
+  --nx-slate: #5e6b7d;
+  --nx-slate-soft: #eef1f5;
+  --nx-slate-line: #d3d9e1;
+
+  /* Event-type icon tiles (by GA4 event name; decoration, not status). */
+  --nx-cat-shop-bg: #eeebfb;
+  --nx-cat-shop: #6a50b0;
+  --nx-cat-screen-bg: #e6effc;
+  --nx-cat-screen: #3f6aa6;
+  --nx-cat-touch-bg: #fff1d9;
+  --nx-cat-touch: #8a5a10;
+  --nx-cat-life-bg: #e1f2ee;
+  --nx-cat-life: #13776b;
+  --nx-cat-other-bg: #eef1f5;
+  --nx-cat-other: #56637a;
+
+  --nx-shadow: 0 2px 5px #13243a0a;
+  --nx-shadow-pop: 0 8px 35px #0d21382b;
+}
+
+[data-theme="dark"] {
   color-scheme: dark;
+  --nx-bg: #0c1323;
+  --nx-surface: #151d32;
+  --nx-soft: #1b263c;
+  --nx-control: #111a2d;
+  --nx-hover: #1c2a40;
+  --nx-selected: #18363a;
+  --nx-line: #2b344e;
+  --nx-line-strong: #3d4a63;
+  --nx-ink: #e6e9f3;
+  --nx-sub: #b0bacb;
+  --nx-muted: #9ba7bc;
+
+  --nx-accent: #057d6d;
+  --nx-accent-hover: #04705f;
+  --nx-accent-ink: #4fdcc3;
+  --nx-accent-soft: #17403a;
+  --nx-on-accent: #ffffff;
+  --nx-focus: #4fdcc3;
+
+  --nx-error: #ff9dac;
+  --nx-error-soft: #362236;
+  --nx-error-line: #663745;
+  --nx-warn: #f1c275;
+  --nx-warn-soft: #362f24;
+  --nx-warn-line: #6b5631;
+  --nx-ok: #7bd88f;
+  --nx-ok-soft: #1b3527;
+  --nx-ok-line: #2f5d3d;
+  --nx-info: #8fb4ec;
+  --nx-info-soft: #1d2a44;
+  --nx-info-line: #34507c;
+  --nx-slate: #a3afc2;
+  --nx-slate-soft: #232d3f;
+  --nx-slate-line: #3d4960;
+
+  --nx-cat-shop-bg: #2a2547;
+  --nx-cat-shop: #c4b2fa;
+  --nx-cat-screen-bg: #1f2d48;
+  --nx-cat-screen: #9cc0f2;
+  --nx-cat-touch-bg: #3a3022;
+  --nx-cat-touch: #f1c983;
+  --nx-cat-life-bg: #183a37;
+  --nx-cat-life: #7fdcc9;
+  --nx-cat-other-bg: #232d3f;
+  --nx-cat-other: #b0bacb;
+
+  --nx-shadow: 0 2px 5px #0000002e;
+  --nx-shadow-pop: 0 10px 40px #00000066;
+}
+
+/* Fixed dark surfaces, the same in both themes. */
+:root {
+  --nx-mast: #0e1428;
+  --nx-mast-ink: #b4bccf;
+  --nx-mast-line: #2c3448;
+  --nx-mast-accent: #3de6c3;
+
+  --nx-hero-from: #102435;
+  --nx-hero-via: #121b31;
+  --nx-hero-to: #10172b;
+  --nx-hero-line: #2c3b4f;
+  --nx-hero-ink: #ffffff;
+  --nx-hero-sub: #d0d9e5;
+  --nx-hero-muted: #a3b3c5;
+  --nx-hero-bar: #2fc4ad;
+  --nx-hero-pause: #ffce74;
+
+  --nx-code-bg: #11192c;
+  --nx-code-top: #1b2438;
+  --nx-code-line: #2a3449;
+  --nx-code-ink: #c9d3e6;
+  --nx-code-dim: #8d9cb4;
+  --nx-code-key: #bcb7ff;
+  --nx-code-str: #83e3c3;
+  --nx-code-num: #ffca92;
+  --nx-code-lit: #ffacbf;
+  --nx-code-error: #ffa6b0;
+  --nx-code-warn: #f6cc85;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-bg: var(--nx-bg);
+  --color-surface: var(--nx-surface);
+  --color-soft: var(--nx-soft);
+  --color-control: var(--nx-control);
+  --color-hover: var(--nx-hover);
+  --color-selected: var(--nx-selected);
+  --color-line: var(--nx-line);
+  --color-line-strong: var(--nx-line-strong);
+  --color-ink: var(--nx-ink);
+  --color-sub: var(--nx-sub);
+  --color-muted: var(--nx-muted);
+
+  --color-accent: var(--nx-accent);
+  --color-accent-hover: var(--nx-accent-hover);
+  --color-accent-ink: var(--nx-accent-ink);
+  --color-accent-soft: var(--nx-accent-soft);
+  --color-on-accent: var(--nx-on-accent);
+  --color-focus: var(--nx-focus);
+
+  --color-error: var(--nx-error);
+  --color-error-soft: var(--nx-error-soft);
+  --color-error-line: var(--nx-error-line);
+  --color-warn: var(--nx-warn);
+  --color-warn-soft: var(--nx-warn-soft);
+  --color-warn-line: var(--nx-warn-line);
+  --color-ok: var(--nx-ok);
+  --color-ok-soft: var(--nx-ok-soft);
+  --color-ok-line: var(--nx-ok-line);
+  --color-info: var(--nx-info);
+  --color-info-soft: var(--nx-info-soft);
+  --color-info-line: var(--nx-info-line);
+  --color-slate: var(--nx-slate);
+  --color-slate-soft: var(--nx-slate-soft);
+  --color-slate-line: var(--nx-slate-line);
+
+  --color-cat-shop: var(--nx-cat-shop);
+  --color-cat-shop-bg: var(--nx-cat-shop-bg);
+  --color-cat-screen: var(--nx-cat-screen);
+  --color-cat-screen-bg: var(--nx-cat-screen-bg);
+  --color-cat-touch: var(--nx-cat-touch);
+  --color-cat-touch-bg: var(--nx-cat-touch-bg);
+  --color-cat-life: var(--nx-cat-life);
+  --color-cat-life-bg: var(--nx-cat-life-bg);
+  --color-cat-other: var(--nx-cat-other);
+  --color-cat-other-bg: var(--nx-cat-other-bg);
+
+  --color-mast: var(--nx-mast);
+  --color-mast-ink: var(--nx-mast-ink);
+  --color-mast-line: var(--nx-mast-line);
+  --color-mast-accent: var(--nx-mast-accent);
+
+  --color-hero-line: var(--nx-hero-line);
+  --color-hero-ink: var(--nx-hero-ink);
+  --color-hero-sub: var(--nx-hero-sub);
+  --color-hero-muted: var(--nx-hero-muted);
+  --color-hero-bar: var(--nx-hero-bar);
+  --color-hero-pause: var(--nx-hero-pause);
+
+  --color-code-bg: var(--nx-code-bg);
+  --color-code-top: var(--nx-code-top);
+  --color-code-line: var(--nx-code-line);
+  --color-code-ink: var(--nx-code-ink);
+  --color-code-dim: var(--nx-code-dim);
+  --color-code-key: var(--nx-code-key);
+  --color-code-str: var(--nx-code-str);
+  --color-code-num: var(--nx-code-num);
+  --color-code-lit: var(--nx-code-lit);
+  --color-code-error: var(--nx-code-error);
+  --color-code-warn: var(--nx-code-warn);
+
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --shadow-card: var(--nx-shadow);
+  --shadow-pop: var(--nx-shadow-pop);
 }
 
 html,
@@ -17,10 +255,89 @@ body,
 }
 
 body {
-  @apply bg-neutral-950 text-neutral-200 antialiased;
+  background: var(--nx-bg);
+  color: var(--nx-ink);
+  font-family: var(--font-sans);
   font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 :focus-visible {
-  @apply outline-2 outline-offset-1 outline-sky-500;
+  outline: 2px solid var(--nx-focus);
+  outline-offset: 2px;
+}
+
+.nx-hero {
+  background: linear-gradient(111deg, var(--nx-hero-from) 0%, var(--nx-hero-via) 38%, var(--nx-hero-to) 100%);
+}
+
+/* The hero's phone drawing (after the prototype's CSS drawing; no raster assets). */
+.nx-device-art {
+  background: radial-gradient(ellipse at 49% 62%, #00dac01c, transparent 67%);
+}
+.nx-iso-grid {
+  position: absolute;
+  inset: -40% -10%;
+  background-image:
+    linear-gradient(32deg, transparent 49%, #42d5c118 50%, transparent 51%),
+    linear-gradient(-32deg, transparent 49%, #42d5c118 50%, transparent 51%);
+  background-size: 36px 23px;
+  mask-image: radial-gradient(ellipse, #000 5%, transparent 66%);
+}
+.nx-platform,
+.nx-phone {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: 63px;
+  height: 108px;
+  border-radius: 10px;
+  transform: translate(-50%, -50%) rotate(-33deg) skew(12deg, 10deg) scaleY(0.77);
+}
+.nx-platform {
+  border: 1px solid #30b7a4;
+  background: linear-gradient(145deg, #15a08f0a, #20dac112);
+  box-shadow: 0 2px #29b7a344;
+}
+.nx-phone {
+  background: linear-gradient(125deg, #67f4d4, #217676 47%, #2a7c89);
+  border: 1px solid #80fae2;
+  padding: 3px;
+  box-shadow: -2px 3px #256167, -4px 6px #123d47, -5px 7px #43c2ac, 0 0 19px #12ccb334;
+}
+.nx-phone[data-idle] {
+  filter: grayscale(0.85) brightness(0.8);
+}
+.nx-phone-face {
+  height: 100%;
+  width: 100%;
+  position: relative;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid #427f86;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 9px, #256f721c 9px 10px),
+    repeating-linear-gradient(90deg, transparent 0 9px, #256f721c 9px 10px),
+    linear-gradient(145deg, #142b3b, #133e43);
+}
+
+/* Thin scrollbars inside panels. */
+.nx-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--nx-line-strong) transparent;
+}
+.nx-code-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #44536a transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

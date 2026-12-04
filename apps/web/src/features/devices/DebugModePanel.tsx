@@ -25,7 +25,7 @@ export const IOS_DEBUG_FACTS = [
 
 export function IosDebugFacts() {
   return (
-    <div role="note" className="rounded border border-amber-900 bg-amber-950/40 px-3 py-2 text-amber-200">
+    <div role="note" className="rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-warn">
       <ul className="list-disc pl-4">
         {IOS_DEBUG_FACTS.map((f) => (
           <li key={f}>{f}</li>
@@ -58,11 +58,11 @@ export function DebugModePanel() {
     >
       {ios && <IosDebugFacts />}
       {!authorized ? (
-        <p className={`text-neutral-500 ${ios ? "mt-2" : ""}`}>Shown once {ios ? "a trusted iPhone" : "an authorized device"} is selected.</p>
+        <p className={`text-muted ${ios ? "mt-2" : ""}`}>Shown once {ios ? "a trusted iPhone" : "an authorized device"} is selected.</p>
       ) : dm?.error ? (
-        <p className="mt-2 text-amber-300">Could not read the debug-mode state: {dm.error}</p>
+        <p className="mt-2 text-warn">Could not read the debug-mode state: {dm.error}</p>
       ) : !dm?.status ? (
-        <p className="mt-2 text-neutral-500">Checking…</p>
+        <p className="mt-2 text-muted">Checking…</p>
       ) : isIosDebugStatus(dm.status) ? (
         <IosDebugBody status={dm.status} />
       ) : (
@@ -83,13 +83,13 @@ function AndroidDebugBody({ status }: { status: DebugModeStatus }) {
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         {status.enabledFor ? <Badge tone="warn">ON for {status.enabledFor}</Badge> : <Badge>off</Badge>}
-        <span className="font-mono text-[11px] text-neutral-500">
+        <span className="font-mono text-[11px] text-muted">
           {status.property} = {JSON.stringify(status.value)}
         </span>
       </div>
       {status.enabledFor ? (
         <>
-          <p className="text-amber-200">
+          <p className="text-warn">
             debug_mode events from {status.enabledFor} are going to its <strong>production</strong> GA4 property and still land in the BigQuery export. It stays on until it
             is disabled.
           </p>
@@ -101,7 +101,7 @@ function AndroidDebugBody({ status }: { status: DebugModeStatus }) {
         </>
       ) : (
         <>
-          <p className="text-neutral-400">Not needed for capture: verbose logging already shows every event in real time. Leave it off unless you need typed upload dumps quickly.</p>
+          <p className="text-sub">Not needed for capture: verbose logging already shows every event in real time. Leave it off unless you need typed upload dumps quickly.</p>
           <div>
             <Button disabled={busy !== null || !!packageNameError(packageName)} onClick={() => setConfirming(true)}>
               Enable debug mode…
@@ -120,11 +120,11 @@ function AndroidDebugBody({ status }: { status: DebugModeStatus }) {
             void actions.enableDebugMode(true);
           }}
         >
-          <p className="leading-relaxed text-neutral-300">{status.description}</p>
-          <div className="rounded border border-amber-900 bg-amber-950/40 px-3 py-2 text-amber-200">
+          <p className="leading-relaxed text-ink">{status.description}</p>
+          <div className="rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-warn">
             If {packageName} is a production build, its debug_mode events go to the <strong>production</strong> GA4 property and still land in the BigQuery export.
           </div>
-          <div className="flex flex-col gap-1 text-[12px] text-neutral-400">
+          <div className="flex flex-col gap-1 text-[12px] text-sub">
             The agent runs:
             <CommandLine command={`adb shell setprop debug.firebase.analytics.app ${packageName}`} />
             To turn it off later:
@@ -165,10 +165,10 @@ function IosDebugBody({ status }: { status: IosDebugModeStatus }) {
   return (
     <div className="mt-2 flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-neutral-400">{bundleId || "(no bundle ID)"}:</span>
+        <span className="text-sub">{bundleId || "(no bundle ID)"}:</span>
         {observedBadge(observed)}
       </div>
-      <p className="text-[12px] text-neutral-400">{observed?.detail ?? status.observed.detail}</p>
+      <p className="text-[12px] text-sub">{observed?.detail ?? status.observed.detail}</p>
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy !== null || !!blocked} onClick={() => setDialog("enable")}>
           {busy === "debug_enable" ? "Relaunching…" : "Relaunch with debug mode…"}
@@ -177,9 +177,9 @@ function IosDebugBody({ status }: { status: IosDebugModeStatus }) {
           {busy === "debug_disable" ? "Relaunching…" : "Launch once with debug off…"}
         </Button>
       </div>
-      {blocked && <p className="text-[12px] text-amber-300">{blocked}</p>}
+      {blocked && <p className="text-[12px] text-warn">{blocked}</p>}
       {!active && (
-        <p className="text-[12px] text-neutral-500">
+        <p className="text-[12px] text-muted">
           Start a capture first to see the effect: the state above comes only from the log.
         </p>
       )}
@@ -198,8 +198,8 @@ function IosDebugBody({ status }: { status: IosDebugModeStatus }) {
           }}
         >
           <IosDebugFacts />
-          <p className="leading-relaxed text-neutral-300">{status.description}</p>
-          <div className="flex flex-col gap-1 text-[12px] text-neutral-400">
+          <p className="leading-relaxed text-ink">{status.description}</p>
+          <div className="flex flex-col gap-1 text-[12px] text-sub">
             The agent runs:
             {cmd(status.commands.enable).map((c) => (
               <CommandLine key={c} command={c} />
@@ -218,10 +218,10 @@ function IosDebugBody({ status }: { status: IosDebugModeStatus }) {
             void actions.iosLaunchOnceDebugOff({ acknowledgeRelaunch: true });
           }}
         >
-          <p className="leading-relaxed text-neutral-300">
+          <p className="leading-relaxed text-ink">
             This launch logs no Firebase Analytics events at all, so a capture shows nothing from it. The agent cannot turn debug mode off permanently.
           </p>
-          <div className="flex flex-col gap-1 text-[12px] text-neutral-400">
+          <div className="flex flex-col gap-1 text-[12px] text-sub">
             The agent runs:
             {cmd(status.commands.disableOnce).map((c) => (
               <CommandLine key={c} command={c} />
@@ -253,10 +253,10 @@ export function AckDialog(props: { title: string; confirmLabel: string; acks: st
         e.preventDefault();
         props.onCancel();
       }}
-      className="m-auto max-w-lg rounded-lg border border-amber-800 bg-neutral-900 p-0 text-neutral-200 backdrop:bg-black/70"
+      className="m-auto max-w-lg rounded-lg border border-warn-line bg-surface p-0 text-ink backdrop:bg-[#0a122b88]"
     >
       <div className="flex flex-col gap-3 p-4">
-        <h2 id={titleId} className="text-base font-semibold text-amber-200">
+        <h2 id={titleId} className="text-base font-semibold text-warn">
           {props.title}
         </h2>
         {props.children}
@@ -264,7 +264,7 @@ export function AckDialog(props: { title: string; confirmLabel: string; acks: st
           <label key={a} className="flex items-start gap-2">
             <input
               type="checkbox"
-              className="mt-0.5 accent-amber-500"
+              className="mt-0.5 accent-warn"
               checked={ticked[i]}
               onChange={(e) => setTicked((t) => t.map((v, j) => (j === i ? e.target.checked : v)))}
             />

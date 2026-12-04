@@ -85,12 +85,12 @@ export function SplitView({ main, side, name, sideLabel }: { main: ReactNode; si
         onPointerUp={onPointerUp}
         onKeyDown={onKeyDown}
         title="Drag to resize (or focus and use ← →)"
-        className="hidden w-1 shrink-0 cursor-col-resize bg-neutral-800 hover:bg-sky-700 lg:block"
+        className="hidden w-1.5 shrink-0 cursor-col-resize border-x border-line bg-soft hover:bg-accent lg:block"
       />
       <aside
         aria-label={sideLabel}
         style={{ "--side-w": `${width}px` } as CSSProperties}
-        className="h-2/5 shrink-0 overflow-y-auto border-t border-neutral-800 bg-neutral-950 lg:h-auto lg:w-[var(--side-w)] lg:border-t-0"
+        className="nx-scroll h-2/5 shrink-0 overflow-y-auto border-t border-line bg-surface lg:h-auto lg:w-[var(--side-w)] lg:border-t-0"
       >
         {side}
       </aside>

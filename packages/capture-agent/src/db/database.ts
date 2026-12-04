@@ -201,6 +201,31 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 7,
+    name: "capture pauses",
+    // Milestone 7: each pause of a capture, on the host clock. While paused the
+    // collector is stopped and nothing from the device is stored; the row
+    // records the gap. ended_at is NULL while the capture is paused (at most
+    // one open pause per session). end_reason: resumed | stopped |
+    // agent_exited_without_stopping. resume_device_epoch_ms: Android, the
+    // `logcat -T` value used on resume. dropped_lines: lines that reached the
+    // agent after the pause began and were discarded, plus lines from the
+    // paused window that logcat printed again after the resume (also discarded).
+    sql: `
+      CREATE TABLE capture_pauses (
+        id                     INTEGER PRIMARY KEY AUTOINCREMENT,
+        capture_session_id     TEXT NOT NULL REFERENCES capture_sessions(id) ON DELETE CASCADE,
+        started_at             TEXT NOT NULL,
+        ended_at               TEXT,
+        end_reason             TEXT,
+        resume_device_epoch_ms INTEGER,
+        dropped_lines          INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX capture_pauses_session ON capture_pauses(capture_session_id, started_at);
+      CREATE UNIQUE INDEX capture_pauses_one_open ON capture_pauses(capture_session_id) WHERE ended_at IS NULL;
+    `,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

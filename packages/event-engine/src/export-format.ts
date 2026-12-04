@@ -36,6 +36,13 @@ export const EXPORT_FORMAT_VERSION = 2;
 export const EXPORT_FORMAT_VERSION_IOS = 3;
 /** Versions an import accepts. */
 export const IMPORTABLE_FORMAT_VERSIONS: readonly number[] = [1, 2, 3];
+/*
+ * Milestone 7 adds the optional session field `pauses` without a version bump.
+ * It is written only when the session was paused at least once, so other
+ * exports are byte-for-byte what M6 wrote. An older build refuses a file that
+ * has it (the session schema is strict: "unrecognized key"), so it is never
+ * misread; files without it import everywhere.
+ */
 
 /** Limits for an import. The agent's body limit (64 MiB) bounds the total as well. */
 export const IMPORT_LIMITS = {
@@ -51,7 +58,7 @@ export const IMPORT_LIMITS = {
   qaFindings: 2_000_000,
 } as const;
 
-const SESSION_STATUSES = ["starting", "running", "device_disconnected", "restarting", "stopping", "stopped", "failed", "aborted"] as const;
+const SESSION_STATUSES = ["starting", "running", "device_disconnected", "restarting", "paused", "stopping", "stopped", "failed", "aborted"] as const;
 const TERMINAL_STATUSES = ["stopped", "failed", "aborted"] as const;
 
 const idOf = (prefix: string) => z.string().regex(new RegExp(`^${prefix}_[A-Za-z0-9_-]{1,80}$`), `must look like ${prefix}_…`);
@@ -65,6 +72,16 @@ const RawIdSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const IsoSchema = z.iso.datetime({ offset: true });
 const text = (max: number = IMPORT_LIMITS.textChars) => z.string().max(max);
 const LogTagsSchema = z.record(z.string().regex(/^[A-Za-z0-9._-]{1,128}$/), text(1024));
+
+/** Milestone 7: one pause of the capture, host clock. Same meaning as PauseInterval in the protocol. */
+export const ExportedPauseSchema = z
+  .object({
+    startedAt: IsoSchema,
+    endedAt: IsoSchema.nullable(),
+    endReason: z.enum(["resumed", "stopped", "agent_exited_without_stopping"]).nullable(),
+  })
+  .strict();
+export type ExportedPause = z.infer<typeof ExportedPauseSchema>;
 
 export const ExportedSessionSchema = z
   .object({
@@ -93,6 +110,8 @@ export const ExportedSessionSchema = z
     capture_mode: z.enum(["stream", "launch_debug"]).optional(),
     /** formatVersion 3: what an iOS capture depended on (tool versions, DEVELOPER_DIR, device clock source). */
     platform_details: z.record(z.string().max(128), z.json()).optional(),
+    /** Milestone 7 (optional, no version bump): the capture's pauses, oldest first. */
+    pauses: z.array(ExportedPauseSchema).max(100_000).optional(),
   })
   .strict();
 export type ExportedSession = z.infer<typeof ExportedSessionSchema>;
