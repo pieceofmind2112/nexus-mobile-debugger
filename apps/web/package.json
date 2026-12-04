@@ -1,5 +1,5 @@
 {
-  "name": "@ga4md/web",
+  "name": "@nexus-mobile/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@ga4md/event-engine": "workspace:*",
+    "@nexus-mobile/event-engine": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

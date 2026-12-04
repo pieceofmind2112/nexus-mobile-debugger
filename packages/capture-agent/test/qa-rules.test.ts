@@ -18,7 +18,7 @@ import {
   type AgentNotification,
   type RuleSet,
   type SessionExport,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 import { MIGRATIONS, openDatabase } from "../src/db/database.ts";
 import { Repository } from "../src/db/repository.ts";
 import { buildServer } from "../src/server/app.ts";
@@ -118,7 +118,7 @@ describe("rules endpoints", () => {
   });
 
   test("a stored row that is no longer valid is reported, never evaluated", async () => {
-    db.prepare("INSERT INTO rule_sets (app_identifier, json, revision, updated_at) VALUES (?, ?, 1, ?)").run("com.example.broken", '{"format":"ga4md.rules"}', "2026-12-03T00:00:00.000Z");
+    db.prepare("INSERT INTO rule_sets (app_identifier, json, revision, updated_at) VALUES (?, ?, 1, ?)").run("com.example.broken", '{"format":"nexus-mobile.rules"}', "2026-12-03T00:00:00.000Z");
     const r = await get("/api/rules/com.example.broken");
     expect(r.statusCode).toBe(500);
     expect(r.json().error.code).toBe("stored_rules_invalid");

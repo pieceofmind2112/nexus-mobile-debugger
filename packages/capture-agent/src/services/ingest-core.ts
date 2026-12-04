@@ -4,7 +4,7 @@
  * (so a browser is never told about a row that was rolled back). The Android
  * (ingest.ts) and iOS (adapters/ios/ios-ingest.ts) interpreters extend it.
  */
-import type { AgentNotification, IngestCounts } from "@ga4md/event-engine";
+import type { AgentNotification, IngestCounts } from "@nexus-mobile/event-engine";
 import type { Repository } from "../db/repository.ts";
 
 export type Severity = "info" | "warning" | "error";

@@ -1,6 +1,6 @@
 /** CSV export: quoting, commas, quotes, newlines, nested values, events without parameters. */
 import { describe, expect, test } from "vitest";
-import type { NormalizedEvent } from "@ga4md/event-engine/protocol";
+import type { NormalizedEvent } from "@nexus-mobile/event-engine/protocol";
 import { CSV_COLUMNS, eventsToCsv } from "../src/features/export/csv.ts";
 import { realEvents, syntheticPurchase } from "./helpers.ts";
 

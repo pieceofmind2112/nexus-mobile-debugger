@@ -1,6 +1,6 @@
 /**
  * Milestone 7: the light/dark theme preference. Light by default; kept in
- * `ga4md.prefs.v1` with the other UI preferences; a bad stored value falls back
+ * `nexus-mobile.prefs.v1` with the other UI preferences; a bad stored value falls back
  * to light.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -28,7 +28,7 @@ describe("theme preference", () => {
   test("defaults to light: nothing stored, empty prefs, or no storage at all", () => {
     expect(DEFAULT_THEME).toBe("light");
     expect(loadPrefs().theme).toBe("light");
-    storage.setItem("ga4md.prefs.v1", JSON.stringify({ packageName: "com.example.app" }));
+    storage.setItem("nexus-mobile.prefs.v1", JSON.stringify({ packageName: "com.example.app" }));
     expect(loadPrefs()).toMatchObject({ packageName: "com.example.app", theme: "light" });
     vi.stubGlobal("localStorage", undefined);
     expect(loadPrefs().theme).toBe("light");
@@ -36,7 +36,7 @@ describe("theme preference", () => {
 
   test("persists with the other preferences and reads back", () => {
     savePrefs({ packageName: "com.example.app", deviceId: "R5CR206FTHB", recentPackages: ["com.example.app"], theme: "dark" });
-    expect(JSON.parse(storage.raw.get("ga4md.prefs.v1")!)).toEqual({
+    expect(JSON.parse(storage.raw.get("nexus-mobile.prefs.v1")!)).toEqual({
       packageName: "com.example.app", deviceId: "R5CR206FTHB", recentPackages: ["com.example.app"], theme: "dark",
     });
     expect(loadPrefs()).toMatchObject({ packageName: "com.example.app", deviceId: "R5CR206FTHB", theme: "dark" });
@@ -46,12 +46,12 @@ describe("theme preference", () => {
 
   test("a bad stored value falls back to light without losing the other preferences", () => {
     for (const bad of ["Dark", "blue", 1, null, true, { x: 1 }, ["dark"]]) {
-      storage.setItem("ga4md.prefs.v1", JSON.stringify({ packageName: "com.example.app", theme: bad }));
+      storage.setItem("nexus-mobile.prefs.v1", JSON.stringify({ packageName: "com.example.app", theme: bad }));
       expect(loadPrefs()).toMatchObject({ packageName: "com.example.app", theme: "light" });
     }
-    storage.setItem("ga4md.prefs.v1", "{not json");
+    storage.setItem("nexus-mobile.prefs.v1", "{not json");
     expect(loadPrefs().theme).toBe("light");
-    storage.setItem("ga4md.prefs.v1", "null");
+    storage.setItem("nexus-mobile.prefs.v1", "null");
     expect(loadPrefs().theme).toBe("light");
     expect(parseTheme(undefined)).toBe("light");
   });

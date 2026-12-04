@@ -17,7 +17,7 @@ import {
   WS_SUBPROTOCOL,
   WS_TOKEN_PROTOCOL_PREFIX,
   type AgentMessage,
-} from "@ga4md/event-engine/protocol";
+} from "@nexus-mobile/event-engine/protocol";
 import { ApiError, type Api } from "../lib/api.ts";
 import { reconnectDelayMs } from "../lib/backoff.ts";
 import type { Store } from "../lib/store.ts";

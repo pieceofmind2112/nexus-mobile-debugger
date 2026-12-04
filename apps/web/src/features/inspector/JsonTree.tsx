@@ -1,6 +1,6 @@
 /** Expandable JSON tree. Every key and value renders as text. */
 import { useMemo, useState } from "react";
-import type { JsonValue } from "@ga4md/event-engine/protocol";
+import type { JsonValue } from "@nexus-mobile/event-engine/protocol";
 import { containerPaths, flattenTree, type TreeKind } from "./model.ts";
 
 const KIND_CLASS: Record<TreeKind, string> = {

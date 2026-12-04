@@ -1,6 +1,6 @@
 /** Routes, session history helpers, import pre-checks and deleting the session the Live view follows. */
 import { describe, expect, test } from "vitest";
-import { EVENT_MODEL_VERSION, type SessionExport } from "@ga4md/event-engine/protocol";
+import { EVENT_MODEL_VERSION, type SessionExport } from "@nexus-mobile/event-engine/protocol";
 import { createActions } from "../src/app/actions.ts";
 import { href, navSection, parseRoute } from "../src/app/route.ts";
 import { initialState, type AppState } from "../src/app/state.ts";
@@ -57,7 +57,7 @@ function minimalExport(): SessionExport {
   const e = realEvents("ses_x", "evt_x")[0];
   const ev = realEvidence(e);
   return {
-    format: "ga4md.session", formatVersion: 1, eventModelVersion: EVENT_MODEL_VERSION, exportedAt: "2026-12-03T18:00:00.000Z", agentVersion: "0.1.0",
+    format: "nexus-mobile.session", formatVersion: 1, eventModelVersion: EVENT_MODEL_VERSION, exportedAt: "2026-12-03T18:00:00.000Z", agentVersion: "0.1.0",
     parserVersions: { android: "1.0.0", ios: "0.1.0" }, redaction: null,
     session: {
       id: "ses_x", device_id: e.device.id, platform: "android", app_identifier: e.app.packageName, app_version: null, app_version_code: null, gmp_app_id: null,
@@ -81,7 +81,7 @@ describe("import pre-check (the agent validates again)", () => {
   test("not JSON, too large, a single-event export, a broken reference", () => {
     expect(precheckImport("{nope", 5)).toMatchObject({ ok: false, message: expect.stringMatching(/not JSON/) });
     expect(precheckImport("{}", MAX_IMPORT_BYTES + 1)).toMatchObject({ ok: false, message: expect.stringMatching(/limit is 64 MiB/) });
-    const ev = JSON.stringify({ ...minimalExport(), format: "ga4md.event" });
+    const ev = JSON.stringify({ ...minimalExport(), format: "nexus-mobile.event" });
     expect(precheckImport(ev, ev.length)).toMatchObject({ ok: false, issues: [expect.stringMatching(/single-event export/)] });
     const x = minimalExport();
     x.events[0].evidence.push({ rawRecordId: 424242, role: "context" });

@@ -1,5 +1,5 @@
 /** Capture state as the hero pill and as a compact badge. The text always names the state. */
-import type { SessionStatus } from "@ga4md/event-engine/protocol";
+import type { SessionStatus } from "@nexus-mobile/event-engine/protocol";
 import { Badge, StatusPill, type Tone } from "../../components/ui.tsx";
 
 type PillTone = Exclude<Tone, "live" | "neutral">;

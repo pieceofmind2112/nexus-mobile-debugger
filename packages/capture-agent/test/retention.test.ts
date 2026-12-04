@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, test } from "vitest";
-import { DEFAULT_RETENTION, planRetention, type RetentionInput, type RetentionSettings } from "@ga4md/event-engine";
+import { DEFAULT_RETENTION, planRetention, type RetentionInput, type RetentionSettings } from "@nexus-mobile/event-engine";
 import { MIGRATIONS, openDatabase, schemaVersion, SCHEMA_VERSION } from "../src/db/database.ts";
 import { Repository } from "../src/db/repository.ts";
 import { createLogger } from "../src/runtime/logger.ts";
@@ -16,7 +16,7 @@ import { CaptureManager } from "../src/services/capture-manager.ts";
 import { DataManager, type DataManagerDeps } from "../src/services/data-management.ts";
 import { FakeAdb, PKG, SERIAL, waitFor } from "./helpers/fake-adb.ts";
 
-const scratch = (name: string) => mkdtempSync(join(tmpdir(), `ga4md-m6-${name}-`));
+const scratch = (name: string) => mkdtempSync(join(tmpdir(), `nexus-mobile-m6-${name}-`));
 const NOW = new Date("2026-12-03T12:00:00Z");
 const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();
 
@@ -158,7 +158,7 @@ describe("retention runs and deletion", () => {
 
   test("delete-all removes sessions and devices, keeps rule sets unless asked, keeps settings", () => {
     const repo = seeded([3, 2]);
-    repo.putRuleSet(PKG, JSON.stringify({ format: "ga4md.rules" }), null, NOW.toISOString());
+    repo.putRuleSet(PKG, JSON.stringify({ format: "nexus-mobile.rules" }), null, NOW.toISOString());
     const { dm, notes } = dataManager(repo);
     dm.saveRetentionSettings(settings({ maxSessions: 5 }));
     expect(dm.deleteAll({ includeRuleSets: false, includeLogs: false })).toMatchObject({ deletedSessions: 2, deletedRuleSets: 0 });

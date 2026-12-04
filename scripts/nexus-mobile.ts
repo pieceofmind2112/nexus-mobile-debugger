@@ -1,18 +1,22 @@
 /**
- * `bin/ga4md`: run Nexus Mobile from this source checkout on macOS.
+ * `bin/nexus-mobile`: run Nexus Mobile from this source checkout on macOS.
  *
- *   ga4md doctor [--json]            check Node, dependencies, the web build, adb, libimobiledevice, Xcode/devicectl, the port and the data dir
- *   ga4md start [--background] [--open] [--no-build]
- *   ga4md stop                       SIGTERM: captures stop and Android log tags are restored
- *   ga4md status
- *   ga4md open                       open the UI in the default browser
- *   ga4md logs [-n N] [-f] [--json]  the application log (<data dir>/logs/agent.log)
- *   ga4md login-item install|remove|status   optional: start the agent at login (a user LaunchAgent)
- *   ga4md uninstall [--yes] [--delete-data]  without --yes it only prints what it would remove
+ *   nexus-mobile doctor [--json]            check Node, dependencies, the web build, adb, libimobiledevice, Xcode/devicectl, the port and the data dir
+ *   nexus-mobile start [--background] [--open] [--no-build]
+ *   nexus-mobile stop                       SIGTERM: captures stop and Android log tags are restored
+ *   nexus-mobile status
+ *   nexus-mobile open                       open the UI in the default browser
+ *   nexus-mobile logs [-n N] [-f] [--json]  the application log (<data dir>/logs/agent.log)
+ *   nexus-mobile login-item install|remove|status   optional: start the agent at login (a user LaunchAgent)
+ *   nexus-mobile uninstall [--yes] [--delete-data]  without --yes it only prints what it would remove
  *
  * Nothing here needs sudo, changes xcode-select or system settings, or reaches
  * the network. The data directory is never deleted unless --delete-data is
  * given and the phrase is typed.
+ *
+ * Milestone 8 renamed the command, variables, data directory and login item.
+ * The old names still work for this release; each such place is marked
+ * legacy-ga4md and listed in docs/roadmap.md (Remove in M9).
  */
 import { execFile, spawn } from "node:child_process";
 import { accessSync, closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync, statSync, watchFile, writeFileSync } from "node:fs";
@@ -25,15 +29,20 @@ import { fileURLToPath } from "node:url";
 import { locateAdb } from "../packages/capture-agent/src/adb/adb.ts";
 import { IosCli } from "../packages/capture-agent/src/adapters/ios/tools.ts";
 import { SCHEMA_VERSION, schemaVersion } from "../packages/capture-agent/src/db/database.ts";
-import { dataPaths, defaultDataDir, prepareDataDir } from "../packages/capture-agent/src/runtime/data-dir.ts";
+import { adoptLegacyDataDir, dataPaths, prepareDataDir, type Adoption } from "../packages/capture-agent/src/runtime/data-dir.ts";
 import { pidAlive, readLock, type LockInfo } from "../packages/capture-agent/src/runtime/lock.ts";
-import { formatText, LOG_FILE } from "../packages/capture-agent/src/runtime/logger.ts";
+import { createLogger, formatText, LOG_FILE } from "../packages/capture-agent/src/runtime/logger.ts";
 import { portProblem } from "../packages/capture-agent/src/runtime/ports.ts";
+import { locateDataDir, type DataDirLocation } from "../packages/event-engine/src/data-dir.ts";
+import { envValue, legacyEnvNotice, legacyEnvUses, withCurrentEnvNames } from "../packages/event-engine/src/env.ts";
+import { isAgentHealthName } from "../packages/event-engine/src/protocol.ts";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const MIN_NODE_MAJOR = 25;
 export const DEFAULT_PORT = 4173;
-export const LOGIN_LABEL = "local.ga4md.agent";
+export const LOGIN_LABEL = "local.nexus-mobile.agent";
+// legacy-ga4md: the Milestone 7 login item. install replaces it; status, remove and uninstall handle it. Remove in M9.
+export const LEGACY_LOGIN_LABEL = "local.ga4md.agent";
 export const DELETE_DATA_PHRASE = "delete all local data";
 const AGENT_MAIN = join(ROOT, "packages", "capture-agent", "src", "main.ts");
 const WEB_DIST = join(ROOT, "apps", "web", "dist");
@@ -70,7 +79,7 @@ function onPath(name: string, env: NodeJS.ProcessEnv): string | null {
 }
 
 export function agentPort(env: NodeJS.ProcessEnv): number {
-  return Number(env.GA4MD_PORT ?? DEFAULT_PORT);
+  return Number(envValue(env, "PORT") ?? DEFAULT_PORT);
 }
 
 // ---------------------------------------------------------------------------
@@ -93,7 +102,7 @@ export interface DoctorOptions {
   env?: NodeJS.ProcessEnv;
   nodeVersion?: string;
   root?: string;
-  /** false: look for tools only in PATH and the GA4MD_* variables, not the usual Homebrew/SDK folders (tests). */
+  /** false: look for tools only in PATH and the NEXUS_MOBILE_* variables, not the usual Homebrew/SDK folders (tests). */
   toolFallbacks?: boolean;
 }
 
@@ -134,7 +143,7 @@ export async function doctor(opts: DoctorOptions = {}): Promise<Check[]> {
       : {
           id: "web_build", label: "Web UI build", status: "warn",
           detail: web.state === "missing" ? "not built" : web.state === "dirty" ? "the sources have uncommitted changes" : `built from ${web.built?.slice(0, 12) ?? "an unknown commit"}, checkout is at ${web.head?.slice(0, 12)}`,
-          neededFor: "the browser UI the agent serves", fix: "ga4md start builds it when needed, or run: pnpm build:web",
+          neededFor: "the browser UI the agent serves", fix: "nexus-mobile start builds it when needed, or run: pnpm build:web",
         },
   );
 
@@ -150,7 +159,7 @@ export async function doctor(opts: DoctorOptions = {}): Promise<Check[]> {
         : { id: "adb", label: "adb (Android)", status: "warn", detail: `${adb} did not run: ${(v.stderr || v.stdout).trim().slice(0, 200)}`, neededFor: "Android capture", fix: "brew reinstall --cask android-platform-tools" },
     );
   } else {
-    add({ id: "adb", label: "adb (Android)", status: "warn", detail: "not found on PATH, in GA4MD_ADB, Homebrew or the Android SDK", neededFor: "Android capture", fix: "brew install --cask android-platform-tools   (or set GA4MD_ADB to the adb binary)" });
+    add({ id: "adb", label: "adb (Android)", status: "warn", detail: "not found on PATH, in NEXUS_MOBILE_ADB, Homebrew or the Android SDK", neededFor: "Android capture", fix: "brew install --cask android-platform-tools   (or set NEXUS_MOBILE_ADB to the adb binary)" });
   }
 
   // iOS: libimobiledevice and devicectl
@@ -162,7 +171,7 @@ export async function doctor(opts: DoctorOptions = {}): Promise<Check[]> {
       ? { id: "libimobiledevice", label: "libimobiledevice (iOS)", status: "ok", detail: `${tools.idevicesyslog}${tools.version ? ` (${tools.version})` : ""}`, neededFor: "iOS capture: device list, trust, clock and the log stream" }
       : {
           id: "libimobiledevice", label: "libimobiledevice (iOS)", status: "warn", detail: `missing: ${missing.join(", ")}`, neededFor: "iOS capture: device list, trust, clock and the log stream",
-          fix: "brew install libimobiledevice   (or set GA4MD_IDEVICE_DIR to the folder that holds these tools)",
+          fix: "brew install libimobiledevice   (or set NEXUS_MOBILE_IDEVICE_DIR to the folder that holds these tools)",
         },
   );
   const dc = await ios.devicectlAvailability({ refresh: true });
@@ -171,23 +180,23 @@ export async function doctor(opts: DoctorOptions = {}): Promise<Check[]> {
       ? { id: "devicectl", label: "Xcode devicectl (iOS)", status: "ok", detail: `${dc.version}${dc.developerDir ? ` via DEVELOPER_DIR=${dc.developerDir}` : ""}`, neededFor: "iOS: Developer Mode, installed apps, which app a log line came from, relaunch with debug mode" }
       : {
           id: "devicectl", label: "Xcode devicectl (iOS)", status: "warn", detail: dc.explanation, neededFor: "iOS: Developer Mode, installed apps, which app a log line came from, relaunch with debug mode",
-          fix: "Install Xcode 15 or later from the App Store and open it once, or set GA4MD_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer. The agent never changes xcode-select.",
+          fix: "Install Xcode 15 or later from the App Store and open it once, or set NEXUS_MOBILE_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer. The agent never changes xcode-select.",
         },
   );
 
   // Port
   const port = agentPort(env);
-  const paths = dataPaths(defaultDataDir(env));
+  const paths = dataPaths(locateDataDir(env).dir);
   const lock = runningAgent(paths.lock);
   const badPort = portProblem(port);
   if (badPort) {
-    add({ id: "port", label: "Port", status: "fail", detail: `GA4MD_PORT=${env.GA4MD_PORT} ${badPort}`, neededFor: "the agent's loopback listener", fix: "unset GA4MD_PORT (4173), or set another port, e.g. GA4MD_PORT=4180" });
+    add({ id: "port", label: "Port", status: "fail", detail: `NEXUS_MOBILE_PORT=${envValue(env, "PORT")} ${badPort}`, neededFor: "the agent's loopback listener", fix: "unset NEXUS_MOBILE_PORT (4173), or set another port, e.g. NEXUS_MOBILE_PORT=4180" });
   } else if (lock && lock.port === port) {
     add({ id: "port", label: "Port", status: "ok", detail: `127.0.0.1:${port} is in use by this agent (pid ${lock.pid})`, neededFor: "the agent's loopback listener" });
   } else if (await portFree(port)) {
     add({ id: "port", label: "Port", status: "ok", detail: `127.0.0.1:${port} is free`, neededFor: "the agent's loopback listener" });
   } else {
-    add({ id: "port", label: "Port", status: "fail", detail: `127.0.0.1:${port} is in use by another program`, neededFor: "the agent's loopback listener", fix: `stop the other program (lsof -nP -iTCP:${port} -sTCP:LISTEN shows it), or start on another port: GA4MD_PORT=${nextPort(port)} ga4md start` });
+    add({ id: "port", label: "Port", status: "fail", detail: `127.0.0.1:${port} is in use by another program`, neededFor: "the agent's loopback listener", fix: `stop the other program (lsof -nP -iTCP:${port} -sTCP:LISTEN shows it), or start on another port: NEXUS_MOBILE_PORT=${nextPort(port)} nexus-mobile start` });
   }
 
   // Data dir
@@ -199,8 +208,8 @@ function dataDirCheck(dir: string): Check {
   const base = { id: "data_dir", label: "Data directory", neededFor: "sessions, the token, logs and backups" };
   if (!existsSync(dir)) return { ...base, status: "ok", detail: `${dir} (created 0700 on first start)` };
   const st = lstatSync(dir);
-  if (st.isSymbolicLink() || !st.isDirectory()) return { ...base, status: "fail", detail: `${dir} is ${st.isSymbolicLink() ? "a symbolic link" : "not a directory"}`, fix: "point GA4MD_DATA_DIR at a real directory you own" };
-  if (typeof process.getuid === "function" && st.uid !== process.getuid()) return { ...base, status: "fail", detail: `${dir} is owned by uid ${st.uid}`, fix: "use a directory you own (GA4MD_DATA_DIR)" };
+  if (st.isSymbolicLink() || !st.isDirectory()) return { ...base, status: "fail", detail: `${dir} is ${st.isSymbolicLink() ? "a symbolic link" : "not a directory"}`, fix: "point NEXUS_MOBILE_DATA_DIR at a real directory you own" };
+  if (typeof process.getuid === "function" && st.uid !== process.getuid()) return { ...base, status: "fail", detail: `${dir} is owned by uid ${st.uid}`, fix: "use a directory you own (NEXUS_MOBILE_DATA_DIR)" };
   const notes: string[] = [];
   const loose: string[] = [];
   if ((st.mode & 0o077) !== 0) loose.push(`${dir} is 0${(st.mode & 0o777).toString(8)}`);
@@ -209,12 +218,12 @@ function dataDirCheck(dir: string): Check {
     if ((statSync(db).mode & 0o077) !== 0) loose.push(`agent.sqlite is 0${(statSync(db).mode & 0o777).toString(8)}`);
     const v = readSchemaVersion(db);
     if (v === null) notes.push("schema version unreadable");
-    else if (v > SCHEMA_VERSION) return { ...base, status: "fail", detail: `${dir}: database schema v${v} is newer than this agent (v${SCHEMA_VERSION})`, fix: "update this checkout (git pull, then pnpm install --frozen-lockfile), or use another GA4MD_DATA_DIR" };
+    else if (v > SCHEMA_VERSION) return { ...base, status: "fail", detail: `${dir}: database schema v${v} is newer than this agent (v${SCHEMA_VERSION})`, fix: "update this checkout (git pull, then pnpm install --frozen-lockfile), or use another NEXUS_MOBILE_DATA_DIR" };
     else if (v < SCHEMA_VERSION) notes.push(`database schema v${v}; the next start backs it up to backups/ and migrates it to v${SCHEMA_VERSION}`);
     else notes.push(`database schema v${v}`);
   }
   if (loose.length) notes.push(`${loose.join(", ")}; the next start tightens these to 0700/0600`);
-  return { ...base, status: loose.length ? "warn" : "ok", detail: `${dir}${notes.length ? `: ${notes.join("; ")}` : ""}`, ...(loose.length ? { fix: "nothing to do by hand: ga4md start tightens them" } : {}) };
+  return { ...base, status: loose.length ? "warn" : "ok", detail: `${dir}${notes.length ? `: ${notes.join("; ")}` : ""}`, ...(loose.length ? { fix: "nothing to do by hand: nexus-mobile start tightens them" } : {}) };
 }
 
 /** Read-only look at the schema version; never creates or changes a file. */
@@ -310,12 +319,13 @@ async function isOurAgent(pid: number): Promise<boolean> {
   return r.code === 0 && r.stdout.includes("capture-agent/src/main.ts");
 }
 
-async function health(port: number): Promise<{ version: string; startedAt: string } | null> {
+/** The agent answering /api/health on this port: a Milestone 8 agent or (legacy-ga4md, remove in M9) a Milestone 7 one. */
+export async function health(port: number): Promise<{ name: string; version: string; startedAt: string } | null> {
   try {
     const r = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2_000) });
     if (!r.ok) return null;
     const j = (await r.json()) as { name?: string; version?: string; startedAt?: string };
-    return j.name === "ga4-mobile-debugger-agent" ? { version: String(j.version), startedAt: String(j.startedAt) } : null;
+    return isAgentHealthName(j.name) ? { name: String(j.name), version: String(j.version), startedAt: String(j.startedAt) } : null;
   } catch {
     return null;
   }
@@ -323,15 +333,16 @@ async function health(port: number): Promise<{ version: string; startedAt: strin
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function stopAgent(env: NodeJS.ProcessEnv, out: Out): Promise<boolean> {
-  const paths = dataPaths(defaultDataDir(env));
+export async function stopAgent(env: NodeJS.ProcessEnv, out: Out): Promise<boolean> {
+  const paths = dataPaths(locateDataDir(env).dir);
   const lock = runningAgent(paths.lock);
   if (!lock) {
     out("The agent is not running.");
     return true;
   }
-  if (!(await isOurAgent(lock.pid))) {
-    out(`The lock names pid ${lock.pid}, which is not a ga4md agent. Nothing was stopped; the next start replaces the stale lock.`);
+  // The agent's command line, or its answer on the lock's port (either agent name).
+  if (!(await isOurAgent(lock.pid)) && !(await health(lock.port))) {
+    out(`The lock names pid ${lock.pid}, which is not a Nexus Mobile agent. Nothing was stopped; the next start replaces the stale lock.`);
     return true;
   }
   out(`Stopping the agent (pid ${lock.pid}): captures stop and Android log tags are restored…`);
@@ -343,7 +354,7 @@ async function stopAgent(env: NodeJS.ProcessEnv, out: Out): Promise<boolean> {
     }
     await sleep(250);
   }
-  out(`The agent (pid ${lock.pid}) has not exited after 25 s. Its log says why: ga4md logs -n 40`);
+  out(`The agent (pid ${lock.pid}) has not exited after 25 s. Its log says why: nexus-mobile logs -n 40`);
   return false;
 }
 
@@ -363,7 +374,7 @@ export interface LoginItemSpec {
 
 /** The LaunchAgent: restarted after a crash (non-zero exit or signal), not after a clean stop. */
 export function loginItemPlist(spec: LoginItemSpec): string {
-  const envEntries = Object.entries({ PATH: LOGIN_PATH, GA4MD_LOG_CONSOLE: "off", ...spec.env })
+  const envEntries = Object.entries({ PATH: LOGIN_PATH, NEXUS_MOBILE_LOG_CONSOLE: "off", ...spec.env })
     .map(([k, v]) => `      <key>${xml(k)}</key><string>${xml(v)}</string>`)
     .join("\n");
   const log = join(spec.dataDir, "logs", "launchd.log");
@@ -402,37 +413,71 @@ export interface LoginDeps {
   launchctl: (args: string[]) => Promise<RunResult>;
 }
 const realLoginDeps = (): LoginDeps => ({ home: homedir(), uid: process.getuid?.() ?? 0, launchctl: (a) => run("/bin/launchctl", a) });
-export const plistPath = (home: string) => join(home, "Library", "LaunchAgents", `${LOGIN_LABEL}.plist`);
+export const plistPath = (home: string, label: string = LOGIN_LABEL) => join(home, "Library", "LaunchAgents", `${label}.plist`);
+// legacy-ga4md: the Milestone 7 plist. Remove in M9.
+export const legacyPlistPath = (home: string) => plistPath(home, LEGACY_LOGIN_LABEL);
 
+/**
+ * Writes and bootstraps the LaunchAgent. A Milestone 7 login item
+ * (LEGACY_LOGIN_LABEL) is replaced: booted out, its plist removed, then the
+ * new plist written and bootstrapped. Each step is reported.
+ */
 export async function loginItemInstall(spec: LoginItemSpec, deps: LoginDeps, out: Out): Promise<boolean> {
   const path = plistPath(deps.home);
   mkdirSync(join(deps.home, "Library", "LaunchAgents"), { recursive: true });
   mkdirSync(join(spec.dataDir, "logs"), { recursive: true, mode: 0o700 });
   const domain = `gui/${deps.uid}`;
+  // legacy-ga4md: replace the Milestone 7 login item. Remove in M9.
+  const legacy = legacyPlistPath(deps.home);
+  if (existsSync(legacy)) {
+    const b = await deps.launchctl(["bootout", `${domain}/${LEGACY_LOGIN_LABEL}`]);
+    out(b.code === 0 ? `Stopped the old login item ${LEGACY_LOGIN_LABEL} (launchctl bootout).` : `The old login item ${LEGACY_LOGIN_LABEL} was not loaded.`);
+    rmSync(legacy);
+    out(`Removed the old plist ${legacy}`);
+  }
   await deps.launchctl(["bootout", `${domain}/${LOGIN_LABEL}`]); // replace an older copy; "not loaded" is fine
   writeFileSync(path, loginItemPlist(spec), { mode: 0o644 });
+  out(`Wrote ${path}`);
   const r = await deps.launchctl(["bootstrap", domain, path]);
   if (r.code !== 0) {
     out(`launchctl bootstrap failed (${r.code}): ${(r.stderr || r.stdout).trim()}`);
-    out(`The file ${path} was written; remove it with: ga4md login-item remove`);
+    out(`The file ${path} was written; remove it with: nexus-mobile login-item remove`);
     return false;
   }
+  out(`Loaded ${LOGIN_LABEL} (launchctl bootstrap).`);
   out(`Installed ${path}`);
-  out(`The agent now starts at login and restarts after a crash (not after ga4md stop). Its console output goes to ${join(spec.dataDir, "logs", "launchd.log")}.`);
-  out("Remove it with: ga4md login-item remove");
+  out(`The agent now starts at login and restarts after a crash (not after nexus-mobile stop). Its console output goes to ${join(spec.dataDir, "logs", "launchd.log")}.`);
+  out("Remove it with: nexus-mobile login-item remove");
   return true;
 }
 
+/** Unloads and removes the login item, the Milestone 7 one included. */
 export async function loginItemRemove(deps: LoginDeps, out: Out): Promise<void> {
-  const path = plistPath(deps.home);
-  const r = await deps.launchctl(["bootout", `gui/${deps.uid}/${LOGIN_LABEL}`]);
-  if (r.code === 0) out("Unloaded the login item (the agent got SIGTERM: captures stopped, log tags restored).");
-  if (existsSync(path)) {
-    rmSync(path);
-    out(`Removed ${path}`);
-  } else {
-    out(`No login item at ${path}.`);
+  // legacy-ga4md: LEGACY_LOGIN_LABEL too. Remove in M9.
+  for (const label of [LOGIN_LABEL, LEGACY_LOGIN_LABEL]) {
+    const path = plistPath(deps.home, label);
+    const r = await deps.launchctl(["bootout", `gui/${deps.uid}/${label}`]);
+    if (r.code === 0) out(`Unloaded the login item ${label} (the agent got SIGTERM: captures stopped, log tags restored).`);
+    if (existsSync(path)) {
+      rmSync(path);
+      out(`Removed ${path}`);
+    } else if (label === LOGIN_LABEL) {
+      out(`No login item at ${path}.`);
+    }
   }
+}
+
+/** One line per installed login item, for status and login-item status. */
+export async function loginItemState(deps: LoginDeps): Promise<string[]> {
+  const lines: string[] = [];
+  // legacy-ga4md: LEGACY_LOGIN_LABEL too. Remove in M9.
+  for (const label of [LOGIN_LABEL, LEGACY_LOGIN_LABEL]) {
+    const path = plistPath(deps.home, label);
+    if (!existsSync(path)) continue;
+    const r = await deps.launchctl(["print", `gui/${deps.uid}/${label}`]);
+    lines.push(`${path} (${r.code === 0 ? "loaded" : "not loaded"})${label === LEGACY_LOGIN_LABEL ? "; this is the Milestone 7 login item: replace it with nexus-mobile login-item install" : ""}`);
+  }
+  return lines;
 }
 
 // ---------------------------------------------------------------------------
@@ -444,19 +489,28 @@ export interface UninstallPlan {
   keep: Array<{ path: string; what: string; how: string }>;
 }
 
-export function uninstallPlan(opts: { root: string; dataDir: string; home: string; deleteData: boolean }): UninstallPlan {
+/**
+ * `dataDirs`: the data directory in use, then (legacy-ga4md, remove in M9) a
+ * Milestone 7 directory left next to it. --delete-data removes every one
+ * listed, and the plan names each.
+ */
+export function uninstallPlan(opts: { root: string; dataDirs: string[]; home: string; deleteData: boolean }): UninstallPlan {
   const remove: UninstallPlan["remove"] = [];
   const keep: UninstallPlan["keep"] = [];
   const plist = plistPath(opts.home);
   if (existsSync(plist)) remove.push({ path: plist, what: "the login item (LaunchAgent); it is unloaded first" });
+  // legacy-ga4md: the Milestone 7 login item. Remove in M9.
+  if (existsSync(legacyPlistPath(opts.home))) remove.push({ path: legacyPlistPath(opts.home), what: "the Milestone 7 login item (LaunchAgent); it is unloaded first" });
   const dist = join(opts.root, "apps", "web", "dist");
   if (existsSync(dist)) remove.push({ path: dist, what: "the built web UI" });
   for (const nm of [join(opts.root, "node_modules"), ...["apps/web", "packages/event-engine", "packages/capture-agent"].map((p) => join(opts.root, p, "node_modules"))]) {
     if (existsSync(nm)) remove.push({ path: nm, what: "dependencies installed by pnpm install" });
   }
-  if (existsSync(opts.dataDir)) {
-    if (opts.deleteData) remove.push({ path: opts.dataDir, what: "the data directory: every session, rule set, setting, log and backup" });
-    else keep.push({ path: opts.dataDir, what: "the data directory (sessions, rule sets, settings, logs, backups)", how: "ga4md uninstall --yes --delete-data" });
+  for (const [i, dir] of opts.dataDirs.entries()) {
+    if (!existsSync(dir)) continue;
+    const which = i === 0 ? "the data directory" : "the Milestone 7 data directory (not in use)";
+    if (opts.deleteData) remove.push({ path: dir, what: `${which}: every session, rule set, setting, log and backup` });
+    else keep.push({ path: dir, what: `${which} (sessions, rule sets, settings, logs, backups)`, how: "nexus-mobile uninstall --yes --delete-data" });
   }
   keep.push({ path: opts.root, what: "this source checkout", how: `rm -rf "${opts.root}"` });
   keep.push({ path: "(Homebrew)", what: "adb and libimobiledevice, if you installed them for this tool", how: "brew uninstall --cask android-platform-tools; brew uninstall libimobiledevice" });
@@ -492,27 +546,97 @@ function textLine(l: string): string {
 // main
 // ---------------------------------------------------------------------------
 
-const HELP = `ga4md: Nexus Mobile (run from this checkout)
+const HELP = `nexus-mobile: Nexus Mobile (run from this checkout)
 
-  ga4md doctor [--json]                 check what the agent needs, with the exact fix for each problem
-  ga4md start [--background] [--open] [--no-build]
-                                        start the agent on 127.0.0.1 (foreground by default; Ctrl-C stops it cleanly)
-  ga4md stop                            stop a running agent (captures stop, Android log tags are restored)
-  ga4md status                          is it running, where are its files
-  ga4md open                            open the UI in your browser
-  ga4md logs [-n N] [-f] [--json]       show the application log
-  ga4md login-item install|remove|status
-                                        optional: start the agent at login (~/Library/LaunchAgents/${LOGIN_LABEL}.plist)
-  ga4md uninstall [--yes] [--delete-data]
-                                        without --yes, only prints what it would remove; keeps your data unless --delete-data
+  nexus-mobile doctor [--json]                 check what the agent needs, with the exact fix for each problem
+  nexus-mobile start [--background] [--open] [--no-build]
+                                               start the agent on 127.0.0.1 (foreground by default; Ctrl-C stops it cleanly)
+  nexus-mobile stop                            stop a running agent (captures stop, Android log tags are restored)
+  nexus-mobile status                          is it running, where are its files
+  nexus-mobile open                            open the UI in your browser
+  nexus-mobile logs [-n N] [-f] [--json]       show the application log
+  nexus-mobile login-item install|remove|status
+                                               optional: start the agent at login (~/Library/LaunchAgents/${LOGIN_LABEL}.plist)
+  nexus-mobile uninstall [--yes] [--delete-data]
+                                               without --yes, only prints what it would remove; keeps your data unless --delete-data
 
-Environment: GA4MD_DATA_DIR, GA4MD_PORT, GA4MD_LOG_LEVEL, GA4MD_ADB, GA4MD_IDEVICE_DIR, GA4MD_DEVELOPER_DIR (see README).`;
+Environment: NEXUS_MOBILE_DATA_DIR, NEXUS_MOBILE_PORT, NEXUS_MOBILE_LOG_LEVEL, NEXUS_MOBILE_ADB, NEXUS_MOBILE_IDEVICE_DIR, NEXUS_MOBILE_DEVELOPER_DIR (see README).`;
 
-export async function main(argv: string[], out: Out = (s) => process.stdout.write(s + "\n")): Promise<number> {
+// ---------------------------------------------------------------------------
+// data directory (Milestone 8)
+// ---------------------------------------------------------------------------
+
+/**
+ * legacy-ga4md (remove in M9): what status says about the Milestone 7 data
+ * directory: still in use (and when it moves), or left over next to the new one.
+ */
+export function dataDirNotes(loc: DataDirLocation): string[] {
+  if (loc.source === "legacy_default") {
+    const holder = runningAgent(join(loc.legacyDir, "agent.lock"));
+    return holder
+      ? [`            This is the Milestone 7 location. The running agent (pid ${holder.pid}) uses it; the first start after it stops moves it to ${loc.target}.`]
+      : [
+          `            This is the Milestone 7 location; the next agent start moves it to ${loc.target}.`,
+          "            If a start already skipped the move, the log says why: nexus-mobile logs | grep data_dir.adopt_skipped",
+        ];
+  }
+  if (loc.source === "default" && loc.legacyLeftOver) {
+    const holder = runningAgent(join(loc.legacyDir, "agent.lock"));
+    return [
+      `Old data dir: ${loc.legacyDir} is still there and is not used (it was left alone; remove it yourself when you no longer need it).`,
+      ...(holder ? [`            A Milestone 7 agent (pid ${holder.pid}) is running on it. Stop it with: NEXUS_MOBILE_DATA_DIR="${loc.legacyDir}" nexus-mobile stop`] : []),
+    ];
+  }
+  return [];
+}
+
+/**
+ * Adopts the Milestone 7 directory before the launcher creates anything in a
+ * data dir (start --background, login-item install). Reported on the terminal
+ * and in the application log, as the agent does when it adopts it itself.
+ */
+export function adoptForLauncher(loc: DataDirLocation, out: Out, deps: { rename?: (from: string, to: string) => void } = {}): string {
+  const { dir, adoption } = adoptLegacyDataDir(loc, deps);
+  if (!adoption) return dir;
+  out(adoptionLine(adoption));
+  const log = createLogger({ dir: join(dir, "logs"), console: "off" });
+  if (adoption.outcome === "adopted") log.info("data_dir.adopted", { from: adoption.from, to: adoption.to });
+  else log.warn("data_dir.adopt_skipped", { from: adoption.from, to: adoption.to, reason: adoption.reason, detail: adoption.detail });
+  return dir;
+}
+
+// legacy-ga4md: the launcher's report of an adoption. Remove in M9.
+export function adoptionLine(a: Adoption): string {
+  return a.outcome === "adopted"
+    ? `Moved the data directory ${a.from} to ${a.to} (data_dir.adopted).`
+    : `Kept using ${a.from} for now: it was not moved to ${a.to} (data_dir.adopt_skipped: ${a.reason}; ${a.detail}).`;
+}
+
+// ---------------------------------------------------------------------------
+// main
+// ---------------------------------------------------------------------------
+
+export interface MainOptions {
+  env?: NodeJS.ProcessEnv;
+  /** Where the old-variable notice goes (stderr). */
+  err?: Out;
+  home?: string;
+  loginDeps?: LoginDeps;
+}
+
+export async function main(argv: string[], out: Out = (s) => process.stdout.write(s + "\n"), opts: MainOptions = {}): Promise<number> {
   const [cmd, ...rest] = argv;
-  const env = process.env;
+  const env = opts.env ?? process.env;
+  const home = opts.home ?? homedir();
+  const loginDeps = () => opts.loginDeps ?? realLoginDeps();
   const flag = (f: string) => rest.includes(f);
-  const paths = dataPaths(defaultDataDir(env));
+  // legacy-ga4md: say once which old variable names are in use. Remove in M9.
+  const notice = legacyEnvNotice(legacyEnvUses(env));
+  if (notice) (opts.err ?? ((s: string) => process.stderr.write(s + "\n")))(`note: ${notice}`);
+  // Children (the agent) and the login item get every variable under its new name.
+  const childEnv = withCurrentEnvNames(env);
+  const loc = locateDataDir(env, home);
+  let paths = dataPaths(loc.dir);
   const port = agentPort(env);
   const url = `http://127.0.0.1:${port}/`;
 
@@ -533,23 +657,24 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
       for (const c of checks.filter((x) => x.status === "warn" && x.id !== "web_build")) out(`note: ${c.label}: ${c.detail} (needed for ${c.neededFor}). Fix: ${c.fix}`);
       const lock = runningAgent(paths.lock);
       if (lock) {
-        out(`Already running (pid ${lock.pid}) at http://127.0.0.1:${lock.port}/`);
+        const h = await health(lock.port);
+        out(`Already running (pid ${lock.pid}) at http://127.0.0.1:${lock.port}/${h ? `, version ${h.version}` : ""}`);
         return 0;
       }
       if (!flag("--no-build")) {
         const web = await webBuildState();
         if (web.state !== "current" && !(await buildWeb(out))) {
-          out("The web UI build failed. The agent can still start (the UI page will say it is not built): ga4md start --no-build");
+          out("The web UI build failed. The agent can still start (the UI page will say it is not built): nexus-mobile start --no-build");
           return 1;
         }
       }
-      const childEnv = { ...env };
       if (flag("--background")) {
+        paths = dataPaths(adoptForLauncher(loc, out));
         prepareDataDir(paths.dir);
         mkdirSync(paths.logs, { recursive: true, mode: 0o700 });
         const consoleLog = join(paths.logs, "console.log");
         const fd = openSync(consoleLog, "a", 0o600);
-        const child = spawn(process.execPath, [AGENT_MAIN], { cwd: ROOT, env: { ...childEnv, GA4MD_LOG_CONSOLE: "off" }, detached: true, stdio: ["ignore", fd, fd] });
+        const child = spawn(process.execPath, [AGENT_MAIN], { cwd: ROOT, env: { ...childEnv, NEXUS_MOBILE_LOG_CONSOLE: "off" }, detached: true, stdio: ["ignore", fd, fd] });
         closeSync(fd);
         let exited: number | null = null;
         child.on("exit", (c) => (exited = c ?? 1));
@@ -557,7 +682,7 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
         for (let i = 0; i < 60 && exited === null; i++) {
           if (await health(port)) {
             out(`Started in the background (pid ${child.pid}): ${url}`);
-            out(`Stop it with: ga4md stop    Log: ga4md logs -f`);
+            out(`Stop it with: nexus-mobile stop    Log: nexus-mobile logs -f`);
             if (flag("--open")) await run("/usr/bin/open", [url]);
             return 0;
           }
@@ -567,6 +692,7 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
         out(readFileSync(consoleLog, "utf8").split("\n").slice(-15).join("\n"));
         return 1;
       }
+      // Foreground: the agent adopts the Milestone 7 directory itself and logs it.
       const child = spawn(process.execPath, [AGENT_MAIN], { cwd: ROOT, env: childEnv, stdio: "inherit" });
       // The terminal's Ctrl-C reaches the agent directly (same process group); wait for its cleanup.
       for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(sig, () => child.kill(sig));
@@ -589,15 +715,18 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
       const h = lock ? await health(lock.port) : null;
       out(lock ? `Running: pid ${lock.pid}, http://127.0.0.1:${lock.port}/, since ${lock.startedAt}${h ? `, version ${h.version}` : " (not answering on /api/health)"}` : "Not running.");
       out(`Data dir:   ${paths.dir}`);
+      for (const l of dataDirNotes(loc)) out(l);
       out(`Log:        ${join(paths.logs, LOG_FILE)}`);
-      out(`Login item: ${existsSync(plistPath(homedir())) ? plistPath(homedir()) : "not installed"}`);
+      const items = await loginItemState(loginDeps());
+      if (!items.length) out("Login item: not installed");
+      for (const [i, l] of items.entries()) out(`${i === 0 ? "Login item:" : "           "} ${l}`);
       return lock ? 0 : 3;
     }
 
     case "open": {
       const lock = runningAgent(paths.lock);
       if (!lock) {
-        out("The agent is not running. Start it with: ga4md start --open");
+        out("The agent is not running. Start it with: nexus-mobile start --open");
         return 1;
       }
       await run("/usr/bin/open", [`http://127.0.0.1:${lock.port}/`]);
@@ -626,11 +755,11 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
     }
 
     case "login-item": {
-      const deps = realLoginDeps();
+      const deps = loginDeps();
       const sub = rest[0];
       if (sub === "status") {
-        const r = await deps.launchctl(["print", `gui/${deps.uid}/${LOGIN_LABEL}`]);
-        out(existsSync(plistPath(deps.home)) ? `Installed: ${plistPath(deps.home)} (${r.code === 0 ? "loaded" : "not loaded"})` : "Not installed.");
+        const items = await loginItemState(deps);
+        out(items.length ? items.map((l) => `Installed: ${l}`).join("\n") : "Not installed.");
         return 0;
       }
       if (sub === "remove") {
@@ -639,33 +768,47 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
       }
       if (sub === "install") {
         if (runningAgent(paths.lock)) {
-          out("An agent is already running for this data dir. Stop it first (ga4md stop), then install the login item.");
+          out("An agent is already running for this data dir. Stop it first (nexus-mobile stop), then install the login item.");
           return 1;
         }
         if ((await webBuildState()).state !== "current" && !(await buildWeb(out))) return 1;
+        // Before the plist names <data dir>/logs: a Milestone 7 directory moves first.
+        paths = dataPaths(adoptForLauncher(loc, out));
         const node = onPath("node", env) ?? process.execPath;
         const keep: Record<string, string> = {};
-        for (const k of ["GA4MD_DATA_DIR", "GA4MD_PORT", "GA4MD_LOG_LEVEL", "GA4MD_ADB", "GA4MD_IDEVICE_DIR", "GA4MD_DEVELOPER_DIR"]) if (env[k]) keep[k] = env[k]!;
+        for (const name of ["DATA_DIR", "PORT", "LOG_LEVEL", "ADB", "IDEVICE_DIR", "DEVELOPER_DIR"]) {
+          const k = `NEXUS_MOBILE_${name}`;
+          if (childEnv[k]) keep[k] = childEnv[k];
+        }
         return (await loginItemInstall({ node, agentMain: AGENT_MAIN, workingDir: ROOT, dataDir: paths.dir, env: keep }, deps, out)) ? 0 : 1;
       }
-      out("usage: ga4md login-item install|remove|status");
+      out("usage: nexus-mobile login-item install|remove|status");
       return 2;
     }
 
     case "uninstall": {
       const deleteData = flag("--delete-data");
-      const plan = uninstallPlan({ root: ROOT, dataDir: paths.dir, home: homedir(), deleteData });
+      // legacy-ga4md: a Milestone 7 data directory left next to the new one is listed too. Remove in M9.
+      const dataDirs = [paths.dir, ...(loc.source === "default" && loc.legacyLeftOver ? [loc.legacyDir] : [])].filter((d) => existsSync(d));
+      const plan = uninstallPlan({ root: ROOT, dataDirs, home, deleteData });
       out(formatUninstallPlan(plan));
       if (!flag("--yes")) {
-        out("\nNothing was removed. To do this: ga4md uninstall --yes" + (deleteData ? " --delete-data" : ""));
+        out("\nNothing was removed. To do this: nexus-mobile uninstall --yes" + (deleteData ? " --delete-data" : ""));
         return 0;
       }
-      if (deleteData && existsSync(paths.dir)) {
+      if (deleteData && dataDirs.length) {
+        for (const d of dataDirs.slice(1)) {
+          const holder = runningAgent(join(d, "agent.lock"));
+          if (holder) {
+            out(`An agent (pid ${holder.pid}) is running on ${d}. Stop it first: NEXUS_MOBILE_DATA_DIR="${d}" nexus-mobile stop. Nothing was removed.`);
+            return 1;
+          }
+        }
         const ci = rest.indexOf("--confirm");
         let phrase = ci >= 0 ? rest[ci + 1] ?? "" : "";
         if (!phrase && process.stdin.isTTY) {
           const rl = createInterface({ input: process.stdin, output: process.stdout });
-          phrase = await rl.question(`\nType "${DELETE_DATA_PHRASE}" to delete ${paths.dir}: `);
+          phrase = await rl.question(`\nType "${DELETE_DATA_PHRASE}" to delete ${dataDirs.join(" and ")}: `);
           rl.close();
         }
         if (phrase.trim().toLowerCase() !== DELETE_DATA_PHRASE) {
@@ -674,9 +817,12 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
         }
       }
       if (!(await stopAgent(env, out))) return 1;
+      let loginItemsRemoved = false;
       for (const r of plan.remove) {
-        if (r.path === plistPath(homedir())) await loginItemRemove(realLoginDeps(), out);
-        else {
+        if (r.path === plistPath(home) || r.path === legacyPlistPath(home)) {
+          if (!loginItemsRemoved) await loginItemRemove(loginDeps(), out);
+          loginItemsRemoved = true;
+        } else {
           rmSync(r.path, { recursive: true, force: true });
           out(`Removed ${r.path}`);
         }

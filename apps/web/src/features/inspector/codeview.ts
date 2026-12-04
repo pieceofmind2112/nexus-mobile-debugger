@@ -4,7 +4,7 @@
  * where an existing finding names a parameter. Nothing here infers a type or
  * changes a value; the text is the stored JSON.
  */
-import type { QaResult } from "@ga4md/event-engine/protocol";
+import type { QaResult } from "@nexus-mobile/event-engine/protocol";
 
 export interface CodeLine {
   /** 1-based line number. */

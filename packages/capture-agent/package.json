@@ -1,5 +1,5 @@
 {
-  "name": "@ga4md/capture-agent",
+  "name": "@nexus-mobile/capture-agent",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
   "dependencies": {
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
-    "@ga4md/event-engine": "workspace:*",
+    "@nexus-mobile/event-engine": "workspace:*",
     "fastify": "^5.12.8",
     "zod": "^4.6.7"
   }

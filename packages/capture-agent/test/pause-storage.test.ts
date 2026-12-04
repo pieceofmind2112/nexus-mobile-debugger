@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ACTIVE_SESSION_STATUSES, checkSessionExport } from "@ga4md/event-engine";
+import { ACTIVE_SESSION_STATUSES, checkSessionExport } from "@nexus-mobile/event-engine";
 import { MIGRATIONS, openDatabase, schemaVersion } from "../src/db/database.ts";
 import { ACTIVE_STATUSES, Repository } from "../src/db/repository.ts";
 import { exportSession, importSession } from "../src/services/session-transfer.ts";
@@ -50,7 +50,7 @@ describe("migration 7: capture_pauses", () => {
   });
 
   test("a v6 database migrates to v7 with its sessions intact", () => {
-    const dir = mkdtempSync(join(tmpdir(), "ga4md-m7-mig-"));
+    const dir = mkdtempSync(join(tmpdir(), "nexus-mobile-m7-mig-"));
     const path = join(dir, "agent.sqlite");
     // Build a v6 file by applying migrations 1-6 only.
     const raw = new DatabaseSync(path);

@@ -4,7 +4,7 @@
  * the Event Inspector beside it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { NormalizedEvent, QaResult, RejectedEvent, SessionDetail, SessionDiagnostic } from "@ga4md/event-engine/protocol";
+import type { NormalizedEvent, QaResult, RejectedEvent, SessionDetail, SessionDiagnostic } from "@nexus-mobile/event-engine/protocol";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { SplitView } from "../../components/SplitView.tsx";

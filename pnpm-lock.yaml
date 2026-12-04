@@ -181,7 +181,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@ga4md/event-engine':
+      '@nexus-mobile/event-engine':
         specifier: workspace:*
         version: link:../../packages/event-engine
       react:
@@ -218,7 +218,7 @@ importers:
       '@fastify/websocket':
         specifier: ^11.3.8
         version: 11.3.8
-      '@ga4md/event-engine':
+      '@nexus-mobile/event-engine':
         specifier: workspace:*
         version: link:../event-engine
       fastify:

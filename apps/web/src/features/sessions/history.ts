@@ -1,5 +1,5 @@
 /** Session history helpers. Pure. */
-import { ACTIVE_SESSION_STATUSES, checkSessionExport, type CaptureStatus, type SessionSummary } from "@ga4md/event-engine/protocol";
+import { ACTIVE_SESSION_STATUSES, checkSessionExport, type CaptureStatus, type SessionSummary } from "@nexus-mobile/event-engine/protocol";
 
 /** The agent's body limit for imports. */
 export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;

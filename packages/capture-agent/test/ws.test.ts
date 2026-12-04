@@ -19,7 +19,7 @@ import {
   WS_PATH,
   type AgentMessage,
   type AgentNotification,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 import { openDatabase } from "../src/db/database.ts";
 import { Repository } from "../src/db/repository.ts";
 import { buildServer } from "../src/server/app.ts";
@@ -91,7 +91,7 @@ function connect(port: number, opts: { protocols?: string[]; headers?: Record<st
   });
 }
 
-const browserProtocols = (token: string) => ["ga4md.v1", `ga4md.token.${token}`];
+const browserProtocols = (token: string) => ["nexus-mobile.v1", `nexus-mobile.token.${token}`];
 
 describe("WebSocket", () => {
   let port = 0;
@@ -134,7 +134,7 @@ describe("WebSocket", () => {
 
   test("the upgrade is refused without a valid token, from a foreign origin, or to another host", async () => {
     const proto = (t: string) => ({ "sec-websocket-protocol": browserProtocols(t).join(", ") });
-    expect(await upgradeStatus(port, { origin: UI_ORIGIN, "sec-websocket-protocol": "ga4md.v1" })).toBe(401);
+    expect(await upgradeStatus(port, { origin: UI_ORIGIN, "sec-websocket-protocol": "nexus-mobile.v1" })).toBe(401);
     expect(await upgradeStatus(port, { origin: UI_ORIGIN, ...proto("wrong") })).toBe(401);
     expect(await upgradeStatus(port, { origin: UI_ORIGIN, ...proto(`${TOKEN}x`) })).toBe(401);
     expect(await upgradeStatus(port, { origin: "https://evil.example", ...proto(TOKEN) })).toBe(403);
@@ -149,7 +149,7 @@ describe("WebSocket", () => {
 
   test("a browser handshake gets hello first and the agent echoes only the protocol name, never the token", async () => {
     const c = await connect(port, { protocols: browserProtocols(TOKEN), headers: { origin: UI_ORIGIN } });
-    expect(c.ws.protocol).toBe("ga4md.v1");
+    expect(c.ws.protocol).toBe("nexus-mobile.v1");
     await waitFor(() => c.messages.length >= 1, 2000, "hello");
     expect(c.messages[0]).toMatchObject({ v: 1, seq: 0, type: "hello", payload: { protocolVersion: 1, agentVersion: "0.1.0" } });
     c.ws.close();
@@ -286,9 +286,9 @@ describe("SessionIngest notifications", () => {
 });
 
 describe("serving the built UI", () => {
-  const dist = mkdtempSync(join(tmpdir(), "ga4md-web-"));
+  const dist = mkdtempSync(join(tmpdir(), "nexus-mobile-web-"));
   mkdirSync(join(dist, "assets"));
-  writeFileSync(join(dist, "index.html"), '<!doctype html><head><meta name="ga4md-agent-token" content="" /></head><script type="module" src="/assets/app.js"></script>');
+  writeFileSync(join(dist, "index.html"), '<!doctype html><head><meta name="nexus-mobile-agent-token" content="" /></head><script type="module" src="/assets/app.js"></script>');
   writeFileSync(join(dist, "assets", "app.js"), "console.log(1)");
   const repo = new Repository(openDatabase(":memory:"));
   const adb = new FakeAdb();
@@ -304,7 +304,7 @@ describe("serving the built UI", () => {
   test("index.html carries the token, cannot be cached or framed, and has a strict CSP", async () => {
     const r = await app.inject({ method: "GET", url: "/", headers: { host } });
     expect(r.statusCode).toBe(200);
-    expect(r.body).toContain(`<meta name="ga4md-agent-token" content="${TOKEN}" />`);
+    expect(r.body).toContain(`<meta name="nexus-mobile-agent-token" content="${TOKEN}" />`);
     expect(r.headers["cache-control"]).toBe("no-store");
     expect(r.headers["x-frame-options"]).toBe("DENY");
     expect(String(r.headers["content-security-policy"])).toContain("frame-ancestors 'none'");
@@ -326,5 +326,57 @@ describe("serving the built UI", () => {
     expect(r.statusCode).toBe(503);
     expect(r.body).toContain("pnpm dev");
     expect(r.body).not.toContain(TOKEN);
+  });
+});
+
+// Milestone 8: the M7 pair (ga4md.v1 + ga4md.token.<t>) is still accepted (legacy-ga4md shim, remove in M9).
+describe("WebSocket subprotocols: new and Milestone 7 pairs", () => {
+  let port = 0;
+  const adb = new FakeAdb();
+  const repo = new Repository(openDatabase(":memory:"));
+  const bus = new AgentBus();
+  const manager = new CaptureManager({ makeAdb: () => adb, findAdb: () => "/fake/adb", repo, timing: { killGraceMs: 500 }, notify: bus.publish });
+  let app: ReturnType<typeof buildServer>;
+  const offer = (...p: string[]) => ({ origin: UI_ORIGIN, "sec-websocket-protocol": p.join(", ") });
+
+  beforeAll(async () => {
+    port = await freePort();
+    app = buildServer({ manager, repo, bus, makeAdb: () => adb, findAdb: () => "/fake/adb", token: TOKEN, host: "127.0.0.1", port, extraOrigins: [UI_ORIGIN] });
+    await app.listen({ host: "127.0.0.1", port });
+  });
+  afterAll(async () => {
+    await manager.stopAll("test");
+    await app.close();
+  });
+
+  test.each([
+    ["new", "nexus-mobile.v1", "nexus-mobile.token."],
+    ["Milestone 7", "ga4md.v1", "ga4md.token."],
+  ])("the %s pair: accepted with the right token, the protocol name echoed; refused with a wrong one", async (_label, name, prefix) => {
+    expect(await upgradeStatus(port, offer(name, `${prefix}${TOKEN}`))).toBe(101);
+    expect(await upgradeStatus(port, offer(name, `${prefix}wrong`))).toBe(401);
+    expect(await upgradeStatus(port, offer(name, `${prefix}${TOKEN}x`))).toBe(401);
+    expect(await upgradeStatus(port, offer(name))).toBe(401);
+    const c = await connect(port, { protocols: [name, `${prefix}${TOKEN}`], headers: { origin: UI_ORIGIN } });
+    expect(c.ws.protocol).toBe(name);
+    await waitFor(() => c.messages.length >= 1, 2000, "hello");
+    expect(c.messages[0]).toMatchObject({ v: 1, type: "hello" });
+    c.ws.close();
+  });
+
+  test("a name from one pair with the token of the other is refused", async () => {
+    expect(await upgradeStatus(port, offer("nexus-mobile.v1", `ga4md.token.${TOKEN}`))).toBe(401);
+    expect(await upgradeStatus(port, offer("ga4md.v1", `nexus-mobile.token.${TOKEN}`))).toBe(401);
+  });
+
+  test("both pairs offered: the new one is answered", async () => {
+    const c = await connect(port, { protocols: ["ga4md.v1", `ga4md.token.${TOKEN}`, "nexus-mobile.v1", `nexus-mobile.token.${TOKEN}`], headers: { origin: UI_ORIGIN } });
+    expect(c.ws.protocol).toBe("nexus-mobile.v1");
+    c.ws.close();
+  });
+
+  test("/api/health answers with the new agent name", async () => {
+    const h = (await (await fetch(`http://127.0.0.1:${port}/api/health`)).json()) as { name: string };
+    expect(h.name).toBe("nexus-mobile-agent");
   });
 });

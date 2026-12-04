@@ -9,6 +9,8 @@ import {
   evaluateEvents,
   groupByEvent,
   QA_CHECK_LABELS,
+  isRulesFormat,
+  isSessionExportFormat,
   RULES_FORMAT,
   TEXT_FORMAT_LABELS,
   type EventRule,
@@ -17,7 +19,7 @@ import {
   type QaStatus,
   type RuleSet,
   type RuleSetCheck,
-} from "@ga4md/event-engine/protocol";
+} from "@nexus-mobile/event-engine/protocol";
 
 // --- findings ------------------------------------------------------------------
 
@@ -139,7 +141,7 @@ export function expectedText(r: QaResult, max = 200): string | null {
 // --- rule sets: editing, files, starters ---------------------------------------------
 
 export const formatRules = (rs: RuleSet) => `${JSON.stringify(rs, null, 2)}\n`;
-export const rulesFileName = (app: string) => `ga4md-rules-${app.replace(/[^A-Za-z0-9._-]/g, "_")}.json`;
+export const rulesFileName = (app: string) => `nexus-mobile-rules-${app.replace(/[^A-Za-z0-9._-]/g, "_")}.json`;
 
 export type RulesTextCheck = RuleSetCheck | { ok: false; code: "not_json"; issues: string[] };
 
@@ -157,7 +159,7 @@ export function checkRulesText(text: string, app: string): RulesTextCheck {
 }
 
 /**
- * Rules from a file the user picked: a `ga4md.rules` file, or a session
+ * Rules from a file the user picked: a `nexus-mobile.rules` file, or a session
  * export (formatVersion 2) whose `qa.ruleSet` is taken. The rules are only
  * loaded into the editor; nothing is saved until the user saves.
  */
@@ -169,13 +171,13 @@ export function rulesFromFile(text: string): { ok: true; ruleSet: RuleSet; sourc
     return { ok: false, issues: [`not valid JSON: ${e instanceof Error ? e.message : String(e)}`] };
   }
   const head = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
-  if (head.format === "ga4md.session") {
+  if (isSessionExportFormat(head.format)) {
     const qa = head.qa as Record<string, unknown> | undefined;
     if (!qa || typeof qa !== "object") return { ok: false, issues: ["this session export has no qa section (it was exported before QA rules existed, formatVersion 1)"] };
     const c = checkRuleSet(qa.ruleSet);
     return c.ok ? { ok: true, ruleSet: c.value, source: `the rules a session export was made with (${String(qa.computedAt ?? "unknown time")})` } : { ok: false, issues: c.issues };
   }
-  if (head.format !== RULES_FORMAT) return { ok: false, issues: [`format is ${JSON.stringify(head.format)}: expected a ${RULES_FORMAT} file or a session export`] };
+  if (!isRulesFormat(head.format)) return { ok: false, issues: [`format is ${JSON.stringify(head.format)}: expected a ${RULES_FORMAT} file or a session export`] };
   const c = checkRuleSet(data);
   return c.ok ? { ok: true, ruleSet: c.value, source: "a rules file" } : { ok: false, issues: c.issues };
 }

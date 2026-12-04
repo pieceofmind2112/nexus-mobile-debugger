@@ -1,4 +1,4 @@
-import type { NormalizedEvent } from "@ga4md/event-engine/protocol";
+import type { NormalizedEvent } from "@nexus-mobile/event-engine/protocol";
 
 /**
  * Device clock time, as the device logged it (not converted to this

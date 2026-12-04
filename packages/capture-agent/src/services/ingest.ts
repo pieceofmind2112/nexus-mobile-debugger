@@ -23,7 +23,7 @@ import {
   type IngestCounts,
   type NormalizedEvent,
   type ParserOutput,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 import { newId, type Repository } from "../db/repository.ts";
 import { IngestCore } from "./ingest-core.ts";
 

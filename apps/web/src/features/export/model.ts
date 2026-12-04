@@ -14,7 +14,7 @@ import {
   type RedactionRule,
   type RedactionSample,
   type SessionExport,
-} from "@ga4md/event-engine/protocol";
+} from "@nexus-mobile/event-engine/protocol";
 import { eventsToCsv } from "./csv.ts";
 import { fileSafe } from "./download.ts";
 
@@ -72,7 +72,7 @@ export function exportFile(d: ExportData, red: RedactionView | null): { name: st
   if (d.kind === "csv") {
     const events = red ? (red.value as NormalizedEvent[]) : d.events;
     return {
-      name: `ga4md-events-${fileSafe(d.sessionId)}${d.filtered ? "-filtered" : ""}${suffix}.csv`,
+      name: `nexus-mobile-events-${fileSafe(d.sessionId)}${d.filtered ? "-filtered" : ""}${suffix}.csv`,
       text: eventsToCsv(events, { redactionRules: red?.rules ?? null }),
       mime: "text/csv;charset=utf-8",
     };
@@ -80,9 +80,9 @@ export function exportFile(d: ExportData, red: RedactionView | null): { name: st
   if (d.kind === "session") {
     const out = (red?.value as SessionExport | undefined) ?? d.data;
     // Session files can be large: compact.
-    return { name: `ga4md-session-${fileSafe(out.session.id)}${suffix}.json`, text: JSON.stringify(out), mime: "application/json" };
+    return { name: `nexus-mobile-session-${fileSafe(out.session.id)}${suffix}.json`, text: JSON.stringify(out), mime: "application/json" };
   }
   const out = (red?.value as EventExport | undefined) ?? d.data;
   // Event files are for reading: indented.
-  return { name: `ga4md-event-${fileSafe(out.event.eventName)}-${fileSafe(out.event.id)}${suffix}.json`, text: JSON.stringify(out, null, 2), mime: "application/json" };
+  return { name: `nexus-mobile-event-${fileSafe(out.event.eventName)}-${fileSafe(out.event.id)}${suffix}.json`, text: JSON.stringify(out, null, 2), mime: "application/json" };
 }

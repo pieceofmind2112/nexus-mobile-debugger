@@ -12,7 +12,7 @@
  *  - Pause freezes what is displayed; events keep arriving into the state.
  *  - "Clear visible" hides ids. Nothing is deleted, here or in the agent.
  */
-import type { NormalizedEvent } from "@ga4md/event-engine/protocol";
+import type { NormalizedEvent } from "@nexus-mobile/event-engine/protocol";
 
 export interface StreamState {
   sessionId: string | null;

@@ -4,7 +4,7 @@
  * Needs attention panel from 1024 px; one column with tabs below that.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { CaptureStatusInfo, NormalizedEvent, QaResult } from "@ga4md/event-engine/protocol";
+import type { CaptureStatusInfo, NormalizedEvent, QaResult } from "@nexus-mobile/event-engine/protocol";
 import { useActions, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { Icon } from "../../components/icons.tsx";

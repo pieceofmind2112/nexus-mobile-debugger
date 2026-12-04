@@ -104,7 +104,7 @@ describe("rule set file: strict validation", () => {
     ["invalid custom pattern", rules({ eventNameConvention: { enabled: true, preset: "custom", pattern: "([a-z" } }), "invalid_rules"],
     ["pattern with a fixed preset", rules({ eventNameConvention: { enabled: true, preset: "snake_case", pattern: "x" } }), "invalid_rules"],
     ["bad app identifier", { ...rules(), appIdentifier: "not a package" }, "invalid_rules"],
-    ["not a rule file", { format: "ga4md.session" }, "not_a_rule_set"],
+    ["not a rule file", { format: "nexus-mobile.session" }, "not_a_rule_set"],
     ["a newer version", { ...rules(), formatVersion: 2 }, "unsupported_version"],
     ["an array", [], "not_a_rule_set"],
   ])("refuses %s", (_label, data, code) => {

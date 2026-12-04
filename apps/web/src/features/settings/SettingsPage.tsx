@@ -3,7 +3,7 @@
  * (with a preview before anything is deleted) and "delete all local data".
  */
 import { useCallback, useEffect, useState } from "react";
-import type { AgentInfo, RetentionPreview, RetentionState } from "@ga4md/event-engine/protocol";
+import type { AgentInfo, RetentionPreview, RetentionState } from "@nexus-mobile/event-engine/protocol";
 import { PageIntro } from "../../app/App.tsx";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";

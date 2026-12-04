@@ -1,5 +1,5 @@
 /** Data & settings page: retention form and confirmation logic. Pure, tested. */
-import { RetentionSettingsSchema, type RetentionPreview, type RetentionSettings } from "@ga4md/event-engine/protocol";
+import { RetentionSettingsSchema, type RetentionPreview, type RetentionSettings } from "@nexus-mobile/event-engine/protocol";
 
 export interface RetentionForm {
   enabled: boolean;

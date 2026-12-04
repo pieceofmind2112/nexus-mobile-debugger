@@ -20,7 +20,7 @@ import {
   type IosProcessState,
   type NormalizedEvent,
   type SyslogClock,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 import { newId, type Repository } from "../../db/repository.ts";
 import { IngestCore } from "../../services/ingest-core.ts";
 import type { PidInfo, PidResolver } from "./attribution.ts";

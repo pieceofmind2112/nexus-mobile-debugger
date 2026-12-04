@@ -27,7 +27,7 @@ import {
   type NormalizedEvent,
   type SessionExport,
   type SessionStatus,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 import { newId, type Repository, type SessionRow } from "../db/repository.ts";
 import { snapshotOf, storedRuleSet } from "./qa.ts";
 

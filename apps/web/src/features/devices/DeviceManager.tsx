@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import type { ListedDevice } from "@ga4md/event-engine/protocol";
+import type { ListedDevice } from "@nexus-mobile/event-engine/protocol";
 import { appIdLabel, packageNameError } from "../../app/actions.ts";
 import { CaptureBadge } from "../live/status.tsx";
 import { useActions, useApp, useRuntime } from "../../app/context.tsx";

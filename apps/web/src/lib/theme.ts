@@ -1,6 +1,6 @@
 /**
  * Light / dark theme (Milestone 7). Light is the default. The choice is a UI
- * preference kept in `ga4md.prefs.v1` with the others; main.tsx applies it to
+ * preference kept in `nexus-mobile.prefs.v1` with the others; main.tsx applies it to
  * <html data-theme> before React renders (no inline script: the CSP forbids it).
  */
 import { createStore, type Store } from "./store.ts";

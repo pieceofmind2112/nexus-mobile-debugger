@@ -7,7 +7,7 @@
  * syntheticPurchase(): SYNTHETIC — NOT DEVICE OUTPUT.
  */
 import { describe, expect, test } from "vitest";
-import { defaultRuleSet, type NormalizedEvent, type RuleSet } from "@ga4md/event-engine/protocol";
+import { defaultRuleSet, type NormalizedEvent, type RuleSet } from "@nexus-mobile/event-engine/protocol";
 import { applyMessage, initialState } from "../src/app/state.ts";
 import { href, navSection, parseRoute } from "../src/app/route.ts";
 import { createApi } from "../src/lib/api.ts";
@@ -169,10 +169,10 @@ describe("rules editor", () => {
 
   test("files: a rules file, the rules inside a v2 session export, and refusals", () => {
     expect(rulesFromFile(formatRules(RULES))).toMatchObject({ ok: true, ruleSet: RULES, source: "a rules file" });
-    const session = { format: "ga4md.session", formatVersion: 2, qa: { computedAt: "2026-12-03T18:00:00.000Z", ruleSet: RULES } };
+    const session = { format: "nexus-mobile.session", formatVersion: 2, qa: { computedAt: "2026-12-03T18:00:00.000Z", ruleSet: RULES } };
     expect(rulesFromFile(JSON.stringify(session))).toMatchObject({ ok: true, ruleSet: RULES });
-    expect(rulesFromFile(JSON.stringify({ format: "ga4md.session", formatVersion: 1 }))).toMatchObject({ ok: false });
-    expect(rulesFromFile(JSON.stringify({ format: "ga4md.event" }))).toMatchObject({ ok: false });
+    expect(rulesFromFile(JSON.stringify({ format: "nexus-mobile.session", formatVersion: 1 }))).toMatchObject({ ok: false });
+    expect(rulesFromFile(JSON.stringify({ format: "nexus-mobile.event" }))).toMatchObject({ ok: false });
     expect(rulesFromFile("not json")).toMatchObject({ ok: false });
   });
 

@@ -1,7 +1,8 @@
 /** UI preferences kept between visits. Never captured data, never the token. */
+import { adoptLegacyKey, LEGACY_PREFS_KEY, PREFS_KEY } from "./storage-keys.ts";
 import { parseTheme, type Theme } from "./theme.ts";
 
-const KEY = "ga4md.prefs.v1";
+const KEY = PREFS_KEY;
 
 export interface Prefs {
   packageName?: string;
@@ -12,6 +13,7 @@ export interface Prefs {
 }
 
 export function loadPrefs(): Prefs {
+  adoptLegacyKey(KEY, LEGACY_PREFS_KEY);
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
     if (typeof v !== "object" || v === null) return { theme: parseTheme(undefined) };

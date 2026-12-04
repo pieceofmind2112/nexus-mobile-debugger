@@ -19,7 +19,7 @@ import {
   type CaptureStatus,
   type DeviceListing,
   type RecoveredSession,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 
 /** The part of a `ws` socket the hub uses (structural, so it needs no direct `ws` dependency). */
 export interface HubSocket {

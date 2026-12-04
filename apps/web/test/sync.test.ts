@@ -4,7 +4,7 @@
  * agent; the merge itself is the real code.
  */
 import { describe, expect, test, vi } from "vitest";
-import type { EventPage, NormalizedEvent } from "@ga4md/event-engine/protocol";
+import type { EventPage, NormalizedEvent } from "@nexus-mobile/event-engine/protocol";
 import { initialState, type AppState } from "../src/app/state.ts";
 import { AgentClient } from "../src/app/sync.ts";
 import { displayedIds } from "../src/features/live-events/stream.ts";
@@ -111,7 +111,7 @@ describe("AgentClient", () => {
     const t = setup();
     t.setStored(events.slice(0, 5));
     t.client.start();
-    expect(t.last().protocols).toEqual(["ga4md.v1", "ga4md.token.tok_123"]);
+    expect(t.last().protocols).toEqual(["nexus-mobile.v1", "nexus-mobile.token.tok_123"]);
     expect(t.store.get().connection.kind).toBe("connecting");
     t.last().hello();
     await vi.waitFor(() => expect(t.store.get().connection.kind).toBe("live"));

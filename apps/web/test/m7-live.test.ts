@@ -4,7 +4,7 @@
  * list and its order, the event-type icon and the "Without QA findings" filter.
  */
 import { describe, expect, test } from "vitest";
-import type { NormalizedEvent, PauseInterval, QaResult } from "@ga4md/event-engine/protocol";
+import type { NormalizedEvent, PauseInterval, QaResult } from "@nexus-mobile/event-engine/protocol";
 import {
   activityBuckets, captureDuration, countNeedingAttention, eventCategory, formatDuration, needsAttention, worstFinding,
 } from "../src/features/live/model.ts";

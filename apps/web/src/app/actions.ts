@@ -2,7 +2,7 @@
  * User actions. Each one calls the agent, then lets the AgentClient re-read
  * state, so the UI never shows a result the agent did not report.
  */
-import { AndroidPackageSchema, IosBundleIdSchema, type CaptureStatus, type CaptureStatusInfo, type IosCaptureMode, type Platform } from "@ga4md/event-engine/protocol";
+import { AndroidPackageSchema, IosBundleIdSchema, type CaptureStatus, type CaptureStatusInfo, type IosCaptureMode, type Platform } from "@nexus-mobile/event-engine/protocol";
 import { ApiError, type Api } from "../lib/api.ts";
 import type { Store } from "../lib/store.ts";
 import { clearVisible, pause, restoreCleared, resume, selectSession } from "../features/live-events/stream.ts";

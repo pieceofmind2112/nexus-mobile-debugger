@@ -5,8 +5,8 @@
  */
 import { afterEach, describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
-import type { AgentNotification } from "@ga4md/event-engine";
-import { logcatLineEpochMs } from "@ga4md/event-engine";
+import type { AgentNotification } from "@nexus-mobile/event-engine";
+import { logcatLineEpochMs } from "@nexus-mobile/event-engine";
 import { PauseGate } from "../src/adapters/pause.ts";
 import { openDatabase } from "../src/db/database.ts";
 import { Repository } from "../src/db/repository.ts";

@@ -22,7 +22,7 @@ import {
   type RetentionRun,
   type RetentionSettings,
   type RetentionState,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 import type { Repository } from "../db/repository.ts";
 import { nullLogger, type Logger } from "../runtime/logger.ts";
 import { CaptureError } from "./android-capture.ts";
@@ -202,7 +202,7 @@ export class DataManager {
       for (const f of readdirSync(this.d.logDir)) {
         if (!/^(agent\.log(\.\d+)?|launchd\.log|console\.log)$/.test(f)) continue;
         const p = join(this.d.logDir, f);
-        // The live files are emptied (the logger, launchd and ga4md start keep them open); rotated ones are removed.
+        // The live files are emptied (the logger, launchd and nexus-mobile start keep them open); rotated ones are removed.
         if (!/\.\d+$/.test(f)) truncateSync(p, 0);
         else rmSync(p, { force: true });
         logs++;

@@ -10,7 +10,7 @@
  *    no raw lines are listed for the session as a whole.
  *  - Nothing here infers a GA4 session: a session is one local capture.
  */
-import type { EventPage, NormalizedEvent, PauseInterval, QaResult, RejectedEvent, SessionDiagnostic } from "@ga4md/event-engine/protocol";
+import type { EventPage, NormalizedEvent, PauseInterval, QaResult, RejectedEvent, SessionDiagnostic } from "@nexus-mobile/event-engine/protocol";
 import { matchesQaFilter, resultMatches, type QaFilter } from "../qa/model.ts";
 
 export type TimelineItem =

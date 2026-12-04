@@ -36,7 +36,7 @@ describe("api client", () => {
   });
 
   test("import sends the picked file's text unchanged, as JSON, with the token", async () => {
-    const text = '{ "format" :"ga4md.session",\n "x": 1 }';
+    const text = '{ "format" :"nexus-mobile.session",\n "x": 1 }';
     const { f, calls } = fakeFetch(() => Response.json({ error: { code: "invalid_export", message: "bad", details: { issues: ["a"] } } }, { status: 400 }));
     const err = await createApi("tok", f).importSession(text, true).catch((x: unknown) => x);
     expect(err).toBeInstanceOf(ApiError);

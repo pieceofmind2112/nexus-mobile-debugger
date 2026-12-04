@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { createLogger, formatText, LOG_EVENTS, parseLogLevel } from "../src/runtime/logger.ts";
 
-const scratch = () => mkdtempSync(join(tmpdir(), "ga4md-m6-log-"));
+const scratch = () => mkdtempSync(join(tmpdir(), "nexus-mobile-m6-log-"));
 const NOW = () => new Date("2026-12-03T21:09:01.123Z");
 
 describe("application log", () => {

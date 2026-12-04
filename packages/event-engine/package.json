@@ -1,9 +1,9 @@
 {
-  "name": "@ga4md/event-engine",
+  "name": "@nexus-mobile/event-engine",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./protocol": "./src/protocol.ts", "./token-meta": "./src/token-meta.ts" },
+  "exports": { ".": "./src/index.ts", "./protocol": "./src/protocol.ts", "./token-meta": "./src/token-meta.ts", "./env": "./src/env.ts", "./data-dir": "./src/data-dir.ts" },
   "dependencies": {
     "zod": "^4.6.7"
   }

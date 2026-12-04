@@ -8,7 +8,7 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import type { DevicectlAvailability, IosTools } from "@ga4md/event-engine";
+import type { DevicectlAvailability, IosTools } from "@nexus-mobile/event-engine";
 import type { DevicectlResult, IosToolbox, LibimobiledeviceTool, RunResult } from "../../src/adapters/ios/tools.ts";
 
 export const UDID = "00008140-000A11B22C33D44E";

@@ -8,7 +8,7 @@
  *    "unknown" stays unknown.
  *  - Nested values are walked as they are; nothing is parsed out of log text.
  */
-import type { EvidenceLine, JsonValue, NormalizedEvent, Parameter } from "@ga4md/event-engine/protocol";
+import type { EvidenceLine, JsonValue, NormalizedEvent, Parameter } from "@nexus-mobile/event-engine/protocol";
 
 export interface ParamRow {
   index: number;

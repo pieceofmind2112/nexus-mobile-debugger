@@ -1,5 +1,5 @@
 /**
- * IosCli against stand-in executables in a temp folder (GA4MD_IDEVICE_DIR):
+ * IosCli against stand-in executables in a temp folder (NEXUS_MOBILE_IDEVICE_DIR):
  * each tool is found under its own name, and the idevicesyslog version is read
  * from `idevicesyslog --version` ("idevicesyslog 1.4.0", as libimobiledevice
  * 1.4.0 prints it). devicectl is not run here.
@@ -11,14 +11,14 @@ import { join } from "node:path";
 import { IosCli, iosCmd } from "../src/adapters/ios/tools.ts";
 import { DEVICECTL_ID, UDID } from "./helpers/fake-ios.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "ga4md-idevice-"));
+const dir = mkdtempSync(join(tmpdir(), "nexus-mobile-idevice-"));
 for (const name of ["idevice_id", "idevicepair", "ideviceinfo", "idevicesyslog"]) {
   const p = join(dir, name);
   writeFileSync(p, `#!/bin/sh\necho "${name} 1.4.0"\n`);
   chmodSync(p, 0o755);
 }
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
-const env = { GA4MD_IDEVICE_DIR: dir, PATH: "" };
+const env = { NEXUS_MOBILE_IDEVICE_DIR: dir, PATH: "" };
 
 describe("IosCli tool lookup", () => {
   test("each tool path is the tool of that name, and the syslog version is read", async () => {

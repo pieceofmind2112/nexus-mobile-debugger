@@ -1,5 +1,5 @@
 {
-  "name": "ga4-mobile-debugger",
+  "name": "nexus-mobile-debugger",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,7 @@
     "lint": "oxlint --deny-warnings",
     "dev": "node scripts/dev.ts",
     "agent": "node packages/capture-agent/src/main.ts",
-    "build:web": "pnpm --filter @ga4md/web build",
+    "build:web": "pnpm --filter @nexus-mobile/web build",
     "parse:android": "node packages/event-engine/src/cli/parse-android.ts",
     "redact": "node scripts/redact-fixture.ts"
   },
