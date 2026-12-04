@@ -1,7 +1,7 @@
 /**
  * Agent entry point: `nexus-mobile start`, `pnpm agent` or `node packages/capture-agent/src/main.ts`.
  *
- * Env (each also read under its Milestone 7 name until M9; see event-engine/src/env.ts):
+ * Env (see event-engine/src/env.ts):
  *   NEXUS_MOBILE_DATA_DIR   data directory (default ~/.nexus-mobile; see event-engine/src/data-dir.ts)
  *   NEXUS_MOBILE_PORT       port (default 4173); the host is always 127.0.0.1
  *   NEXUS_MOBILE_ADB        explicit adb path
@@ -15,7 +15,7 @@
  * Exit codes: 0 clean shutdown, 1 shutdown timed out or crashed, 2 could not start (the reason has a code: see README).
  */
 import { locateDataDir } from "@nexus-mobile/event-engine/data-dir";
-import { envValue, legacyEnvUses } from "@nexus-mobile/event-engine/env";
+import { envValue } from "@nexus-mobile/event-engine/env";
 import { AgentStartError } from "./runtime/data-dir.ts";
 import { parseLogLevel } from "./runtime/logger.ts";
 import { portProblem } from "./runtime/ports.ts";
@@ -34,11 +34,8 @@ if (badPort) {
 
 let agent: RunningAgent;
 try {
-  const location = locateDataDir(env);
   agent = await startAgent({
-    dataDir: location.dir,
-    location,
-    legacyEnv: legacyEnvUses(env),
+    dataDir: locateDataDir(env).dir,
     port,
     webDist: envValue(env, "WEB_DIST"),
     extraOrigins: (envValue(env, "ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean),

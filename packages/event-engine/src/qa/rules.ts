@@ -15,10 +15,6 @@ import { z } from "zod";
 import { AppIdentifierSchema } from "../schemas.ts";
 
 export const RULES_FORMAT = "nexus-mobile.rules" as const;
-// legacy-ga4md: the Milestone 7 id, still in saved rule sets (the database) and in older files. Read as RULES_FORMAT; never written. Remove in M9.
-export const LEGACY_RULES_FORMAT = "ga4md.rules" as const;
-/** A rule file's format id, either name. */
-export const isRulesFormat = (f: unknown) => f === RULES_FORMAT || f === LEGACY_RULES_FORMAT;
 /** Bump on any incompatible change to the rule file. */
 export const RULES_FORMAT_VERSION = 1 as const;
 
@@ -170,8 +166,7 @@ export type DuplicateRule = z.infer<typeof DuplicateRuleSchema>;
 
 export const RuleSetSchema = z
   .object({
-    /** Read as either id, always the new one in the parsed value (legacy-ga4md: drop LEGACY_RULES_FORMAT in M9). */
-    format: z.literal([RULES_FORMAT, LEGACY_RULES_FORMAT]).transform(() => RULES_FORMAT),
+    format: z.literal(RULES_FORMAT),
     formatVersion: z.literal(RULES_FORMAT_VERSION),
     appIdentifier: AppIdentifierSchema,
     eventNameConvention: EventNameConventionSchema,
@@ -206,7 +201,7 @@ export type RuleSetCheck = { ok: true; value: RuleSet } | { ok: false; code: str
 export function checkRuleSet(data: unknown): RuleSetCheck {
   if (typeof data !== "object" || data === null || Array.isArray(data)) return { ok: false, code: "not_a_rule_set", issues: ["the file is not a JSON object"] };
   const head = data as Record<string, unknown>;
-  if (!isRulesFormat(head.format)) return { ok: false, code: "not_a_rule_set", issues: [`format is ${JSON.stringify(head.format)}, expected "${RULES_FORMAT}"`] };
+  if (head.format !== RULES_FORMAT) return { ok: false, code: "not_a_rule_set", issues: [`format is ${JSON.stringify(head.format)}, expected "${RULES_FORMAT}"`] };
   if (head.formatVersion !== RULES_FORMAT_VERSION) {
     return { ok: false, code: "unsupported_version", issues: [`formatVersion ${JSON.stringify(head.formatVersion)} is not supported (this version reads ${RULES_FORMAT_VERSION})`] };
   }

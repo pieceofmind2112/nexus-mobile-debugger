@@ -13,9 +13,8 @@ while [ -L "$self" ]; do
 done
 root=$(cd "$(dirname "$self")/.." && pwd -P)
 
-# NEXUS_MOBILE_NODE wins; the launcher reports an old name in use.
-# legacy-ga4md: GA4MD_NODE, the Milestone 7 name, when NEXUS_MOBILE_NODE is unset. Remove in M9.
-node=${NEXUS_MOBILE_NODE-${GA4MD_NODE:-}}
+# NEXUS_MOBILE_NODE, else node on PATH, else Homebrew's.
+node=${NEXUS_MOBILE_NODE:-}
 if [ -z "$node" ]; then
   node=$(command -v node 2>/dev/null || true)
 fi

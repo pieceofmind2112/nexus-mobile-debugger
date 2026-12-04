@@ -4,29 +4,13 @@ Decisions made while planning Milestone 7 (the redesign from the Nexus Studio de
 
 ## Done in Milestone 8: the `ga4md` identifiers are renamed
 
-The command, environment variables, data directory, login item, health name, file formats, WebSocket subprotocols, meta tag, package names, browser storage keys and file names now use `nexus-mobile` (`NEXUS_MOBILE_*`, `@nexus-mobile/*`). The old names keep working for one release through the shims below. See the README's *Upgrading from Milestone 7 or earlier*.
+The command, environment variables, data directory, login item, health name, file formats, WebSocket subprotocols, meta tag, package names, browser storage keys and file names use `nexus-mobile` (`NEXUS_MOBILE_*`, `@nexus-mobile/*`).
 
-## Remove in M9
+## Done in Milestone 9: the compatibility shims are removed
 
-Each shim is marked `legacy-ga4md` in the code (`git grep legacy-ga4md`). Removing them means that an install not yet upgraded to M8 can no longer upgrade in place, and that M7 files and pages are no longer read. The leftover-scan test in `packages/capture-agent/test/m8-rename.test.ts` should then find no old name outside the docs.
+The Milestone 8 shims that kept the old names working (each marked `legacy-ga4md`) are gone: `bin/ga4md`, the `GA4MD_*` variables, finding and adopting `~/.ga4-mobile-debugger`, the `local.ga4md.agent` login item, the old health name, subprotocols and meta tag, the `ga4md.*` file formats and the `ga4md.*` localStorage keys. Database migration 8 rewrites rule sets stored with the `ga4md.rules` id; it is the only place in the code that still names an old id. An install on Milestone 7 or older upgrades through Milestone 8 (README, *Upgrading from Milestone 7 or earlier*). The leftover-scan test in `packages/capture-agent/test/m9-old-names.test.ts` finds no other old name outside the docs.
 
-| Shim | Where | What it keeps working |
-| --- | --- | --- |
-| `bin/ga4md` | `bin/ga4md` | the old command: one deprecation line, then `bin/nexus-mobile` with the same arguments and exit code |
-| `GA4MD_NODE` fallback | `bin/nexus-mobile` | the old Node.js variable for the launcher's shell wrapper |
-| `GA4MD_*` fallback and `config.legacy_env` | `packages/event-engine/src/env.ts` (`LEGACY_ENV_PREFIX`, `envValue`, `legacyEnvUses`, `legacyEnvNotice`, `withCurrentEnvNames`); reported by `agent.ts`, `scripts/nexus-mobile.ts`, `scripts/dev.ts`, `apps/web/vite.config.ts` | every old variable name, read when the new one is unset |
-| `~/.ga4-mobile-debugger` location | `packages/event-engine/src/data-dir.ts` (`LEGACY_DATA_DIR_NAME`, source `legacy_default`, `legacyLeftOver`) | finding the old directory before it is adopted, and reporting one left over |
-| Data directory adoption | `packages/capture-agent/src/runtime/data-dir.ts` (`adoptLegacyDataDir`), `agent.ts` (`location`, `legacyEnv`), log codes `data_dir.adopted`, `data_dir.adopt_skipped`, `config.legacy_env` in `runtime/logger.ts` | moving the old directory with one rename at start |
-| Launcher: old data directory | `scripts/nexus-mobile.ts` (`dataDirNotes`, `adoptForLauncher`, `adoptionLine`, the second entry of `dataDirs` in `uninstall`) | status notes, adoption before `start --background` and `login-item install`, uninstall listing both directories |
-| `local.ga4md.agent` | `scripts/nexus-mobile.ts` (`LEGACY_LOGIN_LABEL`, `legacyPlistPath`; in `loginItemInstall`, `loginItemRemove`, `loginItemState`, `uninstallPlan`) | replacing, reporting and removing the old login item |
-| Health name `ga4-mobile-debugger-agent` | `packages/event-engine/src/protocol.ts` (`LEGACY_AGENT_HEALTH_NAME`, `isAgentHealthName`); used by `health()` in `scripts/nexus-mobile.ts` | `status`, `stop` and `start` recognising an old agent |
-| Subprotocols `ga4md.v1`, `ga4md.token.<t>` | `packages/event-engine/src/protocol.ts` (`LEGACY_WS_SUBPROTOCOL`, `LEGACY_WS_TOKEN_PROTOCOL_PREFIX`, the second pair in `pickWsProtocol`) | a page loaded before the upgrade reconnecting |
-| Meta tag `ga4md-agent-token` | `packages/event-engine/src/token-meta.ts` (`LEGACY_TOKEN_META_NAME`) | a cached page finding its token, and a UI built before M8 getting one |
-| Formats `ga4md.session`, `ga4md.event` | `packages/event-engine/src/export-format.ts` (`LEGACY_SESSION_EXPORT_FORMAT`, `LEGACY_EVENT_EXPORT_FORMAT`, the two `format` schemas, `isSessionExportFormat`, `isEventExportFormat`) | importing M7 exports |
-| Format `ga4md.rules` | `packages/event-engine/src/qa/rules.ts` (`LEGACY_RULES_FORMAT`, `isRulesFormat`, the `format` schema) | rule sets saved in the database by M7, and M7 rule files. **Before removing it,** rewrite stored rows that still say `ga4md.rules` (a migration), or saved rules stop loading. |
-| `localStorage` `ga4md.prefs.v1`, `ga4md.layout.v1` | `apps/web/src/lib/storage-keys.ts` (`LEGACY_PREFS_KEY`, `LEGACY_LAYOUT_KEY`, `adoptLegacyKey`); called from `lib/prefs.ts` and `components/SplitView.tsx` | the theme, package and panel widths across the upgrade |
-
-Not shims, and staying: `docs/technical-spike.md`, the milestone prompts and `docs/clean-machine-test.md` (a Milestone 6 record) keep the old names as history.
+Not changed, and staying: `docs/technical-spike.md`, the milestone prompts and `docs/clean-machine-test.md` (a Milestone 6 record) keep the old names as history.
 
 ## With the Nexus Studio integration
 

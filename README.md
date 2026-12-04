@@ -2,9 +2,9 @@
 
 Nexus Mobile is a local-first debugger for Google Analytics for Firebase events from physical Android and iOS devices.
 
-**Status:** Milestone 8 (the identifiers that still used the old name are renamed: the `nexus-mobile` command, `NEXUS_MOBILE_*` variables, `~/.nexus-mobile`, the `local.nexus-mobile.agent` login item, the `nexus-mobile.*` file formats and WebSocket subprotocols, the `@nexus-mobile/*` packages; an existing install is adopted on its first start, and the old names keep working for this release) is implemented and tested; see *Upgrading from Milestone 7 or earlier*. Milestone 7 (the redesign: a new Live debugger page with a device hero card, the Needs attention panel and a JSON/Table code view; a Change device drawer; light and dark themes; the bundled Inter font; and **pause capture**) is implemented and tested; see *Using it*, *Theme and design* and *Pause and resume*. Milestone 6 (hardening and packaging: the `bin/nexus-mobile` launcher with a preflight check and an optional login item, retention and bulk deletion, recovery after a crash or kill, structured application logs, redaction choices for JSON and CSV exports, a security audit) is implemented and tested; see *Install and run (macOS)*, *Data, retention and deletion*, *Restart and recovery*, *Application logs* and *Security model*. Milestone 5 (iOS capture over USB: device discovery, stream-only capture and opt-in relaunch in Firebase debug mode, attribution by pid, the same storage, UI, export and QA rules as Android) is complete and verified on a real iPhone 16 Pro. Milestone 4 (QA rules: per-app rule sets, findings in the Live stream, Inspector and Session Timeline, findings in session exports) is complete and verified on a real Galaxy S21. Milestone 3 (Event Inspector, session history, Session Timeline, export and import), Milestone 2 (browser UI: Device Manager and Live Event Stream) and Milestone 1 (Android capture agent) are complete. Milestone 0 findings, including the iOS answers: [docs/technical-spike.md](docs/technical-spike.md).
+**Status:** Milestone 9 (the Milestone 8 compatibility shims are removed: only the `nexus-mobile` names are read; database migration 8 rewrites rule sets that Milestone 7 saved under the old format id; an install still on Milestone 7 or older upgrades through Milestone 8 first) is implemented and tested; see *Upgrading from Milestone 7 or earlier*. Milestone 8 (the identifiers that still used the old name are renamed: the `nexus-mobile` command, `NEXUS_MOBILE_*` variables, `~/.nexus-mobile`, the `local.nexus-mobile.agent` login item, the `nexus-mobile.*` file formats and WebSocket subprotocols, the `@nexus-mobile/*` packages) is complete. Milestone 7 (the redesign: a new Live debugger page with a device hero card, the Needs attention panel and a JSON/Table code view; a Change device drawer; light and dark themes; the bundled Inter font; and **pause capture**) is implemented and tested; see *Using it*, *Theme and design* and *Pause and resume*. Milestone 6 (hardening and packaging: the `bin/nexus-mobile` launcher with a preflight check and an optional login item, retention and bulk deletion, recovery after a crash or kill, structured application logs, redaction choices for JSON and CSV exports, a security audit) is implemented and tested; see *Install and run (macOS)*, *Data, retention and deletion*, *Restart and recovery*, *Application logs* and *Security model*. Milestone 5 (iOS capture over USB: device discovery, stream-only capture and opt-in relaunch in Firebase debug mode, attribution by pid, the same storage, UI, export and QA rules as Android) is complete and verified on a real iPhone 16 Pro. Milestone 4 (QA rules: per-app rule sets, findings in the Live stream, Inspector and Session Timeline, findings in session exports) is complete and verified on a real Galaxy S21. Milestone 3 (Event Inspector, session history, Session Timeline, export and import), Milestone 2 (browser UI: Device Manager and Live Event Stream) and Milestone 1 (Android capture agent) are complete. Milestone 0 findings, including the iOS answers: [docs/technical-spike.md](docs/technical-spike.md).
 
-Deferred work, and the Milestone 8 compatibility shims that Milestone 9 removes: [docs/roadmap.md](docs/roadmap.md).
+Deferred work: [docs/roadmap.md](docs/roadmap.md).
 
 ## Layout
 
@@ -381,7 +381,7 @@ pnpm agent
 
 | Variable | |
 |---|---|
-| `NEXUS_MOBILE_DATA_DIR` | data directory (default `~/.nexus-mobile`; a Milestone 7 `~/.ga4-mobile-debugger` is adopted on the first start, see *Upgrading from Milestone 7 or earlier*) |
+| `NEXUS_MOBILE_DATA_DIR` | data directory (default `~/.nexus-mobile`) |
 | `NEXUS_MOBILE_PORT` | port (default 4173); the host is always 127.0.0.1 |
 | `NEXUS_MOBILE_ADB` | adb binary |
 | `NEXUS_MOBILE_IDEVICE_DIR` | folder with the libimobiledevice tools |
@@ -391,7 +391,7 @@ pnpm agent
 | `NEXUS_MOBILE_LOG_LEVEL` | `debug`, `info` (default), `warn`, `error` |
 | `NEXUS_MOBILE_LOG_CONSOLE` | `text` (default), `json`, `off` |
 
-`bin/nexus-mobile` also reads `NEXUS_MOBILE_NODE` (the Node.js binary to use). In Milestone 8 each variable is still read under its old `GA4MD_*` name when the new one is unset, and the old name is reported once (`config.legacy_env`); Milestone 9 drops the old names.
+`bin/nexus-mobile` also reads `NEXUS_MOBILE_NODE` (the Node.js binary to use).
 
 Exit codes: 0 after a clean stop, 1 if the shutdown timed out (20 s) or the agent crashed, 2 if it could not start. A start failure prints `<code>: <message>` and the fix (see *Troubleshooting*).
 
@@ -631,45 +631,31 @@ Not covered: anything running as your own user can read your files, including th
 
 ### Upgrading from Milestone 7 or earlier
 
-Milestone 8 renamed everything that still carried the old `ga4md` name. Your sessions, rule sets, settings, logs and backups are kept.
+Milestone 9 reads only the `nexus-mobile` names. It does not find, move or read the Milestone 7 data directory `~/.ga4-mobile-debugger`, the `GA4MD_*` variables, the `local.ga4md.agent` login item, the old browser preferences, or files with the `ga4md.*` format ids. An install still on Milestone 7 (or older) therefore runs Milestone 8 once first; Milestone 8 moves the data directory to `~/.nexus-mobile` and replaces the login item.
 
-**Moved or migrated automatically:**
+1. Stop the old agent (`bin/ga4md stop` in the Milestone 7 checkout), then switch the checkout to the Milestone 8 merge commit, `fdbbcc3` (*Merge pull request #11 from pieceofmind2112/milestone-8-rename* on `main`):
 
-* **The data directory.** The first agent start (and `nexus-mobile start --background` or `login-item install`) renames `~/.ga4-mobile-debugger` to `~/.nexus-mobile`: one `rename()`, nothing copied or deleted, permissions kept (0700/0600), no symlink left behind. The log says `data_dir.adopted`. It is skipped, and that run keeps using the old directory, when an agent is still running on it or the rename fails; the log then says `data_dir.adopt_skipped` and why, and `nexus-mobile status` names the old directory. It never happens when `NEXUS_MOBILE_DATA_DIR` (or `GA4MD_DATA_DIR`) is set. If both directories exist, `~/.nexus-mobile` is used and the old one is left alone; `status` lists it, and you remove it yourself when you no longer need it.
-* **Browser preferences** (theme, package, device, panel widths) move from the `ga4md.*` to the `nexus-mobile.*` localStorage keys on the first page load.
-* **Saved rule sets** keep working: the stored `ga4md.rules` id is read as `nexus-mobile.rules`, and the next save writes the new id.
+   ```bash
+   git fetch
+   git checkout fdbbcc3
+   pnpm install --frozen-lockfile
+   bin/nexus-mobile start
+   ```
 
-**Old names that still work in Milestone 8, and stop working in Milestone 9:**
+2. Wait until the agent's output shows `data_dir.adopted` (`~/.ga4-mobile-debugger` is now `~/.nexus-mobile`), then stop it with Ctrl-C. If you want to keep your browser preferences (theme, package, panel widths), open the UI once before you stop it.
+3. If you had the login item, run `bin/nexus-mobile login-item install` (it replaces `local.ga4md.agent` with `local.nexus-mobile.agent`), then `bin/nexus-mobile stop`.
+4. Update to Milestone 9 and start it. Its first start backs up the database to `backups/` and migrates it (`db.migrated`); rule sets saved by Milestone 7 are rewritten to the `nexus-mobile.rules` id.
 
-| Old | New | In Milestone 8 |
-|---|---|---|
-| `ga4md` (`bin/ga4md`, also through a symlink such as `~/bin/ga4md`) | `nexus-mobile` | runs `nexus-mobile` with the same arguments and exit code, after one deprecation line on stderr |
-| `GA4MD_*` variables | `NEXUS_MOBILE_*` | read when the new name is unset; reported once by name (`config.legacy_env`), never by value |
-| `local.ga4md.agent` login item | `local.nexus-mobile.agent` | `status`, `remove` and `uninstall` handle it; `login-item install` replaces it |
-| `ga4md.session`, `ga4md.event`, `ga4md.rules` files | `nexus-mobile.*` | imported and loaded as before; exports write only the new ids |
-| `ga4md.v1` / `ga4md.token.<t>` WebSocket subprotocols, `ga4md-agent-token` meta tag | `nexus-mobile.*` | accepted, so a page loaded before the upgrade reconnects |
-| `/api/health` name `ga4-mobile-debugger-agent` | `nexus-mobile-agent` | `status`, `stop` and `start` recognise an old agent |
+   ```bash
+   git checkout main
+   git pull
+   pnpm install --frozen-lockfile
+   bin/nexus-mobile start             # or bin/nexus-mobile login-item install, if you use the login item
+   ```
 
-**Files exported by Milestone 8 cannot be imported by Milestone 7 or older** (they carry the new format ids; the `formatVersion` numbers are unchanged). Files from Milestone 7 and older import into Milestone 8.
+If you start Milestone 9 on a Milestone 7 install without these steps, it creates a new, empty `~/.nexus-mobile` and leaves `~/.ga4-mobile-debugger` where it is, untouched. Your data is not lost, but Milestone 9 does not show it. To recover, stop the agent, move the new `~/.nexus-mobile` aside (it holds nothing from before), and follow the steps above: Milestone 8 moves the old directory only when `~/.nexus-mobile` does not exist.
 
-**What to run:**
-
-```bash
-bin/ga4md stop                     # or nexus-mobile stop: stops the Milestone 7 agent cleanly
-git pull
-pnpm install --frozen-lockfile
-bin/nexus-mobile start             # adopts ~/.ga4-mobile-debugger as ~/.nexus-mobile
-```
-
-If you had the login item, run `login-item install` instead of `start`, right after the pull. It reports each step: it boots out `local.ga4md.agent`, removes its plist, moves the data directory, writes `local.nexus-mobile.agent` and bootstraps it (which starts the agent):
-
-```bash
-bin/nexus-mobile login-item install
-```
-
-Do this before you next log out: the old login item's plist still points its console log at `~/.ga4-mobile-debugger/logs`.
-
-If you made a symlink such as `~/bin/ga4md`, add `ln -s "$PWD/bin/nexus-mobile" ~/bin/nexus-mobile`, and rename `GA4MD_*` in your shell profile and scripts to `NEXUS_MOBILE_*`.
+**Files exported by Milestone 7 or older (`ga4md.session`, `ga4md.event`, `ga4md.rules`) cannot be imported by Milestone 9** (`not_a_session_export`, `not_a_rule_set`). Milestone 8 still imports them; export them again from Milestone 8 to get files with the new ids. Rename `GA4MD_*` in your shell profile and scripts to `NEXUS_MOBILE_*`, and replace a symlink such as `~/bin/ga4md` with one to `bin/nexus-mobile`.
 
 ### Upgrade
 
@@ -697,7 +683,7 @@ It stops the agent (captures stop, Android tags are restored), then removes:
 
 It **keeps**:
 
-* **the data directory.** `--delete-data` removes it too, after you type `delete all local data` (or pass `--confirm "delete all local data"`). If a Milestone 7 directory (`~/.ga4-mobile-debugger`) is still there next to `~/.nexus-mobile`, both are listed by path, and the phrase removes both.
+* **the data directory.** `--delete-data` removes it too, after you type `delete all local data` (or pass `--confirm "delete all local data"`).
 * **the checkout.** Remove it with `rm -rf <checkout>`.
 * **the Homebrew tools.** Remove them with `brew uninstall --cask android-platform-tools` and `brew uninstall libimobiledevice`.
 

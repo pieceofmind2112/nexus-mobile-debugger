@@ -8,7 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ACTIVE_SESSION_STATUSES, checkSessionExport } from "@nexus-mobile/event-engine";
-import { MIGRATIONS, openDatabase, schemaVersion } from "../src/db/database.ts";
+import { MIGRATIONS, openDatabase, schemaVersion, SCHEMA_VERSION } from "../src/db/database.ts";
 import { ACTIVE_STATUSES, Repository } from "../src/db/repository.ts";
 import { exportSession, importSession } from "../src/services/session-transfer.ts";
 
@@ -26,9 +26,9 @@ function sessionWith(repo: Repository, id: string, status: "running" | "paused" 
 
 describe("migration 7: capture_pauses", () => {
   test("adds the table with its indexes; one open pause per session; rows go with their session", () => {
-    expect(MIGRATIONS.at(-1)).toMatchObject({ version: 7, name: "capture pauses" });
+    expect(MIGRATIONS.find((m) => m.version === 7)).toMatchObject({ version: 7, name: "capture pauses" });
     const db = openDatabase(":memory:");
-    expect(schemaVersion(db)).toBe(7);
+    expect(schemaVersion(db)).toBe(SCHEMA_VERSION);
     const indexes = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'capture_pauses'").all() as Array<{ name: string }>).map((r) => r.name);
     expect(indexes).toEqual(expect.arrayContaining(["capture_pauses_session", "capture_pauses_one_open"]));
     const repo = new Repository(db);
@@ -49,7 +49,7 @@ describe("migration 7: capture_pauses", () => {
     expect(repo.pauseRows("ses_a")).toEqual([]);
   });
 
-  test("a v6 database migrates to v7 with its sessions intact", () => {
+  test("a v6 database migrates to the current version with its sessions intact", () => {
     const dir = mkdtempSync(join(tmpdir(), "nexus-mobile-m7-mig-"));
     const path = join(dir, "agent.sqlite");
     // Build a v6 file by applying migrations 1-6 only.
@@ -64,7 +64,7 @@ describe("migration 7: capture_pauses", () => {
               VALUES ('ses_v6', 'R5CR206FTHB', 'android', 'com.chickfila.play', '2026-12-01T00:00:00Z', 'stopped', '[]', '1.0.0')`);
     raw.close();
     const db = openDatabase(path, { backupDir: join(dir, "backups") });
-    expect(schemaVersion(db)).toBe(7);
+    expect(schemaVersion(db)).toBe(SCHEMA_VERSION);
     const repo = new Repository(db);
     expect(repo.getSession("ses_v6")).toMatchObject({ status: "stopped" });
     expect(repo.pauses("ses_v6")).toEqual([]);

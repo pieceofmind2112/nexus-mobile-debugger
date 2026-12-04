@@ -1,8 +1,7 @@
 /**
  * Every test worker, and every child process that inherits its environment,
  * gets a scratch HOME. A test that forgets an explicit data-dir variable then
- * finds an empty scratch home, never the real ~/.nexus-mobile or the old
- * ~/.ga4-mobile-debugger (which an agent start would adopt).
+ * finds an empty scratch home, never the real ~/.nexus-mobile.
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

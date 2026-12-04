@@ -226,6 +226,27 @@ export const MIGRATIONS: Migration[] = [
       CREATE UNIQUE INDEX capture_pauses_one_open ON capture_pauses(capture_session_id) WHERE ended_at IS NULL;
     `,
   },
+  {
+    version: 8,
+    name: "rule set format id",
+    // Milestone 9: a rule set saved by Milestone 7 still carries the format id
+    // it had before the Milestone 8 rename ("ga4md.rules"). Milestone 8 read it
+    // as "nexus-mobile.rules" and wrote the new id only on the next save;
+    // Milestone 9 reads only the new id, so stored rows are rewritten here
+    // once, or those rules would stop loading. This is the only place the old
+    // id may appear in the code. Only the format field changes (revision and
+    // updated_at are kept: it is not an edit). No other table stores a format
+    // id: settings and retention_runs hold retention settings, capture_sessions
+    // holds tool details and log tags, and an imported session export's rule
+    // set is not stored. A row that is not valid JSON is left as it is (reading
+    // it fails, as before). Idempotent: a second run, or a database without old
+    // ids, matches no row.
+    sql: `
+      UPDATE rule_sets
+         SET json = json_set(json, '$.format', 'nexus-mobile.rules')
+       WHERE json_valid(json) AND json_extract(json, '$.format') = 'ga4md.rules';
+    `,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

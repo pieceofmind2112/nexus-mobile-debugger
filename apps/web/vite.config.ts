@@ -11,12 +11,10 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { locateDataDir } from "@nexus-mobile/event-engine/data-dir";
-import { envValue, legacyEnvNotice, legacyEnvUses } from "@nexus-mobile/event-engine/env";
+import { envValue } from "@nexus-mobile/event-engine/env";
 import { injectTokenMeta } from "@nexus-mobile/event-engine/token-meta";
 
 const agentPort = Number(envValue(process.env, "PORT") ?? 4173);
-const notice = legacyEnvNotice(legacyEnvUses(process.env));
-if (notice) console.warn(notice);
 
 function agentToken(): Plugin {
   return {
@@ -27,7 +25,6 @@ function agentToken(): Plugin {
       handler(html) {
         let token = "";
         try {
-          // Located on every page load: the agent may have just moved the Milestone 7 directory.
           token = readFileSync(join(locateDataDir(process.env).dir, "agent-token"), "utf8").trim();
         } catch {
           // Agent not started yet: the UI says so and a reload picks the token up.
