@@ -1,4 +1,4 @@
-import type { CaptureStatus, CaptureStatusInfo, DeviceListing } from "@ga4md/event-engine/protocol";
+import type { CaptureStatus, CaptureStatusInfo, DeviceListing } from "@nexus-mobile/event-engine/protocol";
 import { PKG } from "./helpers.ts";
 
 export const SERIAL = "R5CR206FTHB";

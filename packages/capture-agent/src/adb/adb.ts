@@ -11,7 +11,8 @@ import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child
 import { accessSync, constants } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import { AndroidPackageSchema } from "@ga4md/event-engine";
+import { AndroidPackageSchema } from "@nexus-mobile/event-engine";
+import { envValue } from "@nexus-mobile/event-engine/env";
 
 export interface AdbResult {
   stdout: string;
@@ -31,12 +32,12 @@ export class AdbNotFoundError extends Error {
 }
 
 /**
- * Finds adb: $GA4MD_ADB, then $PATH, then the usual install locations
+ * Finds adb: $NEXUS_MOBILE_ADB (read with envValue), then $PATH, then the usual install locations
  * (`fallbacks: false` skips those; the preflight tests use it).
  */
 export function locateAdb(env: NodeJS.ProcessEnv = process.env, fallbacks = true): string | null {
   const candidates = [
-    env.GA4MD_ADB,
+    envValue(env, "ADB"),
     ...(env.PATH ?? "").split(delimiter).filter(Boolean).map((d) => join(d, "adb")),
     ...(fallbacks
       ? ["/opt/homebrew/bin/adb", "/usr/local/bin/adb", env.ANDROID_HOME && join(env.ANDROID_HOME, "platform-tools", "adb"), join(homedir(), "Library", "Android", "sdk", "platform-tools", "adb")]

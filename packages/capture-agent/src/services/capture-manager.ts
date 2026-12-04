@@ -5,7 +5,7 @@
  * Apple tooling stay in their adapters.
  */
 import { execFile } from "node:child_process";
-import type { AgentNotification, CaptureStatus, CaptureStatusInfo, IosDebugModeStatus, IosLaunchResult, Platform, RecoveredSession } from "@ga4md/event-engine";
+import type { AgentNotification, CaptureStatus, CaptureStatusInfo, IosDebugModeStatus, IosLaunchResult, Platform, RecoveredSession } from "@nexus-mobile/event-engine";
 import { cmd, DEBUG_PROP, FA_TAGS, locateAdb, type Adb } from "../adb/adb.ts";
 import { parseAdbDevices } from "../adb/devices.ts";
 import type { ResolverTiming } from "../adapters/ios/attribution.ts";
@@ -85,7 +85,7 @@ export class CaptureManager {
 
   adb(): Adb {
     const path = (this.deps.findAdb ?? (() => locateAdb()))();
-    if (!path) throw new CaptureError("adb_missing", 503, "adb was not found. Install Android platform-tools or set GA4MD_ADB.");
+    if (!path) throw new CaptureError("adb_missing", 503, "adb was not found. Install Android platform-tools or set NEXUS_MOBILE_ADB.");
     return this.deps.makeAdb(path);
   }
 

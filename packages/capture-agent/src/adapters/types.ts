@@ -3,7 +3,7 @@
  * ingest, storage, server and UI only see these shapes; adb and Apple device
  * tooling stay inside their adapters (android-capture.ts, adapters/ios/).
  */
-import type { CaptureStatusInfo, Platform, SessionStatus, StopReport } from "@ga4md/event-engine";
+import type { CaptureStatusInfo, Platform, SessionStatus, StopReport } from "@nexus-mobile/event-engine";
 
 export class CaptureError extends Error {
   readonly code: string;

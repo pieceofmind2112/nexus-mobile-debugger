@@ -2,7 +2,7 @@
  * Live debugger view model (Milestone 7). Pure functions only; the hero card,
  * the workbench and the tests call these.
  */
-import type { NormalizedEvent, PauseInterval, QaResult, QaStatus } from "@ga4md/event-engine/protocol";
+import type { NormalizedEvent, PauseInterval, QaResult, QaStatus } from "@nexus-mobile/event-engine/protocol";
 import { sortForDisplay, targetText } from "../qa/model.ts";
 
 // --- event type icon -----------------------------------------------------------

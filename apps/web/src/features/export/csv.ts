@@ -15,7 +15,7 @@
  *  - RFC 4180: every field quoted, quotes doubled, CRLF between rows; newlines
  *    inside a value are kept. A UTF-8 byte-order mark lets Excel detect UTF-8.
  */
-import type { NormalizedEvent } from "@ga4md/event-engine/protocol";
+import type { NormalizedEvent } from "@nexus-mobile/event-engine/protocol";
 
 export const CSV_COLUMNS = [
   "session_id",

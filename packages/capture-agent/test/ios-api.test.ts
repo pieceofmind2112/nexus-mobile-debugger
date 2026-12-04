@@ -14,7 +14,7 @@ import {
   SessionExportSchema,
   type RuleSet,
   type SessionExport,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 import { openDatabase } from "../src/db/database.ts";
 import { Repository } from "../src/db/repository.ts";
 import { buildServer } from "../src/server/app.ts";

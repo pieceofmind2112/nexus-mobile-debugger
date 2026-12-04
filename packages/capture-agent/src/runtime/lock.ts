@@ -50,7 +50,7 @@ export function acquireLock(path: string, info: LockInfo, log?: Logger): () => v
         throw new AgentStartError(
           "already_running",
           `another agent (pid ${held.pid}, port ${held.port}) is already using this data directory`,
-          `Stop it first (ga4md stop, or kill ${held.pid}), or use another GA4MD_DATA_DIR.`,
+          `Stop it first (nexus-mobile stop, or kill ${held.pid}), or use another NEXUS_MOBILE_DATA_DIR.`,
         );
       }
       log?.warn("agent.lock_stale", { stalePid: held?.pid ?? null });

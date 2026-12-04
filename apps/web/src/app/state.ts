@@ -17,8 +17,8 @@ import type {
   NormalizedEvent,
   RecoveredSession,
   StopReport,
-} from "@ga4md/event-engine/protocol";
-import { ACTIVE_SESSION_STATUSES } from "@ga4md/event-engine/protocol";
+} from "@nexus-mobile/event-engine/protocol";
+import { ACTIVE_SESSION_STATUSES } from "@nexus-mobile/event-engine/protocol";
 import { applySnapshot, emptyStream, eventsCreated, eventsUpdated, selectSession, type StreamState } from "../features/live-events/stream.ts";
 
 export type Connection =

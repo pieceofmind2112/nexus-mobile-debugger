@@ -1,6 +1,6 @@
 /** Reads an app's QA rules from the agent, again whenever the agent announces a change (`rules.updated`). */
 import { useEffect, useState } from "react";
-import type { EventRule, StoredRuleSet } from "@ga4md/event-engine/protocol";
+import type { EventRule, StoredRuleSet } from "@nexus-mobile/event-engine/protocol";
 import { useApi, useApp } from "../../app/context.tsx";
 import { createStore } from "../../lib/store.ts";
 

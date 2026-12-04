@@ -33,7 +33,7 @@ import {
   StopCaptureResponseSchema,
   PauseCaptureResponseSchema,
   type IosCaptureMode,
-} from "@ga4md/event-engine/protocol";
+} from "@nexus-mobile/event-engine/protocol";
 
 export type StartCaptureBody =
   | { packageName: string; relaunch: boolean }

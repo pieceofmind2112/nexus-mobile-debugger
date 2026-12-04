@@ -1,6 +1,6 @@
 /** Milestone 7: the inspector's code view keeps the stored JSON verbatim and only marks parameters a QA finding names. */
 import { describe, expect, test } from "vitest";
-import type { QaResult } from "@ga4md/event-engine/protocol";
+import type { QaResult } from "@nexus-mobile/event-engine/protocol";
 import { annotateEventJson, tokenizeJsonLine } from "../src/features/inspector/codeview.ts";
 import { eventJson } from "../src/features/inspector/model.ts";
 import { realEvents } from "./helpers.ts";

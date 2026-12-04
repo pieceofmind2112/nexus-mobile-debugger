@@ -13,7 +13,7 @@ import {
   type FindingsResponse,
   type QaSnapshot,
   type StoredRuleSet,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 import type { Repository } from "../db/repository.ts";
 
 export class RulesError extends Error {

@@ -1,6 +1,6 @@
 /** Milestone 7: the Session Timeline shows each pause as a labelled gap, placed by host receive time. */
 import { describe, expect, test } from "vitest";
-import type { NormalizedEvent, PauseInterval } from "@ga4md/event-engine/protocol";
+import type { NormalizedEvent, PauseInterval } from "@nexus-mobile/event-engine/protocol";
 import { buildTimeline, defaultTimelineFilter, eventsOf, filterTimeline, withPauses } from "../src/features/sessions/timeline.ts";
 import { realEvents } from "./helpers.ts";
 

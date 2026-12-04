@@ -5,7 +5,7 @@
  * adapter's: it creates a new ChildCollector for every spawn.
  */
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { LineSplitter } from "@ga4md/event-engine";
+import { LineSplitter } from "@nexus-mobile/event-engine";
 
 export interface CollectorHandlers {
   /** Complete lines from one stdout chunk, with the host time the chunk arrived. */

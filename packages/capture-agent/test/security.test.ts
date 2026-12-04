@@ -21,7 +21,7 @@ import { freePort } from "./helpers/net.ts";
 const TOKEN = "test-token-0123456789";
 const HOST = "127.0.0.1:4173";
 const auth = { host: HOST, authorization: `Bearer ${TOKEN}` };
-const scratch = (name: string) => mkdtempSync(join(tmpdir(), `ga4md-m6-${name}-`));
+const scratch = (name: string) => mkdtempSync(join(tmpdir(), `nexus-mobile-m6-${name}-`));
 const mode = (p: string) => (statSync(p).mode & 0o777).toString(8);
 
 function setup(webDist: string | null = null) {
@@ -47,10 +47,10 @@ describe("§3 audit: loopback binding", () => {
     expect(typeof a === "object" && a?.address).toBe("127.0.0.1");
   });
 
-  test("no source file binds to 0.0.0.0 or another host, and none takes the host from the environment", () => {
+  test("no source file binds to 0.0.0.0 or another host, and none takes the host from the environment (under the new or the old name)", () => {
     const src = fileURLToPath(new URL("../src", import.meta.url));
     const files = readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith(".ts"));
-    expect(files.filter((f) => /0\.0\.0\.0|"::"|GA4MD_HOST/.test(readFileSync(join(src, f), "utf8")))).toEqual([]);
+    expect(files.filter((f) => /0\.0\.0\.0|"::"|NEXUS_MOBILE_HOST|GA4MD_HOST/.test(readFileSync(join(src, f), "utf8")))).toEqual([]);
   });
 });
 
@@ -87,7 +87,7 @@ describe("§3 audit: request checks", () => {
   test("Origin: a WebSocket handshake from a foreign origin is refused before the upgrade", async () => {
     const r = await app.inject({
       method: "GET", url: "/api/ws",
-      headers: { host: HOST, origin: "https://evil.example", upgrade: "websocket", connection: "Upgrade", "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==", "sec-websocket-version": "13", "sec-websocket-protocol": `ga4md.v1, ga4md.token.${TOKEN}` },
+      headers: { host: HOST, origin: "https://evil.example", upgrade: "websocket", connection: "Upgrade", "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==", "sec-websocket-version": "13", "sec-websocket-protocol": `nexus-mobile.v1, nexus-mobile.token.${TOKEN}` },
     });
     expect(r.statusCode).toBe(403);
   });
@@ -200,7 +200,7 @@ describe("§3 audit: the served index page", () => {
   test("strict CSP, no-store, the token only in its meta tag", async () => {
     const dist = scratch("dist");
     mkdirSync(join(dist, "assets"));
-    writeFileSync(join(dist, "index.html"), '<!doctype html><html><head><meta name="ga4md-agent-token" content="" /></head><body></body></html>');
+    writeFileSync(join(dist, "index.html"), '<!doctype html><html><head><meta name="nexus-mobile-agent-token" content="" /></head><body></body></html>');
     const { app } = setup(dist);
     const r = await app.inject({ method: "GET", url: "/", headers: { host: HOST } });
     expect(r.statusCode).toBe(200);

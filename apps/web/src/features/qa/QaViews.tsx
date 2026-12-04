@@ -4,7 +4,7 @@
  * from the event and renders as text.
  */
 import { useState } from "react";
-import { QA_STATUS_LABELS, type NormalizedEvent, type QaResult, type QaStatus } from "@ga4md/event-engine/protocol";
+import { QA_STATUS_LABELS, type NormalizedEvent, type QaResult, type QaStatus } from "@nexus-mobile/event-engine/protocol";
 import { href } from "../../app/route.ts";
 import { Icon, type IconName } from "../../components/icons.tsx";
 import { Badge, Button } from "../../components/ui.tsx";

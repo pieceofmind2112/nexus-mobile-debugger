@@ -15,7 +15,7 @@ import {
   SessionExportSchema,
   SessionListSchema,
   type SessionExport,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 import { openDatabase } from "../src/db/database.ts";
 import { Repository } from "../src/db/repository.ts";
 import { buildServer, IMPORT_BODY_LIMIT } from "../src/server/app.ts";
@@ -103,11 +103,11 @@ describe("session history", () => {
 
 describe("export", () => {
   test("is a valid, self-consistent session file with every raw line", async () => {
-    expect(exportHeaders).toEqual({ status: 200, disposition: `attachment; filename="ga4md-session-${sessionId}.json"` });
+    expect(exportHeaders).toEqual({ status: 200, disposition: `attachment; filename="nexus-mobile-session-${sessionId}.json"` });
     expect(SessionExportSchema.safeParse(exported).success).toBe(true);
     expect(checkSessionExport(exported).ok).toBe(true);
     const listed = SessionListSchema.parse((await get("/api/sessions")).json()).sessions[0];
-    expect(exported).toMatchObject({ format: "ga4md.session", formatVersion: 2, eventModelVersion: 1, redaction: null, parserVersions: { android: "1.0.0" } });
+    expect(exported).toMatchObject({ format: "nexus-mobile.session", formatVersion: 2, eventModelVersion: 1, redaction: null, parserVersions: { android: "1.0.0" } });
     // No rules saved for the app: the defaults (duplicate heuristic only) were used.
     expect(exported.qa).toMatchObject({ engineVersion: "1.0.0", rulesFormatVersion: 1, ruleSetRevision: null, ruleSet: { appIdentifier: PKG, events: [] } });
     expect(exported.rawRecords).toHaveLength(listed.raw_count);
@@ -221,7 +221,7 @@ describe("import (reopen locally)", () => {
 describe("import refuses malformed or hostile files, and stores nothing", () => {
   const cases: Array<[string, () => unknown, string]> = [
     ["not an object", () => [1, 2], "not_an_export"],
-    ["a single-event export", () => ({ ...exported, format: "ga4md.event" }), "not_a_session_export"],
+    ["a single-event export", () => ({ ...exported, format: "nexus-mobile.event" }), "not_a_session_export"],
     ["an unknown format version", () => ({ ...exported, formatVersion: 99 }), "unsupported_version"],
     ["an unknown event model version", () => ({ ...exported, eventModelVersion: 2 }), "unsupported_version"],
     ["an unknown top-level key", () => ({ ...exported, extra: true }), "invalid_export"],
@@ -328,5 +328,64 @@ describe("import refuses malformed or hostile files, and stores nothing", () => 
     expect(await sessionCount()).toBe(before);
     expect(repo.listSessions().every((s) => s.raw_count > 0)).toBe(true);
     expect((await get(`/api/sessions/${sessionId}/raw-records?limit=5000`)).json().rawRecords.length).toBe(rawBefore);
+  });
+});
+
+// Milestone 8: files from M7 and older carry the old ids (legacy-ga4md shim, remove in M9).
+describe("Milestone 8: old and new format ids", () => {
+  const asM7 = () => {
+    const x = clone(exported) as unknown as Record<string, unknown> & { qa: { ruleSet: Record<string, unknown> } };
+    x.format = "ga4md.session";
+    x.qa.ruleSet.format = "ga4md.rules";
+    return x;
+  };
+
+  test("a ga4md.session export (with ga4md.rules inside) imports, and exporting it again writes only the new ids", async () => {
+    const r = await importFile(asM7(), "?as=copy");
+    expect(r.statusCode).toBe(201);
+    const copy = ImportResultSchema.parse(r.json()).session.id;
+    try {
+      const again = await get(`/api/sessions/${copy}/export`);
+      expect(again.headers["content-disposition"]).toBe(`attachment; filename="nexus-mobile-session-${copy}.json"`);
+      expect(again.body).not.toMatch(/ga4md/);
+      expect(again.json()).toMatchObject({ format: "nexus-mobile.session", qa: { ruleSet: { format: "nexus-mobile.rules" } } });
+    } finally {
+      await app.inject({ method: "DELETE", url: `/api/sessions/${copy}`, headers: auth });
+    }
+  });
+
+  test("a nexus-mobile.session export imports; the check reads both ids as the new one", async () => {
+    const r = await importFile(exported, "?as=copy");
+    expect(r.statusCode).toBe(201);
+    await app.inject({ method: "DELETE", url: `/api/sessions/${ImportResultSchema.parse(r.json()).session.id}`, headers: auth });
+    for (const file of [exported, asM7()]) {
+      const c = checkSessionExport(file);
+      expect(c.ok && c.value.format).toBe("nexus-mobile.session");
+      expect(c.ok && c.value.qa?.ruleSet.format).toBe("nexus-mobile.rules");
+    }
+  });
+
+  test("a single-event export is refused with the same hint under either id", async () => {
+    for (const format of ["nexus-mobile.event", "ga4md.event"]) {
+      const r = await importFile({ ...exported, format });
+      expect(r.statusCode).toBe(400);
+      expect(r.json().error.code).toBe("not_a_session_export");
+      expect(JSON.stringify(r.json())).toContain("single-event export");
+    }
+  });
+
+  test("a rule set saved by M7 (ga4md.rules in the database) is read as nexus-mobile.rules; saving writes the new id", async () => {
+    const app2 = "com.example.m7rules";
+    const m7 = { format: "ga4md.rules", formatVersion: 1, appIdentifier: app2, eventNameConvention: { enabled: false, preset: "snake_case" }, duplicates: { enabled: true, windowMs: 1000, ignoreParameters: [] }, events: [] };
+    repo.putRuleSet(app2, JSON.stringify(m7), null, "2026-12-03T18:00:00.000Z");
+    const read = (await get(`/api/rules/${app2}`)).json();
+    expect(read).toMatchObject({ stored: true, revision: 1, ruleSet: { ...m7, format: "nexus-mobile.rules" } });
+    // The stored row is not rewritten by reading it.
+    expect(repo.getRuleSetRow(app2)!.json).toContain('"ga4md.rules"');
+    const put = await app.inject({ method: "PUT", url: `/api/rules/${app2}`, headers: json, payload: { ruleSet: m7, baseRevision: 1 } });
+    expect(put.statusCode).toBe(200);
+    expect(put.json().ruleSet.format).toBe("nexus-mobile.rules");
+    expect(repo.getRuleSetRow(app2)!.json).toContain('"nexus-mobile.rules"');
+    expect(repo.getRuleSetRow(app2)!.json).not.toContain("ga4md");
   });
 });

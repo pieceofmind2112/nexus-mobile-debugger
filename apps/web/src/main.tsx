@@ -51,7 +51,7 @@ theme.subscribe(() => {
 client.start();
 window.addEventListener("beforeunload", () => client.stop());
 // Dev server only (stripped from builds): lets a developer drop the socket to exercise reconnect recovery.
-if (import.meta.env.DEV) Object.assign(window, { __ga4md: { client, store } });
+if (import.meta.env.DEV) Object.assign(window, { __nexusMobile: { client, store } });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

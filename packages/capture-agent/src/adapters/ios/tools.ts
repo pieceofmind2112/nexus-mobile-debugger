@@ -14,7 +14,8 @@ import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child
 import { accessSync, constants, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import type { DevicectlAvailability, IosTools } from "@ga4md/event-engine";
+import type { DevicectlAvailability, IosTools } from "@nexus-mobile/event-engine";
+import { envValue } from "@nexus-mobile/event-engine/env";
 
 export interface RunResult {
   stdout: string;
@@ -51,9 +52,9 @@ export interface IosToolbox {
 
 const TOOL_NAMES: LibimobiledeviceTool[] = ["idevice_id", "idevicepair", "ideviceinfo", "idevicesyslog"];
 
-/** $GA4MD_IDEVICE_DIR, then $PATH, then the Homebrew locations (unless `fallbacks` is false). Re-checked on every call. */
+/** $NEXUS_MOBILE_IDEVICE_DIR (read with envValue), then $PATH, then the Homebrew locations (unless `fallbacks` is false). Re-checked on every call. */
 export function locateTool(name: LibimobiledeviceTool, env: NodeJS.ProcessEnv = process.env, fallbacks = true): string | null {
-  const dirs = [env.GA4MD_IDEVICE_DIR, ...(env.PATH ?? "").split(delimiter), ...(fallbacks ? ["/opt/homebrew/bin", "/usr/local/bin"] : [])].filter((d): d is string => !!d);
+  const dirs = [envValue(env, "IDEVICE_DIR"), ...(env.PATH ?? "").split(delimiter), ...(fallbacks ? ["/opt/homebrew/bin", "/usr/local/bin"] : [])].filter((d): d is string => !!d);
   for (const d of dirs) {
     const p = join(d, name);
     try {
@@ -102,7 +103,7 @@ export class IosCli implements IosToolbox {
 
   private readonly fallbacks: boolean;
 
-  /** `fallbacks: false`: look for the libimobiledevice tools only in GA4MD_IDEVICE_DIR and PATH (preflight tests). */
+  /** `fallbacks: false`: look for the libimobiledevice tools only in NEXUS_MOBILE_IDEVICE_DIR and PATH (preflight tests). */
   constructor(env: NodeJS.ProcessEnv = process.env, opts: { fallbacks?: boolean } = {}) {
     this.env = env;
     this.fallbacks = opts.fallbacks ?? true;
@@ -152,7 +153,7 @@ export class IosCli implements IosToolbox {
   private async resolveDevicectl(): Promise<DevicectlAvailability> {
     const sel = await exec("/usr/bin/xcode-select", ["-p"], { timeoutMs: 5_000 });
     const xcodeSelectPath = sel.code === 0 ? sel.stdout.trim() || null : null;
-    const explicit = this.env.GA4MD_DEVELOPER_DIR || this.env.DEVELOPER_DIR;
+    const explicit = envValue(this.env, "DEVELOPER_DIR") || this.env.DEVELOPER_DIR;
     if (explicit) {
       const v = await this.tryDevicectl(explicit);
       return v
@@ -176,7 +177,7 @@ export class IosCli implements IosToolbox {
       available: false, developerDir: null, how: "none", xcodeSelectPath, version: null,
       explanation:
         "devicectl was not found (it ships with Xcode 15 or later). Without it the agent cannot read Developer Mode, check that the app is installed, " +
-        "resolve which app a log record came from (events are marked ambiguous), or relaunch the app with debug mode. Install Xcode, or set GA4MD_DEVELOPER_DIR to its Contents/Developer folder.",
+        "resolve which app a log record came from (events are marked ambiguous), or relaunch the app with debug mode. Install Xcode, or set NEXUS_MOBILE_DEVELOPER_DIR to its Contents/Developer folder.",
     };
   }
 
@@ -184,7 +185,7 @@ export class IosCli implements IosToolbox {
     const avail = await this.devicectlAvailability();
     const command = ["devicectl", ...args];
     if (!avail.available) return { command, code: null, json: null, stdout: "", stderr: avail.explanation, outcome: null, error: avail.explanation };
-    const dir = mkdtempSync(join(tmpdir(), "ga4md-devicectl-"));
+    const dir = mkdtempSync(join(tmpdir(), "nexus-mobile-devicectl-"));
     const out = join(dir, "out.json");
     try {
       const env = avail.developerDir ? { ...this.env, DEVELOPER_DIR: avail.developerDir } : this.env;

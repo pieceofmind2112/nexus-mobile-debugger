@@ -2,7 +2,7 @@
  * iOS device discovery over USB, and readers for devicectl's JSON output
  * (jsonVersion 2, devicectl 397.28; shapes copied from the real iPhone 16 Pro).
  */
-import type { DeviceInfo, DevicectlAvailability, IosListing } from "@ga4md/event-engine";
+import type { DeviceInfo, DevicectlAvailability, IosListing } from "@nexus-mobile/event-engine";
 import { iosCmd, type IosToolbox } from "./tools.ts";
 
 const UDID_LINE = /^[0-9A-Fa-f-]{20,64}$/;
@@ -149,7 +149,7 @@ export async function listIosDevices(tb: IosToolbox): Promise<IosDeviceListing> 
     return {
       ios: {
         status: "tools_missing", ...base,
-        message: "libimobiledevice was not found (idevice_id, idevicepair, idevicesyslog). Install it with: brew install libimobiledevice, or set GA4MD_IDEVICE_DIR.",
+        message: "libimobiledevice was not found (idevice_id, idevicepair, idevicesyslog). Install it with: brew install libimobiledevice, or set NEXUS_MOBILE_IDEVICE_DIR.",
       },
       devices: [],
       devicectl: new Map(),

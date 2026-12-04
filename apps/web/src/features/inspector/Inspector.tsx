@@ -4,7 +4,7 @@
  * always on screen; types stay as stated (or "unknown").
  */
 import { Fragment, useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { EvidenceLine, JsonValue, NormalizedEvent, QaResult } from "@ga4md/event-engine/protocol";
+import type { EvidenceLine, JsonValue, NormalizedEvent, QaResult } from "@nexus-mobile/event-engine/protocol";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { CopyButton } from "../../components/CopyButton.tsx";

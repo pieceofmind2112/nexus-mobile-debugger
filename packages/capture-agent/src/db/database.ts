@@ -136,7 +136,7 @@ export const MIGRATIONS: Migration[] = [
   {
     version: 3,
     name: "qa rule sets",
-    // One rule set per app package (a ga4md.rules document, validated on every
+    // One rule set per app package (a nexus-mobile.rules document, validated on every
     // write and read). Findings are never stored: they are computed from the
     // events and the current rules whenever they are read.
     sql: `
@@ -266,7 +266,7 @@ export function openDatabase(path: string, opts: OpenOptions = {}): DatabaseSync
     throw new AgentStartError(
       "db_newer_than_agent",
       `the database ${path} is at schema version ${from}, newer than this agent supports (${SCHEMA_VERSION})`,
-      "Run the newer version of the agent, or point GA4MD_DATA_DIR at another directory. The file was not changed.",
+      "Run the newer version of the agent, or point NEXUS_MOBILE_DATA_DIR at another directory. The file was not changed.",
     );
   }
   if (file && from > 0 && from < SCHEMA_VERSION && opts.backupDir) backupBeforeMigration(db, opts.backupDir, from, opts);

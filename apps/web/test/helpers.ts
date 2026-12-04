@@ -4,8 +4,8 @@
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { normalizeAndroidEvent, NormalizedEventSchema, parseFirebaseLogcat, type NormalizedEvent } from "@ga4md/event-engine";
-import type { AgentMessage, AgentNotification, EvidenceLine } from "@ga4md/event-engine/protocol";
+import { normalizeAndroidEvent, NormalizedEventSchema, parseFirebaseLogcat, type NormalizedEvent } from "@nexus-mobile/event-engine";
+import type { AgentMessage, AgentNotification, EvidenceLine } from "@nexus-mobile/event-engine/protocol";
 
 export const PKG = "com.chickfila.play";
 const FIXTURE = fileURLToPath(new URL("../../../fixtures/android/cfa-play-2026.6.1_fa_threadtime-year-zone-uid.log", import.meta.url));

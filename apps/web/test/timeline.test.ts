@@ -3,7 +3,7 @@
  * rejected events and diagnostics are built here to test placement.
  */
 import { describe, expect, test } from "vitest";
-import type { EventPage, NormalizedEvent, RejectedEvent, SessionDiagnostic } from "@ga4md/event-engine/protocol";
+import type { EventPage, NormalizedEvent, RejectedEvent, SessionDiagnostic } from "@nexus-mobile/event-engine/protocol";
 import { buildTimeline, defaultTimelineFilter, durationText, eventsOf, filterTimeline, itemMatches, loadAllEvents, matchingParams } from "../src/features/sessions/timeline.ts";
 import { realEvents, syntheticPurchase } from "./helpers.ts";
 

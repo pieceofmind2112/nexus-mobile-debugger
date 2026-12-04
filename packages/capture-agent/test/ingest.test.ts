@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
-import { LineSplitter, NormalizedEventSchema } from "@ga4md/event-engine";
+import { LineSplitter, NormalizedEventSchema } from "@nexus-mobile/event-engine";
 import { openDatabase } from "../src/db/database.ts";
 import { Repository } from "../src/db/repository.ts";
 import { SessionIngest } from "../src/services/ingest.ts";

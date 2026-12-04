@@ -3,7 +3,7 @@
  * hero card, the workbench, and the Change device drawer (`#/devices`).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { SessionDetail } from "@ga4md/event-engine/protocol";
+import type { SessionDetail } from "@nexus-mobile/event-engine/protocol";
 import { packageNameError } from "../../app/actions.ts";
 import { PageIntro } from "../../app/App.tsx";
 import { useActions, useApi, useApp } from "../../app/context.tsx";

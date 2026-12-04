@@ -8,7 +8,7 @@
  *  3. Every /api route except /api/health needs the per-launch token
  *     (`Authorization: Bearer <token>`), stored 0600 in the data directory.
  *     Browsers cannot set headers on a WebSocket, so /api/ws also accepts it as
- *     the offered subprotocol `ga4md.token.<token>`.
+ *     the offered subprotocol `nexus-mobile.token.<token>` (or the Milestone 7 pair; see pickWsProtocol).
  *  4. Bodies of state-changing requests must be JSON (no form posts), whether
  *     they are sent with Content-Length or chunked. Fastify's text/plain parser
  *     is removed, so no other body type is ever parsed.
@@ -45,9 +45,9 @@ import {
   PutRuleSetBodySchema,
   injectTokenMeta,
   WS_PATH,
-  WS_SUBPROTOCOL,
-  WS_TOKEN_PROTOCOL_PREFIX,
-} from "@ga4md/event-engine";
+  AGENT_HEALTH_NAME,
+  pickWsProtocol,
+} from "@nexus-mobile/event-engine";
 import { listAndroidDevices } from "../adb/devices.ts";
 import { iosSignature } from "../adapters/ios/devices.ts";
 import { cmd, locateAdb, type Adb } from "../adb/adb.ts";
@@ -138,8 +138,7 @@ function tokenFrom(req: { url: string; headers: Record<string, string | string[]
   const bearer = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ""))?.[1];
   if (bearer !== undefined) return bearer;
   if (pathOf(req.url) !== WS_PATH || String(req.headers.upgrade ?? "").toLowerCase() !== "websocket") return undefined;
-  const offered = String(req.headers["sec-websocket-protocol"] ?? "").split(",").map((p) => p.trim());
-  return offered.find((p) => p.startsWith(WS_TOKEN_PROTOCOL_PREFIX))?.slice(WS_TOKEN_PROTOCOL_PREFIX.length);
+  return pickWsProtocol(String(req.headers["sec-websocket-protocol"] ?? "").split(","))?.token;
 }
 
 const pathOf = (url: string) => url.split("?", 1)[0];
@@ -271,7 +270,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   app.get("/api/health", async () => ({
     ok: true,
-    name: "ga4-mobile-debugger-agent",
+    name: AGENT_HEALTH_NAME,
     version: AGENT_VERSION,
     protocolVersion: PROTOCOL_VERSION,
     parserVersions: { android: ANDROID_PARSER_VERSION, ios: IOS_PARSER_VERSION },
@@ -285,8 +284,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   app.register(fastifyWebsocket, {
     options: {
       maxPayload: 4 * 1024,
-      // Echo only the protocol name, never the token protocol.
-      handleProtocols: (protocols: Set<string>) => (protocols.has(WS_SUBPROTOCOL) ? WS_SUBPROTOCOL : false),
+      // Echo only the protocol name the client offered with its token, never the token protocol.
+      handleProtocols: (protocols: Set<string>) => pickWsProtocol(protocols)?.protocol ?? false,
     },
   });
   app.register(async (scoped) => {
@@ -425,7 +424,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     const x = exportSession(deps.repo, id, { agentVersion: AGENT_VERSION, now: new Date().toISOString() });
     if (!x) return fail(reply, 404, "not_found", "no such session");
     const safeName = id.replace(/[^A-Za-z0-9_-]/g, "_");
-    return reply.header("content-disposition", `attachment; filename="ga4md-session-${safeName}.json"`).send(x);
+    return reply.header("content-disposition", `attachment; filename="nexus-mobile-session-${safeName}.json"`).send(x);
   });
 
   app.post("/api/sessions/import", { bodyLimit: IMPORT_BODY_LIMIT }, async (req, reply) => {

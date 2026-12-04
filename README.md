@@ -2,9 +2,9 @@
 
 Nexus Mobile is a local-first debugger for Google Analytics for Firebase events from physical Android and iOS devices.
 
-**Status:** Milestone 7 (the redesign: a new Live debugger page with a device hero card, the Needs attention panel and a JSON/Table code view; a Change device drawer; light and dark themes; the bundled Inter font; and **pause capture**) is implemented and tested; see *Using it*, *Theme and design* and *Pause and resume*. Milestone 6 (hardening and packaging: the `bin/ga4md` launcher with a preflight check and an optional login item, retention and bulk deletion, recovery after a crash or kill, structured application logs, redaction choices for JSON and CSV exports, a security audit) is implemented and tested; see *Install and run (macOS)*, *Data, retention and deletion*, *Restart and recovery*, *Application logs* and *Security model*. Milestone 5 (iOS capture over USB: device discovery, stream-only capture and opt-in relaunch in Firebase debug mode, attribution by pid, the same storage, UI, export and QA rules as Android) is complete and verified on a real iPhone 16 Pro. Milestone 4 (QA rules: per-app rule sets, findings in the Live stream, Inspector and Session Timeline, findings in session exports) is complete and verified on a real Galaxy S21. Milestone 3 (Event Inspector, session history, Session Timeline, export and import), Milestone 2 (browser UI: Device Manager and Live Event Stream) and Milestone 1 (Android capture agent) are complete. Milestone 0 findings, including the iOS answers: [docs/technical-spike.md](docs/technical-spike.md).
+**Status:** Milestone 8 (the identifiers that still used the old name are renamed: the `nexus-mobile` command, `NEXUS_MOBILE_*` variables, `~/.nexus-mobile`, the `local.nexus-mobile.agent` login item, the `nexus-mobile.*` file formats and WebSocket subprotocols, the `@nexus-mobile/*` packages; an existing install is adopted on its first start, and the old names keep working for this release) is implemented and tested; see *Upgrading from Milestone 7 or earlier*. Milestone 7 (the redesign: a new Live debugger page with a device hero card, the Needs attention panel and a JSON/Table code view; a Change device drawer; light and dark themes; the bundled Inter font; and **pause capture**) is implemented and tested; see *Using it*, *Theme and design* and *Pause and resume*. Milestone 6 (hardening and packaging: the `bin/nexus-mobile` launcher with a preflight check and an optional login item, retention and bulk deletion, recovery after a crash or kill, structured application logs, redaction choices for JSON and CSV exports, a security audit) is implemented and tested; see *Install and run (macOS)*, *Data, retention and deletion*, *Restart and recovery*, *Application logs* and *Security model*. Milestone 5 (iOS capture over USB: device discovery, stream-only capture and opt-in relaunch in Firebase debug mode, attribution by pid, the same storage, UI, export and QA rules as Android) is complete and verified on a real iPhone 16 Pro. Milestone 4 (QA rules: per-app rule sets, findings in the Live stream, Inspector and Session Timeline, findings in session exports) is complete and verified on a real Galaxy S21. Milestone 3 (Event Inspector, session history, Session Timeline, export and import), Milestone 2 (browser UI: Device Manager and Live Event Stream) and Milestone 1 (Android capture agent) are complete. Milestone 0 findings, including the iOS answers: [docs/technical-spike.md](docs/technical-spike.md).
 
-Deferred work, including the rename of the remaining `ga4md` identifiers: [docs/roadmap.md](docs/roadmap.md).
+Deferred work, and the Milestone 8 compatibility shims that Milestone 9 removes: [docs/roadmap.md](docs/roadmap.md).
 
 ## Layout
 
@@ -23,8 +23,8 @@ apps/web                React + Vite + Tailwind UI: Device Manager, Live Event S
                         src/runtime/: data dir and permissions, single-instance lock, structured logger;
                         src/agent.ts: start-up order and clean shutdown; src/services/data-management.ts: retention, deletion
 fixtures/               redacted real device captures (never commit raw captures)
-bin/ga4md               launcher (sh): checks Node >= 25, then runs scripts/ga4md.ts
-scripts/ga4md.ts        doctor, start, stop, status, open, logs, login-item, uninstall
+bin/nexus-mobile               launcher (sh): checks Node >= 25, then runs scripts/nexus-mobile.ts
+scripts/nexus-mobile.ts        doctor, start, stop, status, open, logs, login-item, uninstall
 scripts/redact-fixture.ts
 ```
 
@@ -39,25 +39,25 @@ This runs from the source checkout. Nothing is installed outside it unless you a
 3. **Get the code and its dependencies** (from the lockfile only):
 
    ```bash
-   git clone <repository URL> ga4-mobile-debugger && cd ga4-mobile-debugger
+   git clone <repository URL> nexus-mobile-debugger && cd nexus-mobile-debugger
    pnpm install --frozen-lockfile
    ```
 
 4. **Check what is missing**. Each line says what it is needed for and gives the exact fix:
 
    ```bash
-   bin/ga4md doctor
+   bin/nexus-mobile doctor
    ```
 
    | Check | Needed for | Fix |
    |---|---|---|
    | Node.js ≥ 25 | everything | `brew install node` (or `nvm install 25 && nvm use 25`) |
    | Dependencies | everything | `corepack enable pnpm && pnpm install --frozen-lockfile` |
-   | Web UI build | the browser UI | `ga4md start` builds it when the checkout changed, or `pnpm build:web` |
-   | adb | Android capture | `brew install --cask android-platform-tools` (or set `GA4MD_ADB`) |
-   | libimobiledevice (`idevice_id`, `idevicepair`, `ideviceinfo`, `idevicesyslog`; verified 1.4.0) | iOS capture | `brew install libimobiledevice` (or set `GA4MD_IDEVICE_DIR`) |
-   | Xcode devicectl (verified: Xcode 16.2, devicectl 397.28) | iOS: Developer Mode, installed apps, which app a log line came from, relaunch with debug mode | install Xcode 15+ and open it once, or set `GA4MD_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. If `xcode-select` points at the Command Line Tools, the agent sets `DEVELOPER_DIR` for its own devicectl commands only. It never runs `xcode-select -s`. |
-   | Port (default 4173) | the agent's listener | stop the other program (`lsof -nP -iTCP:4173 -sTCP:LISTEN`), or `GA4MD_PORT=<port>` |
+   | Web UI build | the browser UI | `nexus-mobile start` builds it when the checkout changed, or `pnpm build:web` |
+   | adb | Android capture | `brew install --cask android-platform-tools` (or set `NEXUS_MOBILE_ADB`) |
+   | libimobiledevice (`idevice_id`, `idevicepair`, `ideviceinfo`, `idevicesyslog`; verified 1.4.0) | iOS capture | `brew install libimobiledevice` (or set `NEXUS_MOBILE_IDEVICE_DIR`) |
+   | Xcode devicectl (verified: Xcode 16.2, devicectl 397.28) | iOS: Developer Mode, installed apps, which app a log line came from, relaunch with debug mode | install Xcode 15+ and open it once, or set `NEXUS_MOBILE_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. If `xcode-select` points at the Command Line Tools, the agent sets `DEVELOPER_DIR` for its own devicectl commands only. It never runs `xcode-select -s`. |
+   | Port (default 4173) | the agent's listener | stop the other program (`lsof -nP -iTCP:4173 -sTCP:LISTEN`), or `NEXUS_MOBILE_PORT=<port>` |
    | Data directory | sessions, token, logs, backups | a real directory you own; looser permissions are tightened at start |
 
    adb, libimobiledevice and Xcode are warnings, not failures: Android works without the iOS tools and the other way round. `doctor` exits 1 only when the agent cannot start. It reads the data directory without changing it.
@@ -65,37 +65,37 @@ This runs from the source checkout. Nothing is installed outside it unless you a
 5. **Start it**, then open **http://127.0.0.1:4173**:
 
    ```bash
-   bin/ga4md start --open
+   bin/nexus-mobile start --open
    ```
 
 6. **Android phone:** turn on USB debugging (Settings › About phone › tap *Build number* 7 times, then Developer options › USB debugging), plug it in, unlock it and accept *Allow USB debugging?*.
 7. **iPhone:** plug it in, unlock it, tap **Trust** and enter the passcode. Developer Mode (Settings › Privacy & Security) is needed only to relaunch the app with debug mode.
 
-To run `ga4md` from anywhere: `ln -s "$PWD/bin/ga4md" ~/bin/ga4md` (any folder on your `PATH`).
+To run `nexus-mobile` from anywhere: `ln -s "$PWD/bin/nexus-mobile" ~/bin/nexus-mobile` (any folder on your `PATH`).
 
 ### Commands
 
 ```text
-ga4md doctor [--json]                  preflight; exits 1 if the agent cannot start
-ga4md start [--background] [--open] [--no-build]
-ga4md stop                             SIGTERM: captures stop, Android log tags are restored
-ga4md status                           pid, URL, data dir, log file, login item
-ga4md open                             open the UI in the default browser
-ga4md logs [-n N] [-f] [--json]        the application log, readable (or raw JSON lines)
-ga4md login-item install|remove|status optional: start at login
-ga4md uninstall [--yes] [--delete-data]
+nexus-mobile doctor [--json]                  preflight; exits 1 if the agent cannot start
+nexus-mobile start [--background] [--open] [--no-build]
+nexus-mobile stop                             SIGTERM: captures stop, Android log tags are restored
+nexus-mobile status                           pid, URL, data dir, log file, login item
+nexus-mobile open                             open the UI in the default browser
+nexus-mobile logs [-n N] [-f] [--json]        the application log, readable (or raw JSON lines)
+nexus-mobile login-item install|remove|status optional: start at login
+nexus-mobile uninstall [--yes] [--delete-data]
 ```
 
 * **`start`** runs the agent in the foreground (Ctrl-C stops it cleanly). It first runs the preflight, and it rebuilds the web UI if the build is missing, was made from another commit, or the UI sources have uncommitted changes. `--background` detaches it, waits until `/api/health` answers, and prints the URL. Its console output then goes to `<data dir>/logs/console.log`.
-* **`stop`** sends SIGTERM to the agent named in the data dir's lock file, but only if that process really is the agent (`ps`). Then it waits up to 25 s.
-* **Startup is manual by default.** `ga4md login-item install` writes `~/Library/LaunchAgents/local.ga4md.agent.plist` and loads it with `launchctl bootstrap gui/<uid>`:
+* **`stop`** sends SIGTERM to the agent named in the data dir's lock file, but only if that process really is the agent (`ps`, or its answer on `/api/health`). Then it waits up to 25 s.
+* **Startup is manual by default.** `nexus-mobile login-item install` writes `~/Library/LaunchAgents/local.nexus-mobile.agent.plist` and loads it with `launchctl bootstrap gui/<uid>`:
   * it starts the agent at login;
-  * it restarts the agent after a crash (`KeepAlive` / `SuccessfulExit = false`, at most every 30 s), but not after `ga4md stop`;
+  * it restarts the agent after a crash (`KeepAlive` / `SuccessfulExit = false`, at most every 30 s), but not after `nexus-mobile stop`;
   * its `PATH` includes `/opt/homebrew/bin` and `/usr/local/bin`, so it finds adb and libimobiledevice;
   * its console output goes to `<data dir>/logs/launchd.log`;
-  * it keeps the `GA4MD_*` variables set when it was installed.
+  * it keeps the `NEXUS_MOBILE_*` variables set when it was installed.
 
-  `ga4md login-item remove` unloads it (the agent stops cleanly) and deletes the file. Install it only when no agent is running for that data dir.
+  `nexus-mobile login-item remove` unloads it (the agent stops cleanly) and deletes the file. Install it only when no agent is running for that data dir.
 
 ### Development
 
@@ -117,7 +117,7 @@ pnpm dev
 Open **http://127.0.0.1:5173**. This starts the agent on `127.0.0.1:4173` and Vite on `127.0.0.1:5173`:
 
 * Vite proxies `/api` (REST and the `/api/ws` WebSocket) to the agent, so the page is same-origin with the API. The agent sends no CORS headers.
-* `pnpm dev` adds `http://127.0.0.1:5173` and `http://localhost:5173` to `GA4MD_ALLOWED_ORIGINS`. The agent still checks `Origin` on every request and on the WebSocket handshake.
+* `pnpm dev` adds `http://127.0.0.1:5173` and `http://localhost:5173` to `NEXUS_MOBILE_ALLOWED_ORIGINS`. The agent still checks `Origin` on every request and on the WebSocket handshake.
 * The Vite dev plugin reads the token file on every page load and puts it in a `<meta>` tag of `index.html`. Vite runs with `cors: false`, so no other origin can read that page.
 * Ctrl-C stops both. The agent stops any capture and restores the device log tags first.
 
@@ -128,7 +128,7 @@ pnpm build:web   # writes apps/web/dist
 pnpm agent
 ```
 
-Open **http://127.0.0.1:4173**. The agent serves `apps/web/dist` (override with `GA4MD_WEB_DIST`) and adds the token to `index.html` on each request:
+Open **http://127.0.0.1:4173**. The agent serves `apps/web/dist` (override with `NEXUS_MOBILE_WEB_DIST`) and adds the token to `index.html` on each request:
 
 * `Cache-Control: no-store`
 * a strict CSP (`script-src 'self'`, `frame-ancestors 'none'`)
@@ -141,7 +141,7 @@ Without a build, `/` explains how to start the UI and does not reveal the token.
 The token reaches the page only through `index.html`. It never appears in a URL, `localStorage` or a cookie, and the page keeps it in memory.
 
 * **REST:** the page sends `Authorization: Bearer <token>`.
-* **WebSocket:** browsers cannot set headers on a WebSocket, so the page offers two subprotocols, `ga4md.v1` and `ga4md.token.<token>`. The agent answers with `ga4md.v1` only. A missing or wrong token gets `401`, and a foreign `Origin` gets `403`, both before the upgrade.
+* **WebSocket:** browsers cannot set headers on a WebSocket, so the page offers two subprotocols, `nexus-mobile.v1` and `nexus-mobile.token.<token>`. The agent answers with `nexus-mobile.v1` only. A missing or wrong token gets `401`, and a foreign `Origin` gets `403`, both before the upgrade.
 * **Agent restart:** the agent issues a new token each time it starts. When the old token is refused, the page fetches `index.html` again (same origin), takes the new token from it, and reconnects. A banner says the agent restarted with a new token, and lists any capture the previous agent left open (see *Restart and recovery*). Only if that fails does the page say *Token refused* and ask you to reload.
 
 ### Using it
@@ -171,7 +171,7 @@ Banners report an agent restart with a new token, action failures, the last stop
 
 ### Theme and design
 
-* **Light** (default) and **dark** themes. The toggle is in the masthead; the choice is kept in the browser's `localStorage` (`ga4md.prefs.v1`, with the other UI preferences; never the token). The masthead, the hero card and the code view are dark in both themes.
+* **Light** (default) and **dark** themes. The toggle is in the masthead; the choice is kept in the browser's `localStorage` (`nexus-mobile.prefs.v1`, with the other UI preferences; never the token). The masthead, the hero card and the code view are dark in both themes.
 * The theme is applied in `main.tsx` before React renders, not by an inline script (the CSP allows only `'self'` scripts). A page that loads slowly can show the light background for a moment before the dark theme applies.
 * **Colour rule** (replaces the *neutral only, colour reserved for status* rule of spec §12): the design's teal accent marks navigation, selection, focus and primary actions. Status colours (green ok, amber warning, red error, blue info, slate) are used only for status, and never take the accent; the accent never means a status. Every status also has an icon or text, so nothing depends on colour alone. Text and controls meet WCAG AA contrast in both themes, and keyboard focus is always visible.
 * **Font:** Inter (variable, Latin subset, 56 KB woff2) is bundled with the UI and served by the agent: no font CDN. Its licence, the SIL Open Font License 1.1, is in `apps/web/src/assets/fonts/OFL.txt`. Code and raw log lines use the system monospace font.
@@ -247,16 +247,16 @@ Results never contain a captured value. The UI shows the value from the event, a
 * Each save gets a new revision. A save carries the revision it was based on. If someone saved in between (another tab, or `curl`), the save is refused with 409 `rules_changed`, and the page shows the change.
 * **Rules** (`#/rules/<package>`) is a JSON editor with live validation. Its buttons:
   * **Save**, **Revert**, **Format**, **Delete saved rules…**;
-  * **Export rules file** saves a `ga4md-rules-<package>.json`;
+  * **Export rules file** saves a `nexus-mobile-rules-<package>.json`;
   * **Import file…** reads a rules file, or the rules inside a session export. The file must be for the same app, and it is not saved until you click **Save**.
 * The side panel lists what the current rules check and what each check can conclude.
 * **Start a rule from this event…** (Inspector) adds a draft rule for that event name to the editor. The draft marks every parameter the event logged as `required`. It copies no values, and nothing is saved until you click **Save**.
 
-**Format** (`ga4md.rules`, version 1). The schema is strict: an unknown key, a duplicate event rule or a duplicate parameter rule is refused, with the path of the problem.
+**Format** (`nexus-mobile.rules`, version 1). The schema is strict: an unknown key, a duplicate event rule or a duplicate parameter rule is refused, with the path of the problem.
 
 ```jsonc
 {
-  "format": "ga4md.rules",
+  "format": "nexus-mobile.rules",
   "formatVersion": 1,
   "appIdentifier": "com.example.app",            // must match the app the rules are saved for
   "eventNameConvention": {
@@ -306,10 +306,10 @@ Real example (Galaxy S21, `com.chickfila.play`, verbose logging): the app logs `
 
 All files are written and read on this computer only. **Exported files contain raw device log lines exactly as captured, including lines other apps logged through the shared Google Play services process. Never commit one unless it is redacted.**
 
-**Session JSON** (`ga4md-session-<id>.json`): lossless, and reopens in this tool.
+**Session JSON** (`nexus-mobile-session-<id>.json`): lossless, and reopens in this tool.
 
 ```text
-{ format: "ga4md.session", formatVersion: 2 (3 for iOS sessions), eventModelVersion: 1,
+{ format: "nexus-mobile.session", formatVersion: 2 (3 for iOS sessions), eventModelVersion: 1,
   exportedAt, agentVersion, parserVersions: { android, ios },
   redaction: null | { rules, replacements },
   session, device, rawRecords[], events[{ event, typesUpgraded, evidence[{ rawRecordId, role }] }],
@@ -325,7 +325,7 @@ All files are written and read on this computer only. **Exported files contain r
 * **Format version 3** is used only for sessions that carry the iOS fields: `session.capture_mode` (`stream` / `launch_debug`) and `session.platform_details` (tool versions, devicectl id, Developer Mode, the clock used to infer year and zone). Android sessions are still written as version 2, so older builds keep reading them. Version 3 fields in a version 1 or 2 file are refused.
 * Redaction also covers `user_id` values that are not UUIDs, the iOS form of `ga_session_id (_sid)`, iOS `gmp_app_id`s (kept as `…:ios:…`), and the iPhone UDID.
 
-**Event JSON** (`ga4md-event-<name>-<id>.json`): one event and its evidence lines with roles, plus the same version fields (`format: "ga4md.event"`). It also has a `qa` section with every result for that event, passes included, and the rules used. If the rules changed while the export was being read, `qa` is left out and the dialog says so. This file is for reading and sharing; it cannot be imported as a session.
+**Event JSON** (`nexus-mobile-event-<name>-<id>.json`): one event and its evidence lines with roles, plus the same version fields (`format: "nexus-mobile.event"`). It also has a `qa` section with every result for that event, passes included, and the rules used. If the rules changed while the export was being read, `qa` is left out and the dialog says so. This file is for reading and sharing; it cannot be imported as a session.
 
 **CSV** (UTF-8 with BOM, CRLF, every field quoted): one row per event parameter; an event with no parameters gets one row with empty parameter columns. Columns:
 
@@ -377,24 +377,26 @@ In a JSON export, `redaction.rules` lists **the rules you chose**, whether or no
 pnpm agent
 ```
 
-(`ga4md start` runs the same entry point.) It listens on `http://127.0.0.1:4173` only. On start it writes a per-launch API token to `~/.ga4-mobile-debugger/agent-token` (mode 0600). The database is `~/.ga4-mobile-debugger/agent.sqlite`. Env overrides:
+(`nexus-mobile start` runs the same entry point.) It listens on `http://127.0.0.1:4173` only. On start it writes a per-launch API token to `~/.nexus-mobile/agent-token` (mode 0600). The database is `~/.nexus-mobile/agent.sqlite`. Env overrides:
 
 | Variable | |
 |---|---|
-| `GA4MD_DATA_DIR` | data directory (default `~/.ga4-mobile-debugger`) |
-| `GA4MD_PORT` | port (default 4173); the host is always 127.0.0.1 |
-| `GA4MD_ADB` | adb binary |
-| `GA4MD_IDEVICE_DIR` | folder with the libimobiledevice tools |
-| `GA4MD_DEVELOPER_DIR` | Xcode's `Contents/Developer`, for devicectl |
-| `GA4MD_ALLOWED_ORIGINS` | extra browser origins (`pnpm dev` sets the Vite ones) |
-| `GA4MD_WEB_DIST` | built UI folder (default `apps/web/dist`) |
-| `GA4MD_LOG_LEVEL` | `debug`, `info` (default), `warn`, `error` |
-| `GA4MD_LOG_CONSOLE` | `text` (default), `json`, `off` |
+| `NEXUS_MOBILE_DATA_DIR` | data directory (default `~/.nexus-mobile`; a Milestone 7 `~/.ga4-mobile-debugger` is adopted on the first start, see *Upgrading from Milestone 7 or earlier*) |
+| `NEXUS_MOBILE_PORT` | port (default 4173); the host is always 127.0.0.1 |
+| `NEXUS_MOBILE_ADB` | adb binary |
+| `NEXUS_MOBILE_IDEVICE_DIR` | folder with the libimobiledevice tools |
+| `NEXUS_MOBILE_DEVELOPER_DIR` | Xcode's `Contents/Developer`, for devicectl |
+| `NEXUS_MOBILE_ALLOWED_ORIGINS` | extra browser origins (`pnpm dev` sets the Vite ones) |
+| `NEXUS_MOBILE_WEB_DIST` | built UI folder (default `apps/web/dist`) |
+| `NEXUS_MOBILE_LOG_LEVEL` | `debug`, `info` (default), `warn`, `error` |
+| `NEXUS_MOBILE_LOG_CONSOLE` | `text` (default), `json`, `off` |
+
+`bin/nexus-mobile` also reads `NEXUS_MOBILE_NODE` (the Node.js binary to use). In Milestone 8 each variable is still read under its old `GA4MD_*` name when the new one is unset, and the old name is reported once (`config.legacy_env`); Milestone 9 drops the old names.
 
 Exit codes: 0 after a clean stop, 1 if the shutdown timed out (20 s) or the agent crashed, 2 if it could not start. A start failure prints `<code>: <message>` and the fix (see *Troubleshooting*).
 
 ```bash
-T=$(cat ~/.ga4-mobile-debugger/agent-token)
+T=$(cat ~/.nexus-mobile/agent-token)
 curl -H "Authorization: Bearer $T" http://127.0.0.1:4173/api/devices
 curl -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
   -d '{"packageName":"com.example.app"}' http://127.0.0.1:4173/api/devices/<serial>/capture/start
@@ -474,7 +476,7 @@ idevicesyslog -u <udid> --no-colors -m FirebaseAnalytics -x
 | GET | `/api/sessions/:id/events` | `?order=asc\|desc&limit=&offset=&name=`; returns `total` |
 | GET | `/api/sessions/:id/rejected-events`, `/diagnostics`, `/raw-records` | |
 | GET | `/api/events/:id` | normalized event + raw evidence |
-| GET | `/api/sessions/:id/export` | session JSON (`ga4md.session`, format 2 with `qa`; format 3 for iOS sessions), as an attachment |
+| GET | `/api/sessions/:id/export` | session JSON (`nexus-mobile.session`, format 2 with `qa`; format 3 for iOS sessions), as an attachment |
 | POST | `/api/sessions/import` | body: a session export file (≤ 64 MiB, format 1, 2 or 3); `?as=copy` for new ids; 201 with the new session, counts and `qaInFile`; 400 with `issues` if invalid; 409 `session_exists` / `id_conflict`; 413 `too_large` |
 | DELETE | `/api/sessions/:id` | 204; 409 `session_active` while the capture runs; 404 if it does not exist |
 | POST | `/api/sessions/delete` | `{ ids: [...] }` (1–1000): all or nothing; `{ deleted, ids }`; 409 `session_active` with `details.activeSessionIds`; 404 `not_found` with `details.missingSessionIds` |
@@ -532,14 +534,14 @@ adb shell setprop debug.firebase.analytics.app .none.   # disable
 
 ## Data, retention and deletion
 
-Everything stays in the data directory (`~/.ga4-mobile-debugger`, or `GA4MD_DATA_DIR`), which is private to your user: the directory is 0700 and every file in it 0600. Looser permissions left by an older version are tightened at start, and each change is logged (`data.permissions_fixed`).
+Everything stays in the data directory (`~/.nexus-mobile`, or `NEXUS_MOBILE_DATA_DIR`), which is private to your user: the directory is 0700 and every file in it 0600. Looser permissions left by an older version are tightened at start, and each change is logged (`data.permissions_fixed`).
 
 ```text
 agent.sqlite (+ -wal, -shm)   sessions, events, raw lines, rule sets, settings, retention runs, collector pids
 agent-token                   this launch's API token (removed on a clean stop)
 agent.lock                    { pid, port, startedAt } of the running agent
 logs/agent.log[.1-.5]         application log (see Application logs)
-logs/console.log, launchd.log console output of ga4md start --background / the login item
+logs/console.log, launchd.log console output of nexus-mobile start --background / the login item
 backups/agent-v<N>-<time>.sqlite   copy made before a schema upgrade (the last 3 are kept)
 ```
 
@@ -575,7 +577,7 @@ When the agent was killed or crashed during a capture (SIGKILL, power loss), the
 4. **iOS:** nothing to restore on the iPhone. The session is closed as above.
 5. Issues a new token. Open pages fetch it and reconnect by themselves, and show a banner: the agent restarted, the token changed, and which sessions were closed (with links).
 
-On a clean stop (Ctrl-C, `ga4md stop`, SIGTERM, logout with the login item), the agent stops every capture, restores the Android tags, closes the database, removes the token file and releases the lock. If that takes more than 20 s, it kills the collectors and exits 1.
+On a clean stop (Ctrl-C, `nexus-mobile stop`, SIGTERM, logout with the login item), the agent stops every capture, restores the Android tags, closes the database, removes the token file and releases the lock. If that takes more than 20 s, it kills the collectors and exits 1.
 
 ## Application logs
 
@@ -585,8 +587,8 @@ On a clean stop (Ctrl-C, `ga4md stop`, SIGTERM, logout with the login item), the
 2026-12-03T21:09:01.123Z INFO  capture.state  capture state changed  sessionId=ses_… deviceId=R5CR… platform=android state=running events=3 rawLines=40
 ```
 
-* **Read it:** `ga4md logs -n 100`, `ga4md logs -f` (follow), `ga4md logs --json`.
-* **Level:** `GA4MD_LOG_LEVEL=debug|info|warn|error` (default `info`). **Console:** `GA4MD_LOG_CONSOLE=text|json|off`.
+* **Read it:** `nexus-mobile logs -n 100`, `nexus-mobile logs -f` (follow), `nexus-mobile logs --json`.
+* **Level:** `NEXUS_MOBILE_LOG_LEVEL=debug|info|warn|error` (default `info`). **Console:** `NEXUS_MOBILE_LOG_CONSOLE=text|json|off`.
 * **Codes:**
   * agent: `agent.starting`, `agent.listening`, `agent.start_failed`, `agent.stopping`, `agent.stopped`, `agent.shutdown_timeout`, `agent.uncaught_exception`, `agent.lock_stale`;
   * data dir and database: `data.permissions_fixed`, `db.backup_created`, `db.backups_pruned`, `db.migrated`, `db.compacted`;
@@ -610,8 +612,8 @@ The agent is a local tool for one user. It protects the captured data and the de
 |---|---|
 | Loopback only | Binds `127.0.0.1` only; no source path binds `0.0.0.0` or takes the host from the environment. |
 | Host check (DNS rebinding) | `Host` must be exactly `127.0.0.1:<port>` or `localhost:<port>`; anything else is 403 `bad_host`. |
-| Origin check (CSRF, cross-site WebSocket) | A request or WebSocket handshake with a foreign `Origin` is 403 `bad_origin`. Allowed: the agent's own origins and `GA4MD_ALLOWED_ORIGINS`. |
-| Per-launch token | 32 random bytes, new at every start. It is in `agent-token` (0600) and in the served `index.html` (`Cache-Control: no-store`). It is never in a URL, cookie or `localStorage`. Every `/api` route except `/api/health` needs it (`Authorization: Bearer …`, or the `ga4md.token.<t>` WebSocket subprotocol); otherwise 401. |
+| Origin check (CSRF, cross-site WebSocket) | A request or WebSocket handshake with a foreign `Origin` is 403 `bad_origin`. Allowed: the agent's own origins and `NEXUS_MOBILE_ALLOWED_ORIGINS`. |
+| Per-launch token | 32 random bytes, new at every start. It is in `agent-token` (0600) and in the served `index.html` (`Cache-Control: no-store`). It is never in a URL, cookie or `localStorage`. Every `/api` route except `/api/health` needs it (`Authorization: Bearer …`, or the `nexus-mobile.token.<t>` WebSocket subprotocol); otherwise 401. |
 | No CORS | The agent sends no `Access-Control-*` headers, so other origins cannot read responses. |
 | JSON bodies only | A request with a body must be exactly `application/json`, including chunked bodies. Form posts and `text/plain` are 415 `json_required`. |
 | Body limits | 64 KiB by default, 4 MiB for rule sets, 64 MiB for session imports; larger is 413 `too_large`. |
@@ -627,22 +629,64 @@ Not covered: anything running as your own user can read your files, including th
 
 ## Upgrade and uninstall
 
-**Upgrade:**
+### Upgrading from Milestone 7 or earlier
+
+Milestone 8 renamed everything that still carried the old `ga4md` name. Your sessions, rule sets, settings, logs and backups are kept.
+
+**Moved or migrated automatically:**
+
+* **The data directory.** The first agent start (and `nexus-mobile start --background` or `login-item install`) renames `~/.ga4-mobile-debugger` to `~/.nexus-mobile`: one `rename()`, nothing copied or deleted, permissions kept (0700/0600), no symlink left behind. The log says `data_dir.adopted`. It is skipped, and that run keeps using the old directory, when an agent is still running on it or the rename fails; the log then says `data_dir.adopt_skipped` and why, and `nexus-mobile status` names the old directory. It never happens when `NEXUS_MOBILE_DATA_DIR` (or `GA4MD_DATA_DIR`) is set. If both directories exist, `~/.nexus-mobile` is used and the old one is left alone; `status` lists it, and you remove it yourself when you no longer need it.
+* **Browser preferences** (theme, package, device, panel widths) move from the `ga4md.*` to the `nexus-mobile.*` localStorage keys on the first page load.
+* **Saved rule sets** keep working: the stored `ga4md.rules` id is read as `nexus-mobile.rules`, and the next save writes the new id.
+
+**Old names that still work in Milestone 8, and stop working in Milestone 9:**
+
+| Old | New | In Milestone 8 |
+|---|---|---|
+| `ga4md` (`bin/ga4md`, also through a symlink such as `~/bin/ga4md`) | `nexus-mobile` | runs `nexus-mobile` with the same arguments and exit code, after one deprecation line on stderr |
+| `GA4MD_*` variables | `NEXUS_MOBILE_*` | read when the new name is unset; reported once by name (`config.legacy_env`), never by value |
+| `local.ga4md.agent` login item | `local.nexus-mobile.agent` | `status`, `remove` and `uninstall` handle it; `login-item install` replaces it |
+| `ga4md.session`, `ga4md.event`, `ga4md.rules` files | `nexus-mobile.*` | imported and loaded as before; exports write only the new ids |
+| `ga4md.v1` / `ga4md.token.<t>` WebSocket subprotocols, `ga4md-agent-token` meta tag | `nexus-mobile.*` | accepted, so a page loaded before the upgrade reconnects |
+| `/api/health` name `ga4-mobile-debugger-agent` | `nexus-mobile-agent` | `status`, `stop` and `start` recognise an old agent |
+
+**Files exported by Milestone 8 cannot be imported by Milestone 7 or older** (they carry the new format ids; the `formatVersion` numbers are unchanged). Files from Milestone 7 and older import into Milestone 8.
+
+**What to run:**
 
 ```bash
-ga4md stop
+bin/ga4md stop                     # or nexus-mobile stop: stops the Milestone 7 agent cleanly
 git pull
 pnpm install --frozen-lockfile
-ga4md start        # rebuilds the UI for the new commit
+bin/nexus-mobile start             # adopts ~/.ga4-mobile-debugger as ~/.nexus-mobile
+```
+
+If you had the login item, run `login-item install` instead of `start`, right after the pull. It reports each step: it boots out `local.ga4md.agent`, removes its plist, moves the data directory, writes `local.nexus-mobile.agent` and bootstraps it (which starts the agent):
+
+```bash
+bin/nexus-mobile login-item install
+```
+
+Do this before you next log out: the old login item's plist still points its console log at `~/.ga4-mobile-debugger/logs`.
+
+If you made a symlink such as `~/bin/ga4md`, add `ln -s "$PWD/bin/nexus-mobile" ~/bin/nexus-mobile`, and rename `GA4MD_*` in your shell profile and scripts to `NEXUS_MOBILE_*`.
+
+### Upgrade
+
+```bash
+nexus-mobile stop
+git pull
+pnpm install --frozen-lockfile
+nexus-mobile start        # rebuilds the UI for the new commit
 ```
 
 If the database schema changed, the first start of the new version first copies the database to `backups/agent-v<old>-<time>.sqlite` (0600, `VACUUM INTO`, the last 3 kept), then migrates it, and logs `db.backup_created` and `db.migrated`. An older agent refuses a database from a newer one (`db_newer_than_agent`) and leaves it untouched. To go back after a failed upgrade: stop the agent, then copy the backup over `agent.sqlite` and remove `agent.sqlite-wal` / `-shm`.
 
-**Uninstall:**
+### Uninstall
 
 ```bash
-ga4md uninstall          # prints exactly what it would remove and keep; removes nothing
-ga4md uninstall --yes
+nexus-mobile uninstall          # prints exactly what it would remove and keep; removes nothing
+nexus-mobile uninstall --yes
 ```
 
 It stops the agent (captures stop, Android tags are restored), then removes:
@@ -653,7 +697,7 @@ It stops the agent (captures stop, Android tags are restored), then removes:
 
 It **keeps**:
 
-* **the data directory.** `--delete-data` removes it too, after you type `delete all local data` (or pass `--confirm "delete all local data"`).
+* **the data directory.** `--delete-data` removes it too, after you type `delete all local data` (or pass `--confirm "delete all local data"`). If a Milestone 7 directory (`~/.ga4-mobile-debugger`) is still there next to `~/.nexus-mobile`, both are listed by path, and the phrase removes both.
 * **the checkout.** Remove it with `rm -rf <checkout>`.
 * **the Homebrew tools.** Remove them with `brew uninstall --cask android-platform-tools` and `brew uninstall libimobiledevice`.
 
@@ -663,15 +707,15 @@ On the phones it changes nothing. If a capture was cut off and the agent cannot 
 
 | Symptom | Fix |
 |---|---|
-| iOS: `ios.status: tools_missing` | `brew install libimobiledevice`, or set `GA4MD_IDEVICE_DIR`. Android keeps working without it. |
+| iOS: `ios.status: tools_missing` | `brew install libimobiledevice`, or set `NEXUS_MOBILE_IDEVICE_DIR`. Android keeps working without it. |
 | iOS: iPhone `unauthorized` (not trusted) | Unlock it and tap **Trust** on "Trust This Computer?", then enter the passcode. `idevicepair -u <udid> validate` should print `SUCCESS`. |
-| iOS: devicectl not available | Install Xcode 15+, or start the agent with `GA4MD_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. Do not change `xcode-select`. Without devicectl, stream-only capture works, but events are marked *ambiguous* and the app cannot be relaunched. |
+| iOS: devicectl not available | Install Xcode 15+, or start the agent with `NEXUS_MOBILE_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. Do not change `xcode-select`. Without devicectl, stream-only capture works, but events are marked *ambiguous* and the app cannot be relaunched. |
 | iOS: capture runs but no events | Debug mode is off for this launch (the readiness panel says so, from I-ACS023008), or the app has not started since. Relaunch it with debug mode (this sends `debug_mode` events to the production property). |
 | iOS: `developer_mode_disabled` (409) | Turn on Developer Mode (Settings › Privacy & Security), restart the iPhone and confirm. Only the relaunch needs it. |
 | iOS: `app_not_installed` (404) | Check the bundle ID; devicectl lists TestFlight and App Store builds separately (`--include-all-apps`). |
 | iOS: events marked *ambiguous* | The pid could not be tied to the app: devicectl unavailable, or the process exited before it was looked up. Check the Inspector's attribution note. |
 | iOS: "gap" after unplugging | Expected: records logged while the iPhone was unplugged are not in the session. |
-| `adb_missing` | Install platform-tools or set `GA4MD_ADB`. |
+| `adb_missing` | Install platform-tools or set `NEXUS_MOBILE_ADB`. |
 | device `unauthorized` | Unlock the phone and accept "Allow USB debugging?". |
 | `pm` SecurityException | The agent always passes `--user 0` (devices with a work profile need it). |
 | capture state `device_disconnected` | Reconnect the cable. The collector resumes where it stopped, without duplicates. |
@@ -679,13 +723,13 @@ On the phones it changes nothing. If a capture was cut off and the agent cannot 
 | tags left VERBOSE (agent killed with SIGKILL) | Restored automatically on the next agent start when the device is connected, or run `adb shell setprop log.tag.FA '""'` and the same for `log.tag.FA-SVC`. |
 | UI: banner *The agent restarted … with a new token* | Expected after a restart: the page fetched the new token and reconnected. If it lists closed sessions, see *Restart and recovery*. |
 | UI: *Token refused* | The page could not get the new token from the agent (for example the UI is served by another process). Reload the page. |
-| UI: *Agent offline* | Start it (`ga4md start`, `pnpm dev` or `pnpm agent`). The page retries every 0.5–10 s. |
-| UI: `bad_origin` (403) when running Vite on its own | Use `pnpm dev`, or start the agent with `GA4MD_ALLOWED_ORIGINS=http://127.0.0.1:5173`. |
+| UI: *Agent offline* | Start it (`nexus-mobile start`, `pnpm dev` or `pnpm agent`). The page retries every 0.5–10 s. |
+| UI: `bad_origin` (403) when running Vite on its own | Use `pnpm dev`, or start the agent with `NEXUS_MOBILE_ALLOWED_ORIGINS=http://127.0.0.1:5173`. |
 | UI: blank page at :4173 saying *web UI is not built* | Run `pnpm build:web`, or use `pnpm dev` and open :5173. |
 | UI: "N older events … not loaded" | The Live page keeps the newest 1000 events. Follow the link to the Session Timeline, which reads every stored event. |
 | Import: *already in the local history* | That session is stored already. Open it, or choose **Import as a copy**. |
 | Import: ids already stored in another session (`id_conflict`) | Choose **Import as a copy**. |
-| Import: *not a session export* | The file is an event export or another JSON file. Only `ga4md.session` files import. |
+| Import: *not a session export* | The file is an event export or another JSON file. Only `nexus-mobile.session` files import. |
 | Import: `unsupported_version` | The file was made by a newer version of this tool. |
 | Import: `invalid_export` / `inconsistent_export` | The file was edited or truncated. The message lists the first problems found. Nothing was stored. |
 | Import: `too_large` (413) | The file is over 64 MiB. |
@@ -694,24 +738,24 @@ On the phones it changes nothing. If a capture was cut off and the agent cannot 
 | Delete all: `captures_running` (409) | Stop every capture first; nothing was deleted. |
 | Retention: `retention_preview_changed` (409) | A capture started or ended, or sessions were added or deleted, after your preview. Nothing was deleted. Review the new preview and confirm again. |
 | Retention: *Automatic runs need at least one limit* | Set an age, count or size limit, or turn *Run automatically* off. |
-| Start: `already_running` | Another agent uses this data dir (`ga4md status`). Stop it (`ga4md stop`), or use another `GA4MD_DATA_DIR`. |
-| Start: `port_in_use` | Another program listens on the port: `lsof -nP -iTCP:4173 -sTCP:LISTEN`. Stop it, or `GA4MD_PORT=<port> ga4md start`. |
-| Start: `invalid_port` | `GA4MD_PORT` must be a number from 1 to 65535, and not a port browsers refuse to open (the Fetch standard's blocked ports, such as 4190, 5060, 6000, 6665–6669, 10080): the UI could not reach the agent there. 4180 is fine. |
-| Start: `data_dir_unsafe` | The data dir is a symlink, not a directory, or owned by another user. Point `GA4MD_DATA_DIR` at a real directory you own. |
-| Start: `db_newer_than_agent` | The database was upgraded by a newer version. Update this checkout, or use another `GA4MD_DATA_DIR`. The file was not changed. |
-| Start: `lock_failed` | The lock file could not be created. Check the data dir's owner and permissions (`ga4md doctor`). |
-| Shim: `node_too_old` / `node_missing` | Install Node 25+ (`brew install node`, or `nvm install 25`). `GA4MD_NODE=/path/to/node` picks a specific one. |
+| Start: `already_running` | Another agent uses this data dir (`nexus-mobile status`). Stop it (`nexus-mobile stop`), or use another `NEXUS_MOBILE_DATA_DIR`. |
+| Start: `port_in_use` | Another program listens on the port: `lsof -nP -iTCP:4173 -sTCP:LISTEN`. Stop it, or `NEXUS_MOBILE_PORT=<port> nexus-mobile start`. |
+| Start: `invalid_port` | `NEXUS_MOBILE_PORT` must be a number from 1 to 65535, and not a port browsers refuse to open (the Fetch standard's blocked ports, such as 4190, 5060, 6000, 6665–6669, 10080): the UI could not reach the agent there. 4180 is fine. |
+| Start: `data_dir_unsafe` | The data dir is a symlink, not a directory, or owned by another user. Point `NEXUS_MOBILE_DATA_DIR` at a real directory you own. |
+| Start: `db_newer_than_agent` | The database was upgraded by a newer version. Update this checkout, or use another `NEXUS_MOBILE_DATA_DIR`. The file was not changed. |
+| Start: `lock_failed` | The lock file could not be created. Check the data dir's owner and permissions (`nexus-mobile doctor`). |
+| Shim: `node_too_old` / `node_missing` | Install Node 25+ (`brew install node`, or `nvm install 25`). `NEXUS_MOBILE_NODE=/path/to/node` picks a specific one. |
 | API: `json_required` (415) | Send the body as `Content-Type: application/json`. |
 | API: `too_large` (413) | Bodies are limited to 64 KiB (4 MiB for rule sets, 64 MiB for imports). |
-| API: `bad_host` / `bad_origin` (403) | Use `http://127.0.0.1:<port>`. For another UI origin, set `GA4MD_ALLOWED_ORIGINS`. |
-| Login item does not start the agent | `ga4md login-item status`, then read `<data dir>/logs/launchd.log`. After moving the checkout or changing Node, reinstall it (`ga4md login-item remove`, then `install`). |
-| `ga4md start --background` says the agent did not come up | It prints the end of `<data dir>/logs/console.log`, which has the start error and its fix. |
+| API: `bad_host` / `bad_origin` (403) | Use `http://127.0.0.1:<port>`. For another UI origin, set `NEXUS_MOBILE_ALLOWED_ORIGINS`. |
+| Login item does not start the agent | `nexus-mobile login-item status`, then read `<data dir>/logs/launchd.log`. After moving the checkout or changing Node, reinstall it (`nexus-mobile login-item remove`, then `install`). |
+| `nexus-mobile start --background` says the agent did not come up | It prints the end of `<data dir>/logs/console.log`, which has the start error and its fix. |
 | CSV opens with values turned into formulas or numbers | Import the CSV as text in the spreadsheet; the file holds the exact logged text. |
 | No startup events after Start capture | The phone was locked, so the relaunch was paused. Unlock it, stop, and start again. |
 | Rules: *changed elsewhere* / save refused (409 `rules_changed`) | Someone saved the rules after you loaded them (another tab, or the API). Copy your edit, click **Reload saved rules**, and apply it again. |
 | Rules: Save is disabled, red issue list | The JSON does not match the format. Each issue names its path (for example `events.2.parameters.0.ignoreCase: ignoreCase only applies to allowedValues`). |
 | Rules: `app_mismatch` on save or import | The file's `appIdentifier` is another app. Edit it, or open that app's rules. |
-| Rules: `not_a_rule_set` / `unsupported_version` on import | The file is not a `ga4md.rules` file (or a session export with a `qa` section), or it was made by a newer version. |
+| Rules: `not_a_rule_set` / `unsupported_version` on import | The file is not a `nexus-mobile.rules` file (or a session export with a `qa` section), or it was made by a newer version. |
 | `stored_rules_invalid` (500) | The stored row no longer passes the schema (edited by hand, or written by a newer version). Delete the rules (`DELETE /api/rules/<app>`) and import a valid file. |
 | A type rule always shows *not checkable* | Expected with verbose logging: log text carries no type. Use `textFormat` to check what the text looks like, or capture an upload-batch dump (it states types). |
 | `items` structure always *not checkable* | Expected: Android verbose logging has not been seen to log nested items (spike doc §2.5). |

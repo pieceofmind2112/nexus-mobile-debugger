@@ -1,4 +1,4 @@
-import type { AdbAvailability, DeviceInfo, DeviceListStatus } from "@ga4md/event-engine";
+import type { AdbAvailability, DeviceInfo, DeviceListStatus } from "@nexus-mobile/event-engine";
 import { cmd, locateAdb, type Adb } from "./adb.ts";
 
 export interface AdbDeviceLine {
@@ -60,7 +60,7 @@ export async function listAndroidDevices(makeAdb: (path: string) => Adb, findAdb
       status: "adb_missing",
       adb: { available: false, error: "adb not found" },
       devices: [],
-      message: "adb was not found. Install Android platform-tools (brew install --cask android-platform-tools) or set GA4MD_ADB to the adb path.",
+      message: "adb was not found. Install Android platform-tools (brew install --cask android-platform-tools) or set NEXUS_MOBILE_ADB to the adb path.",
     };
   }
   const adb = makeAdb(path);

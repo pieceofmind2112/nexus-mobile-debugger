@@ -11,7 +11,7 @@ import {
   type IngestCounts,
   type NormalizedEvent,
   type StopReport,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 import { cmd, DEBUG_PROP, FA_TAGS, parseDeviceEpoch, TARGET_USER, type Adb } from "../adb/adb.ts";
 import { parseAdbDevices } from "../adb/devices.ts";
 import { newId, type Repository, type SessionStatus } from "../db/repository.ts";
@@ -30,7 +30,7 @@ export interface CaptureOptions {
   platform?: "android";
 }
 
-/** Wire shapes live in @ga4md/event-engine/protocol so the UI shares them. */
+/** Wire shapes live in @nexus-mobile/event-engine/protocol so the UI shares them. */
 export type { CaptureStatusInfo, StopReport };
 
 const RESTORE_CMDS = (serial: string) => FA_TAGS.map((t) => `adb -s ${serial} shell setprop ${t} '""'`);

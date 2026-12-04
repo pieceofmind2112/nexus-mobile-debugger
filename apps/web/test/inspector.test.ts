@@ -4,7 +4,7 @@
  * (no real capture has contained nested `items` yet).
  */
 import { describe, expect, test } from "vitest";
-import { NormalizedEventSchema, type JsonValue } from "@ga4md/event-engine/protocol";
+import { NormalizedEventSchema, type JsonValue } from "@nexus-mobile/event-engine/protocol";
 import {
   containerPaths,
   eventJson,

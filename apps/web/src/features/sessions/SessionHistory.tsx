@@ -1,6 +1,6 @@
 /** Local capture session history: list, open, export, delete, import ("reopen locally"). */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ImportResult, SessionList, SessionSummary } from "@ga4md/event-engine/protocol";
+import type { ImportResult, SessionList, SessionSummary } from "@nexus-mobile/event-engine/protocol";
 import { PageIntro } from "../../app/App.tsx";
 import { useActions, useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";

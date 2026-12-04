@@ -5,7 +5,7 @@
  * stale one, so two editors cannot overwrite each other.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { QA_CHECK_LABELS, type RuleSet, type RuleSetList, type StoredRuleSet } from "@ga4md/event-engine/protocol";
+import { QA_CHECK_LABELS, type RuleSet, type RuleSetList, type StoredRuleSet } from "@nexus-mobile/event-engine/protocol";
 import { PageIntro } from "../../app/App.tsx";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
@@ -259,10 +259,10 @@ function RulesEditor({ app }: { app: string }) {
             <Button disabled={!check.ok} onClick={() => check.ok && setText(formatRules(check.value))}>
               Format
             </Button>
-            <Button disabled={!check.ok} onClick={() => check.ok && downloadText(rulesFileName(app), formatRules(check.value), "application/json")} title="Save the rules in the editor as a ga4md.rules file">
+            <Button disabled={!check.ok} onClick={() => check.ok && downloadText(rulesFileName(app), formatRules(check.value), "application/json")} title="Save the rules in the editor as a nexus-mobile.rules file">
               Export rules file
             </Button>
-            <Button onClick={() => fileRef.current?.click()} title="Load a ga4md.rules file, or the rules a session export was made with, into the editor">
+            <Button onClick={() => fileRef.current?.click()} title="Load a rules file, or the rules a session export was made with, into the editor">
               Import file…
             </Button>
             <input

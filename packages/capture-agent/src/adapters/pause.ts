@@ -7,7 +7,7 @@
  * from the paused window is stored. Resuming starts a new collector in the
  * same session. Each pause is a row in `capture_pauses` (migration 7).
  */
-import type { SessionStatus } from "@ga4md/event-engine";
+import type { SessionStatus } from "@nexus-mobile/event-engine";
 import { CaptureError } from "./types.ts";
 
 /** States a capture can be paused from: it is collecting, or waiting to collect again. */

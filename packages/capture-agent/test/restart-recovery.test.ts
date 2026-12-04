@@ -32,7 +32,7 @@ import { freePort } from "./helpers/net.ts";
 
 const CHILD = fileURLToPath(new URL("./helpers/agent-child.ts", import.meta.url));
 const SENTINEL = "SENTINEL_VALUE_9c41";
-const scratch = (name: string) => mkdtempSync(join(tmpdir(), `ga4md-m6-${name}-`));
+const scratch = (name: string) => mkdtempSync(join(tmpdir(), `nexus-mobile-m6-${name}-`));
 
 interface Child {
   proc: ChildProcess;
@@ -91,7 +91,7 @@ async function wsOpen(base: string, token: string): Promise<{ status: "open"; he
     const req = request(`${base}/api/ws`, {
       headers: {
         origin: base, connection: "Upgrade", upgrade: "websocket", "sec-websocket-version": "13", "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
-        "sec-websocket-protocol": `ga4md.v1, ga4md.token.${token}`,
+        "sec-websocket-protocol": `nexus-mobile.v1, nexus-mobile.token.${token}`,
       },
     });
     req.on("upgrade", (_res, socket) => {
@@ -105,7 +105,7 @@ async function wsOpen(base: string, token: string): Promise<{ status: "open"; he
     req.end();
   });
   if (refused !== null) return { status: refused };
-  const ws = new WebSocket(`${base.replace("http", "ws")}/api/ws`, { protocols: ["ga4md.v1", `ga4md.token.${token}`], headers: { origin: base } } as never);
+  const ws = new WebSocket(`${base.replace("http", "ws")}/api/ws`, { protocols: ["nexus-mobile.v1", `nexus-mobile.token.${token}`], headers: { origin: base } } as never);
   return new Promise((resolve, reject) => {
     ws.onmessage = (e) => {
       resolve({ status: "open", hello: JSON.parse(String(e.data)).payload });

@@ -35,6 +35,10 @@ export const LOG_EVENTS = {
   "agent.lock_stale": { msg: "removed a lock left by an agent that is no longer running", fields: ["stalePid"] },
   // data dir and database
   "data.permissions_fixed": { msg: "tightened permissions", fields: ["path", "from", "to"] },
+  // legacy-ga4md: Milestone 8 adoption of the Milestone 7 data directory, and old variable names (names only, never values). Remove in M9.
+  "data_dir.adopted": { msg: "moved the Milestone 7 data directory to the new location", fields: ["from", "to"] },
+  "data_dir.adopt_skipped": { msg: "kept using the Milestone 7 data directory for this run", fields: ["from", "to", "reason", "detail"] },
+  "config.legacy_env": { msg: "an old environment variable name is in use", fields: ["name", "use"] },
   "db.backup_created": { msg: "database backed up before migration", fields: ["path", "fromVersion", "toVersion", "bytes"] },
   "db.backups_pruned": { msg: "old database backups removed", fields: ["removed"] },
   "db.migrated": { msg: "database migrated", fields: ["applied", "version"] },

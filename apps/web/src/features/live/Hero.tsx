@@ -3,7 +3,7 @@
  * agent knows; anything it does not know is an em dash.
  */
 import { useEffect, useMemo, useState } from "react";
-import { isIosDebugStatus, type CaptureStatusInfo, type ListedDevice, type PauseInterval, type SessionDetail } from "@ga4md/event-engine/protocol";
+import { isIosDebugStatus, type CaptureStatusInfo, type ListedDevice, type PauseInterval, type SessionDetail } from "@nexus-mobile/event-engine/protocol";
 import { useActions, useApp, useRuntime } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { isActive } from "../../app/state.ts";

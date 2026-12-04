@@ -1,4 +1,4 @@
-import { extractTokenMeta, TOKEN_META_NAME } from "@ga4md/event-engine/token-meta";
+import { extractTokenMeta, TOKEN_META_NAME } from "@nexus-mobile/event-engine/token-meta";
 
 /**
  * The per-launch agent token, placed in index.html by the agent or the Vite

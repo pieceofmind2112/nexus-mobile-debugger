@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync, StatementSync } from "node:sqlite";
-import { ACTIVE_SESSION_STATUSES, type NormalizedEvent, type PauseInterval, type SessionStatus } from "@ga4md/event-engine";
+import { ACTIVE_SESSION_STATUSES, type NormalizedEvent, type PauseInterval, type SessionStatus } from "@nexus-mobile/event-engine";
 
 export const newId = (prefix: "ses" | "evt" | "rej" | "diag") => `${prefix}_${randomUUID()}`;
 

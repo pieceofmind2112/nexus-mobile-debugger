@@ -16,7 +16,7 @@ import {
   type EvidenceLine,
   type NormalizedEvent,
   type RedactionRule,
-} from "@ga4md/event-engine/protocol";
+} from "@nexus-mobile/event-engine/protocol";
 import { useApi } from "../../app/context.tsx";
 import { Badge, Button, IconButton } from "../../components/ui.tsx";
 import { downloadText } from "./download.ts";

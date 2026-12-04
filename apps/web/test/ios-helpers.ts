@@ -5,8 +5,8 @@
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { normalizeIosEvent, NormalizedEventSchema, parseFirebaseSyslog, type NormalizedEvent } from "@ga4md/event-engine";
-import type { DeviceListing, EvidenceLine } from "@ga4md/event-engine/protocol";
+import { normalizeIosEvent, NormalizedEventSchema, parseFirebaseSyslog, type NormalizedEvent } from "@nexus-mobile/event-engine";
+import type { DeviceListing, EvidenceLine } from "@nexus-mobile/event-engine/protocol";
 
 export const BUNDLE = "com.tactic.cfaplaypilot";
 export const UDID = "00008140-000A11B22C33D44E";
@@ -65,7 +65,7 @@ export function iosListing(over: { trust?: "trusted" | "not_trusted"; developerM
       devicectl: devicectl
         ? { available: true, developerDir: "/Applications/Xcode.app/Contents/Developer", how: "fallback", xcodeSelectPath: "/Library/Developer/CommandLineTools", version: "397.28", explanation: "devicectl 397.28 with DEVELOPER_DIR" }
         : { available: false, developerDir: null, how: "none", xcodeSelectPath: "/Library/Developer/CommandLineTools", version: null, explanation: "devicectl was not found (it ships with Xcode 15 or later)." },
-      ...(tools ? {} : { message: "libimobiledevice was not found. Install it with: brew install libimobiledevice, or set GA4MD_IDEVICE_DIR." }),
+      ...(tools ? {} : { message: "libimobiledevice was not found. Install it with: brew install libimobiledevice, or set NEXUS_MOBILE_IDEVICE_DIR." }),
     },
   };
 }

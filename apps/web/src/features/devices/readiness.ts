@@ -2,7 +2,7 @@
  * Device Manager readiness (spec §6A): six separate states, never one "Ready",
  * plus actionable problems. Pure: computed from AppState.
  */
-import { isIosDebugStatus, type DeviceListing, type ListedDevice } from "@ga4md/event-engine/protocol";
+import { isIosDebugStatus, type DeviceListing, type ListedDevice } from "@nexus-mobile/event-engine/protocol";
 import { packageNameError } from "../../app/actions.ts";
 import { activeCaptureFor, endedCaptureFor, type AppState } from "../../app/state.ts";
 
@@ -70,7 +70,7 @@ export function readiness(s: AppState): Readiness {
     problems.push({
       id: "adb_missing", severity: "error", title: "adb not found",
       body: `${listing.message ?? "adb was not found."} The agent looks for it again on every check, so no restart is needed after installing.`,
-      commands: ["brew install --cask android-platform-tools", "GA4MD_ADB=/path/to/adb pnpm dev"],
+      commands: ["brew install --cask android-platform-tools", "NEXUS_MOBILE_ADB=/path/to/adb pnpm dev"],
     });
   } else if (listing.status === "adb_error") {
     steps.push({ id: "detected", label: "Device detected", state: "blocked", detail: "adb failed" });
@@ -201,7 +201,7 @@ export function readiness(s: AppState): Readiness {
 // iOS: the same six states, from libimobiledevice, devicectl and the log itself.
 // ---------------------------------------------------------------------------
 
-const IOS_TOOLS_COMMANDS = ["brew install libimobiledevice", "GA4MD_IDEVICE_DIR=/path/to/bin pnpm dev"];
+const IOS_TOOLS_COMMANDS = ["brew install libimobiledevice", "NEXUS_MOBILE_IDEVICE_DIR=/path/to/bin pnpm dev"];
 const XCODE_DIR = "/Applications/Xcode.app/Contents/Developer";
 
 function iosToolProblems(listing: DeviceListing, problems: Problem[]) {
@@ -228,7 +228,7 @@ function devicectlProblem(listing: DeviceListing, problems: Problem[], needed: b
       (d.xcodeSelectPath?.includes("CommandLineTools")
         ? "xcode-select points at the Command Line Tools, which have no devicectl. The agent never changes xcode-select; point it at Xcode for its own commands instead."
         : ""),
-    commands: [`GA4MD_DEVELOPER_DIR=${XCODE_DIR} pnpm dev`, `DEVELOPER_DIR=${XCODE_DIR} xcrun devicectl list devices`],
+    commands: [`NEXUS_MOBILE_DEVELOPER_DIR=${XCODE_DIR} pnpm dev`, `DEVELOPER_DIR=${XCODE_DIR} xcrun devicectl list devices`],
   });
 }
 

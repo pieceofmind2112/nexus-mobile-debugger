@@ -1,11 +1,11 @@
 /**
  * Export files (spec §6F) and the checks an import runs on them.
  *
- *  - `ga4md.session`: a whole local capture session. Lossless: the session
+ *  - `nexus-mobile.session`: a whole local capture session. Lossless: the session
  *    row, every raw log record (exact text, original ids), the events as
  *    stored with their evidence links, rejected events and diagnostics. The
  *    agent imports it back into SQLite ("reopen locally").
- *  - `ga4md.event`: one event with its evidence lines. Self-contained, for
+ *  - `nexus-mobile.event`: one event with its evidence lines. Self-contained, for
  *    sharing; it is not importable.
  *
  * Raw records are listed once and referenced by id. Row-shaped parts keep the
@@ -19,8 +19,14 @@ import { AppIdentifierSchema, EVENT_MODEL_VERSION, jsonDepth, NormalizedEventSch
 import { RULES_FORMAT_VERSION, RuleSetSchema, type RuleSet } from "./qa/rules.ts";
 import type { QaResult, QaSummary } from "./qa/evaluate.ts";
 
-export const SESSION_EXPORT_FORMAT = "ga4md.session";
-export const EVENT_EXPORT_FORMAT = "ga4md.event";
+export const SESSION_EXPORT_FORMAT = "nexus-mobile.session";
+export const EVENT_EXPORT_FORMAT = "nexus-mobile.event";
+// legacy-ga4md: the Milestone 7 ids. Imports read them (as the new ids); exports never write them. Remove in M9.
+export const LEGACY_SESSION_EXPORT_FORMAT = "ga4md.session";
+// legacy-ga4md: see LEGACY_SESSION_EXPORT_FORMAT. Remove in M9.
+export const LEGACY_EVENT_EXPORT_FORMAT = "ga4md.event";
+export const isSessionExportFormat = (f: unknown) => f === SESSION_EXPORT_FORMAT || f === LEGACY_SESSION_EXPORT_FORMAT;
+export const isEventExportFormat = (f: unknown) => f === EVENT_EXPORT_FORMAT || f === LEGACY_EVENT_EXPORT_FORMAT;
 /**
  * Bump on any incompatible change to the export files.
  *  - 1: Milestone 3.
@@ -284,7 +290,8 @@ const envelope = {
 
 export const SessionExportSchema = z
   .object({
-    format: z.literal(SESSION_EXPORT_FORMAT),
+    /** Read as either id, always the new one in the parsed value (legacy-ga4md: drop the old id in M9). */
+    format: z.literal([SESSION_EXPORT_FORMAT, LEGACY_SESSION_EXPORT_FORMAT]).transform(() => SESSION_EXPORT_FORMAT),
     ...envelope,
     session: ExportedSessionSchema,
     device: ExportedDeviceSchema.nullable(),
@@ -317,7 +324,8 @@ export type EvidenceLine = z.infer<typeof EvidenceLineSchema>;
 
 export const EventExportSchema = z
   .object({
-    format: z.literal(EVENT_EXPORT_FORMAT),
+    // legacy-ga4md: read as either id. Remove LEGACY_EVENT_EXPORT_FORMAT in M9.
+    format: z.literal([EVENT_EXPORT_FORMAT, LEGACY_EVENT_EXPORT_FORMAT]).transform(() => EVENT_EXPORT_FORMAT),
     ...envelope,
     event: NormalizedEventSchema,
     evidence: z.array(EvidenceLineSchema.strict()),
@@ -372,8 +380,8 @@ export type SessionExportCheck = { ok: true; value: SessionExport } | { ok: fals
 export function checkSessionExport(data: unknown): SessionExportCheck {
   if (typeof data !== "object" || data === null || Array.isArray(data)) return { ok: false, code: "not_an_export", issues: ["the file is not a JSON object"] };
   const head = data as Record<string, unknown>;
-  if (head.format !== SESSION_EXPORT_FORMAT) {
-    const hint = head.format === EVENT_EXPORT_FORMAT ? " (this is a single-event export; only session exports can be imported)" : "";
+  if (!isSessionExportFormat(head.format)) {
+    const hint = isEventExportFormat(head.format) ? " (this is a single-event export; only session exports can be imported)" : "";
     return { ok: false, code: "not_a_session_export", issues: [`format is ${JSON.stringify(head.format)}, expected "${SESSION_EXPORT_FORMAT}"${hint}`] };
   }
   if (typeof head.formatVersion !== "number" || !IMPORTABLE_FORMAT_VERSIONS.includes(head.formatVersion)) {

@@ -4,7 +4,7 @@
  * and the opt-in rules for relaunching with debug mode.
  */
 import { describe, expect, test } from "vitest";
-import { DeviceListingSchema, type CaptureStatusInfo, type IosDebugModeStatus } from "@ga4md/event-engine/protocol";
+import { DeviceListingSchema, type CaptureStatusInfo, type IosDebugModeStatus } from "@nexus-mobile/event-engine/protocol";
 import { appIdLabel, createActions, packageNameError } from "../src/app/actions.ts";
 import { initialState, type AppState } from "../src/app/state.ts";
 import { readiness } from "../src/features/devices/readiness.ts";
@@ -149,7 +149,7 @@ describe("iOS troubleshooting", () => {
     const p = problem(s, "devicectl_unavailable")!;
     expect(p.severity).toBe("warning");
     expect(p.body).toMatch(/never changes xcode-select/);
-    expect(p.commands).toContain("GA4MD_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer pnpm dev");
+    expect(p.commands).toContain("NEXUS_MOBILE_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer pnpm dev");
     // The relaunch mode needs it: then it is an error.
     expect(problem(state({ devices: iosListing({ devicectl: false }), iosMode: "launch_debug" }), "devicectl_unavailable")!.severity).toBe("error");
   });

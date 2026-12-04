@@ -10,7 +10,7 @@
  * acknowledgements.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { isIosDebugStatus, type DebugModeStatus, type IosDebugModeStatus, type IosObservedDebug } from "@ga4md/event-engine/protocol";
+import { isIosDebugStatus, type DebugModeStatus, type IosDebugModeStatus, type IosObservedDebug } from "@nexus-mobile/event-engine/protocol";
 import { packageNameError } from "../../app/actions.ts";
 import { useActions, useApp } from "../../app/context.tsx";
 import { activeCaptureFor } from "../../app/state.ts";

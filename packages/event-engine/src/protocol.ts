@@ -3,7 +3,7 @@
  * REST response shapes the UI reads, and the typed, versioned WebSocket
  * messages. Browser-safe: imports nothing from Node.
  *
- * The UI imports this module as `@ga4md/event-engine/protocol` and validates
+ * The UI imports this module as `@nexus-mobile/event-engine/protocol` and validates
  * every message and response with these schemas before using it.
  */
 import { z } from "zod";
@@ -25,13 +25,41 @@ export * from "./qa/evaluate.ts";
 export const PROTOCOL_VERSION = 1;
 export const WS_PATH = "/api/ws";
 /** Subprotocol the browser offers and the agent echoes. */
-export const WS_SUBPROTOCOL = `ga4md.v${PROTOCOL_VERSION}`;
+export const WS_SUBPROTOCOL = `nexus-mobile.v${PROTOCOL_VERSION}`;
 /**
  * Browsers cannot set an Authorization header on a WebSocket, so the token
- * travels as a second offered subprotocol, `ga4md.token.<token>`. The agent
- * never echoes it back.
+ * travels as a second offered subprotocol, `nexus-mobile.token.<token>`. The
+ * agent never echoes it back.
  */
-export const WS_TOKEN_PROTOCOL_PREFIX = "ga4md.token.";
+export const WS_TOKEN_PROTOCOL_PREFIX = "nexus-mobile.token.";
+// legacy-ga4md: the Milestone 7 pair, still accepted by the agent (a page loaded before the upgrade). Remove in M9.
+export const LEGACY_WS_SUBPROTOCOL = `ga4md.v${PROTOCOL_VERSION}`;
+// legacy-ga4md: see LEGACY_WS_SUBPROTOCOL. Remove in M9.
+export const LEGACY_WS_TOKEN_PROTOCOL_PREFIX = "ga4md.token.";
+
+/**
+ * The agent's choice among the offered subprotocols: a protocol name and the
+ * token of the same pair. A name from one pair with a token from the other is
+ * no pair (null). The new pair wins when both are offered.
+ */
+export function pickWsProtocol(offered: Iterable<string>): { protocol: string; token: string } | null {
+  const list = [...offered].map((p) => p.trim());
+  const pairs: Array<[string, string]> = [
+    [WS_SUBPROTOCOL, WS_TOKEN_PROTOCOL_PREFIX],
+    [LEGACY_WS_SUBPROTOCOL, LEGACY_WS_TOKEN_PROTOCOL_PREFIX], // legacy-ga4md: remove in M9.
+  ];
+  for (const [protocol, prefix] of pairs) {
+    const token = list.find((p) => p.startsWith(prefix))?.slice(prefix.length);
+    if (list.includes(protocol) && token !== undefined) return { protocol, token };
+  }
+  return null;
+}
+
+/** The name `GET /api/health` answers with. */
+export const AGENT_HEALTH_NAME = "nexus-mobile-agent";
+// legacy-ga4md: the Milestone 7 agent's name, accepted by the launcher so it can report and stop an old agent. Remove in M9.
+export const LEGACY_AGENT_HEALTH_NAME = "ga4-mobile-debugger-agent";
+export const isAgentHealthName = (name: unknown) => name === AGENT_HEALTH_NAME || name === LEGACY_AGENT_HEALTH_NAME;
 export { TOKEN_META_NAME, injectTokenMeta } from "./token-meta.ts";
 
 /** `GET /api/health` (no token needed). */
@@ -231,7 +259,7 @@ export const DevicectlAvailabilitySchema = z.object({
   available: z.boolean(),
   /** DEVELOPER_DIR the agent sets for devicectl only; null when xcrun finds it without one. */
   developerDir: z.string().nullable(),
-  /** env: GA4MD_DEVELOPER_DIR / DEVELOPER_DIR; xcode_select: the active developer directory works; fallback: /Applications/Xcode.app because xcode-select points at the Command Line Tools. */
+  /** env: NEXUS_MOBILE_DEVELOPER_DIR / DEVELOPER_DIR; xcode_select: the active developer directory works; fallback: /Applications/Xcode.app because xcode-select points at the Command Line Tools. */
   how: z.enum(["env", "xcode_select", "fallback", "none"]),
   xcodeSelectPath: z.string().nullable(),
   version: z.string().nullable(),

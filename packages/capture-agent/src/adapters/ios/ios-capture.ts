@@ -22,7 +22,7 @@ import {
   type IosProcessInfo,
   type StopReport,
   type SyslogClock,
-} from "@ga4md/event-engine";
+} from "@nexus-mobile/event-engine";
 import { newId, type Repository, type SessionStatus } from "../../db/repository.ts";
 import { ChildCollector } from "../collector.ts";
 import { CaptureError, DEFAULT_TIMING, type CaptureTiming, type DeviceCapture } from "../types.ts";

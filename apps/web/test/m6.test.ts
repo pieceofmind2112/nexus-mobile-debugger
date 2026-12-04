@@ -4,7 +4,7 @@
  * token refresh after a restart.
  */
 import { describe, expect, test, vi } from "vitest";
-import { ALL_REDACTION_RULES, DEFAULT_RETENTION, EVENT_MODEL_VERSION, type RetentionPreview, type SessionExport, type SessionSummary } from "@ga4md/event-engine/protocol";
+import { ALL_REDACTION_RULES, DEFAULT_RETENTION, EVENT_MODEL_VERSION, type RetentionPreview, type SessionExport, type SessionSummary } from "@nexus-mobile/event-engine/protocol";
 import { restartBannerText } from "../src/app/restart.ts";
 import { applyMessage, dismissRestartNotice, initialState, type AppState } from "../src/app/state.ts";
 import { AgentClient } from "../src/app/sync.ts";
@@ -31,7 +31,7 @@ function sessionExport(): SessionExport {
   const lines = evs.flatMap((e) => realEvidence(e));
   const uniq = [...new Map(lines.map((l) => [l.rawRecordId, l])).values()];
   return {
-    format: "ga4md.session", formatVersion: 1, eventModelVersion: EVENT_MODEL_VERSION, exportedAt: "2026-12-03T18:00:00.000Z", agentVersion: "0.1.0",
+    format: "nexus-mobile.session", formatVersion: 1, eventModelVersion: EVENT_MODEL_VERSION, exportedAt: "2026-12-03T18:00:00.000Z", agentVersion: "0.1.0",
     parserVersions: { android: "1.0.0", ios: "0.1.0" }, redaction: null,
     session: {
       id: "ses_x", device_id: evs[0].device.id, platform: "android", app_identifier: PKG, app_version: null, app_version_code: null, gmp_app_id: null,
@@ -81,14 +81,14 @@ describe("export redaction choice", () => {
     const events = deepFreeze(realEvents("ses_c", "evt_c").slice(0, 5));
     const d: ExportData = { kind: "csv", sessionId: "ses_c", events, filtered: true };
     const plain = exportFile(d, null);
-    expect(plain.name).toBe("ga4md-events-ses_c-filtered.csv");
+    expect(plain.name).toBe("nexus-mobile-events-ses_c-filtered.csv");
     expect(CSV_COLUMNS.at(-1)).toBe("redaction_rules");
     const header = plain.text.slice(1).split("\r\n")[0];
     expect(header.endsWith('"redaction_rules"')).toBe(true);
     expect(plain.text.split("\r\n")[1].endsWith('""')).toBe(true);
     const red = redact(d, { on: true, rules: new Set(["device_serial", "ga_session_id"]) });
     const f = exportFile(d, red);
-    expect(f.name).toBe("ga4md-events-ses_c-filtered-redacted.csv");
+    expect(f.name).toBe("nexus-mobile-events-ses_c-filtered-redacted.csv");
     const rows = f.text.split("\r\n").slice(1, -1);
     for (const r of rows) expect(r.endsWith('"ga_session_id,device_serial"')).toBe(true);
     expect(f.text).not.toContain("R5CR206FTHB");
@@ -248,7 +248,7 @@ describe("token refresh after an agent restart (WebSocket reconnect)", () => {
     t.sockets[0].close();
     await vi.waitFor(() => expect(t.sockets).toHaveLength(2));
     expect(t.tokens).toEqual(["new"]);
-    expect(t.sockets[1].protocols).toEqual(["ga4md.v1", "ga4md.token.new"]);
+    expect(t.sockets[1].protocols).toEqual(["nexus-mobile.v1", "nexus-mobile.token.new"]);
     expect(t.store.get().tokenRenewed).toBe(true);
     t.client.stop();
   });
@@ -266,8 +266,8 @@ describe("token refresh after an agent restart (WebSocket reconnect)", () => {
 
   test("fetchAgentToken reads the token from the index page and nothing else", async () => {
     const page = (html: string, ok = true) => (async () => ({ ok, text: async () => html })) as unknown as typeof fetch;
-    expect(await fetchAgentToken(page('<meta name="ga4md-agent-token" content="abc_DEF-123" />'))).toBe("abc_DEF-123");
-    expect(await fetchAgentToken(page('<meta name="ga4md-agent-token" content="" />'))).toBeNull();
+    expect(await fetchAgentToken(page('<meta name="nexus-mobile-agent-token" content="abc_DEF-123" />'))).toBe("abc_DEF-123");
+    expect(await fetchAgentToken(page('<meta name="nexus-mobile-agent-token" content="" />'))).toBeNull();
     expect(await fetchAgentToken(page("The web UI is not built.", false))).toBeNull();
     expect(await fetchAgentToken((async () => Promise.reject(new Error("offline"))) as unknown as typeof fetch)).toBeNull();
   });

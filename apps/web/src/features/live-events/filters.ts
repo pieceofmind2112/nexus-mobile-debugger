@@ -2,7 +2,7 @@
  * Search and filters for the Live Event Stream. Applied to what is displayed;
  * they never change the stream state itself.
  */
-import type { NormalizedEvent, QaResult } from "@ga4md/event-engine/protocol";
+import type { NormalizedEvent, QaResult } from "@nexus-mobile/event-engine/protocol";
 import { matchesQaFilter, type QaFilter } from "../qa/model.ts";
 
 /**
