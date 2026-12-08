@@ -15,7 +15,7 @@ import { QA_FILTER_LABELS, QA_FILTERS, totals, type QaFilter } from "../qa/model
 import type { EventQaState } from "../qa/QaViews.tsx";
 import { eventNameCounts, filterIds, isFiltering, noFilters, STATUS_FILTERS, STATUS_LABELS, type StatusFilter, type StreamFilters } from "../live-events/filters.ts";
 import { deviceTime } from "../live-events/format.ts";
-import { displayedIds, pendingWhilePaused } from "../live-events/stream.ts";
+import { displayedIds, MAX_LIVE_EVENTS, pendingWhilePaused } from "../live-events/stream.ts";
 import { VirtualList } from "../live-events/VirtualList.tsx";
 import { EventIcon } from "./EventIcon.tsx";
 import { needsAttention, worstFinding, type AttentionItem } from "./model.ts";
@@ -295,7 +295,8 @@ function StreamCard({
       </div>
       {stream.notLoaded > 0 && stream.sessionId && (
         <p className="border-t border-line bg-soft px-4 py-1.5 text-[11.5px] text-sub">
-          {stream.notLoaded} older events of this session are stored but not loaded here; QA findings here cover the loaded ones.{" "}
+          {stream.notLoaded.toLocaleString("en-US")} older events of this session are stored but not loaded here
+          {stream.byId.size >= MAX_LIVE_EVENTS ? ` (this page keeps the newest ${MAX_LIVE_EVENTS.toLocaleString("en-US")})` : ""}; QA findings here cover the loaded ones.{" "}
           <a href={href.session(stream.sessionId)} className="text-accent-ink hover:underline">
             Open the full session in the timeline →
           </a>

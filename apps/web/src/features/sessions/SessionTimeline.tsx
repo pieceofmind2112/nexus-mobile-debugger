@@ -3,7 +3,7 @@
  * device time, with rejected events and diagnostics in context, search, and
  * the Event Inspector beside it.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { NormalizedEvent, QaResult, RejectedEvent, SessionDetail, SessionDiagnostic } from "@nexus-mobile/event-engine/protocol";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
@@ -19,6 +19,8 @@ import { formatLocal, isSessionActive, statusTone } from "./history.ts";
 import { checkLabel, findingsFor, QA_FILTER_LABELS, QA_FILTERS, sortForDisplay, targetText, totals, type QaFilter } from "../qa/model.ts";
 import { QaRowBadges, QaStatusBadge, type EventQaState } from "../qa/QaViews.tsx";
 import { useRules, type RulesLoad } from "../qa/useRules.ts";
+import { loadLayoutFlag, saveLayoutFlag } from "../../lib/layout-prefs.ts";
+import { diagnosticsCount, summaryParts } from "./summary.ts";
 import { buildTimeline, defaultTimelineFilter, durationText, eventsOf, filterTimeline, loadAllEvents, matchingParams, withPauses, type TimelineFilter, type TimelineItem } from "./timeline.ts";
 
 interface Data {
@@ -138,6 +140,15 @@ function TimelineMain(props: {
   const closeExport = useCallback(() => setExporting(null), []);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const uid = useId();
+  const [details, setDetails] = useState(() => loadLayoutFlag(DETAILS_KEY, false));
+  const toggleDetails = () =>
+    setDetails((v) => {
+      saveLayoutFlag(DETAILS_KEY, !v);
+      return !v;
+    });
+  const boxHeight = useFillHeight(boxRef, details);
 
   const timeline = useMemo(() => buildTimeline(data.events, data.rejected, data.diagnostics), [data]);
   const allItems = useMemo(() => withPauses(timeline.items, data.session.pauses), [timeline, data.session.pauses]);
@@ -191,9 +202,12 @@ function TimelineMain(props: {
   const main = (
     <>
       {timeline.sessionDiagnostics.length > 0 && filter.showDiagnostics && (
-        <section className="border-b border-line px-4 py-2" aria-label="Session diagnostics">
-          <h3 className="mb-1 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Session diagnostics (no raw line)</h3>
-          <ul className="flex flex-col gap-1">
+        <section className="border-b border-line px-4 py-2" aria-labelledby={`${uid}-diag`}>
+          {/* Milestone 11: the count stays visible; the list shows about three lines and scrolls on its own. */}
+          <h3 id={`${uid}-diag`} className="mb-1 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">
+            Session diagnostics ({diagnosticsCount(timeline.sessionDiagnostics)}) <span className="font-normal tracking-normal normal-case">· no raw line</span>
+          </h3>
+          <ul tabIndex={0} aria-label="Session diagnostics" className="nx-scroll flex max-h-[76px] flex-col gap-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]">
             {timeline.sessionDiagnostics.map((d) => (
               <li key={d.id}>
                 <DiagnosticLine d={d} />
@@ -203,7 +217,7 @@ function TimelineMain(props: {
         </section>
       )}
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-        <label className="flex w-80 max-w-full items-center gap-2 rounded-md border border-line-strong bg-control px-2.5 text-muted focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus">
+        <label className="flex max-w-80 min-w-40 flex-1 items-center gap-2 rounded-md border border-line-strong bg-control px-2.5 text-muted focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus">
           <Icon name="search" size={15} />
           <input
             ref={searchRef}
@@ -234,7 +248,7 @@ function TimelineMain(props: {
           value={filter.qa}
           onChange={(e) => setFilter((f) => ({ ...f, qa: e.target.value as QaFilter }))}
           aria-label="Filter by QA result"
-          className={`${inputClass} py-1 text-[12px]`}
+          className={`${inputClass} max-w-40 py-1 text-[12px]`}
         >
           {QA_FILTERS.map((q) => (
             <option key={q} value={q}>
@@ -242,18 +256,18 @@ function TimelineMain(props: {
             </option>
           ))}
         </select>
-        <span className="ml-auto flex items-center gap-1">
-          <Button kind="ghost" onClick={() => setExpanded(new Set(items.map((i) => i.key)))}>
-            Expand all
+        <span className="ml-auto flex items-center">
+          <Button kind="ghost" onClick={() => setExpanded(new Set(items.map((i) => i.key)))} aria-label="Expand all" title="Expand every row">
+            Expand
           </Button>
-          <Button kind="ghost" onClick={() => setExpanded(new Set())}>
-            Collapse all
+          <Button kind="ghost" onClick={() => setExpanded(new Set())} aria-label="Collapse all" title="Collapse every row">
+            Collapse
           </Button>
         </span>
       </div>
       <div className="flex flex-wrap gap-x-3 border-b border-line bg-soft px-4 py-1.5 text-[11.5px] text-muted">
         <span>
-          {visibleEvents.length} of {data.events.length} events{filter.query.trim() || filter.qa !== "any" ? " match" : ""} · oldest first, by device time
+          {visibleEvents.length} of {data.events.length} events{filter.query.trim() || filter.qa !== "any" ? " match" : ""} · oldest first
         </span>
         <span>
           QA:{" "}
@@ -314,8 +328,12 @@ function TimelineMain(props: {
           </>
         }
       />
-      <SessionHeader session={s} active={active} onReload={onReload} />
-      <div className="h-[clamp(520px,calc(100vh-140px),1100px)] overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+      <SessionHeader session={s} active={active} onReload={onReload} details={details} onToggleDetails={toggleDetails} />
+      <div
+        ref={boxRef}
+        style={boxHeight ? { height: boxHeight } : undefined}
+        className="h-[clamp(400px,calc(100vh-280px),1100px)] overflow-hidden rounded-xl border border-line bg-surface shadow-card"
+      >
         <SplitView name="timeline" sideLabel="Event inspector" main={main} side={side(filter.query)} />
       </div>
       {exporting && <ExportDialog source={exporting} onClose={closeExport} />}
@@ -323,7 +341,95 @@ function TimelineMain(props: {
   );
 }
 
-function SessionHeader({ session: s, active, onReload }: { session: SessionDetail; active: boolean; onReload: () => void }) {
+/** Layout preference: whether the session's full details grid is open (Milestone 11). */
+const DETAILS_KEY = "sessionDetails";
+/** The timeline box: at least this tall, at most 1100 px, else it fills the window below its top. */
+const BOX_MIN = 400;
+const BOX_MAX = 1100;
+/** The page's bottom padding (pb-8): the box ends there, so the page itself does not scroll. */
+const BOX_BOTTOM_GAP = 32;
+
+/**
+ * Milestone 11: height that makes the box end at the bottom of the window,
+ * measured from where the box starts in the scrolling page, so the list gets
+ * every pixel left under the header without scrolling the page. Re-measured on
+ * resize, and when anything above the box changes height (Details, banners).
+ */
+function useFillHeight(ref: RefObject<HTMLDivElement | null>, dep: unknown): number | null {
+  const [h, setH] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const scroller = el?.closest("main");
+    if (!el || !scroller) return;
+    const measure = () => {
+      const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      setH(Math.round(Math.min(BOX_MAX, Math.max(BOX_MIN, scroller.clientHeight - top - BOX_BOTTOM_GAP))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(scroller);
+    if (el.parentElement) ro.observe(el.parentElement);
+    return () => ro.disconnect();
+  }, [ref, dep]);
+  return h;
+}
+
+function SessionHeader(props: { session: SessionDetail; active: boolean; onReload: () => void; details: boolean; onToggleDetails: () => void }) {
+  const { session: s, active, onReload, details, onToggleDetails } = props;
+  const gridId = useId();
+  const badges = (
+    <>
+      <Badge tone={statusTone(s.status)} title={s.end_reason ?? undefined}>
+        {s.status}
+      </Badge>
+      {s.imported_at && (
+        <Badge tone="info" title={`Imported ${s.imported_at}`}>
+          imported
+        </Badge>
+      )}
+      {active && (
+        <>
+          <Badge tone="live">capturing: this is a snapshot</Badge>
+          <Button icon="refresh" onClick={onReload}>
+            Refresh
+          </Button>
+        </>
+      )}
+      <Button kind="ghost" onClick={onToggleDetails} aria-expanded={details} aria-controls={details ? gridId : undefined} title={details ? "Hide the session's details" : "Show every detail of this session"}>
+        {details ? "Hide details ▴" : "Details ▾"}
+      </Button>
+    </>
+  );
+  if (!details) {
+    // Milestone 11: one line, so the timeline keeps the room (the full grid is one click away, and remembered).
+    return (
+      <section aria-label="Session summary" className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line bg-surface px-4 py-2 shadow-card">
+        <span className="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] bg-accent-soft text-accent-ink" aria-hidden>
+          <Icon name="layers" size={15} />
+        </span>
+        <span className="max-w-[19ch] min-w-0 truncate font-mono text-[13px] text-ink" title={s.id}>
+          {s.id}
+        </span>
+        <dl className="m-0 flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-sub">
+          {summaryParts(s).map((p) => (
+            <div key={p.label} className="flex min-w-0 items-center gap-2.5 before:text-muted before:content-['·'] first:before:content-none">
+              <dt className="sr-only">{p.label}</dt>
+              <dd className="m-0 whitespace-nowrap" title={p.title}>
+                {p.text}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <span className="flex flex-wrap items-center gap-2">
+          {badges}
+        </span>
+      </section>
+    );
+  }
+  return <SessionDetails session={s} badges={badges} gridId={gridId} />;
+}
+
+function SessionDetails({ session: s, badges, gridId }: { session: SessionDetail; badges: ReactNode; gridId: string }) {
   const duration = durationText(s.started_at, s.ended_at);
   const pauses = s.pauses ?? [];
   const d = s.ended_at ? captureDuration(s.started_at, s.ended_at, pauses, Date.parse(s.ended_at)) : null;
@@ -339,48 +445,26 @@ function SessionHeader({ session: s, active, onReload }: { session: SessionDetai
     ["End reason", <span key="reason" className="font-mono break-all">{s.end_reason ?? "—"}</span>],
   ];
   return (
-    <Card
-      className="mb-4"
-      title={<span className="font-mono text-[14px] font-medium tracking-normal">{s.id}</span>}
-      icon="layers"
-      actions={
-        <>
-          <Badge tone={statusTone(s.status)} title={s.end_reason ?? undefined}>
-            {s.status}
-          </Badge>
-          {s.imported_at && (
-            <Badge tone="info" title={`Imported ${s.imported_at}`}>
-              imported
-            </Badge>
-          )}
-          {active && (
-            <>
-              <Badge tone="live">capturing: this is a snapshot</Badge>
-              <Button icon="refresh" onClick={onReload}>
-                Refresh
-              </Button>
-            </>
-          )}
-        </>
-      }
-    >
-      <dl className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-6 gap-y-2 text-[12.5px]">
-        {facts.map(([k, v, t]) => (
-          <div key={k} className="min-w-0">
-            <dt className="text-[11px] font-semibold text-muted">{k}</dt>
-            <dd className="m-0 break-words text-ink" title={t}>
-              {v}
-            </dd>
+    <Card className="mb-4" title={<span className="font-mono text-[14px] font-medium tracking-normal">{s.id}</span>} icon="layers" actions={badges}>
+      <div id={gridId}>
+        <dl className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-6 gap-y-2 text-[12.5px]">
+          {facts.map(([k, v, t]) => (
+            <div key={k} className="min-w-0">
+              <dt className="text-[11px] font-semibold text-muted">{k}</dt>
+              <dd className="m-0 break-words text-ink" title={t}>
+                {v}
+              </dd>
+            </div>
+          ))}
+          <div className="col-span-full min-w-0">
+            <dt className="text-[11px] font-semibold text-muted">Collector</dt>
+            <dd className="m-0 font-mono text-[11px] break-all text-sub">{s.collector_command.join(" ")}</dd>
           </div>
-        ))}
-        <div className="col-span-full min-w-0">
-          <dt className="text-[11px] font-semibold text-muted">Collector</dt>
-          <dd className="m-0 font-mono text-[11px] break-all text-sub">{s.collector_command.join(" ")}</dd>
-        </div>
-      </dl>
-      <p className="mt-3 text-[11.5px] text-muted">
-        A session here is one local capture, not a GA4 session. GA4&apos;s own session id appears only where the app logged it (e.g. a ga_session_id parameter).
-      </p>
+        </dl>
+        <p className="mt-3 text-[11.5px] text-muted">
+          A session here is one local capture, not a GA4 session. GA4&apos;s own session id appears only where the app logged it (e.g. a ga_session_id parameter).
+        </p>
+      </div>
     </Card>
   );
 }

@@ -11,6 +11,9 @@
  *    same order as `GET /api/sessions/:id/events?order=desc`.
  *  - Pause freezes what is displayed; events keep arriving into the state.
  *  - "Clear visible" hides ids. Nothing is deleted, here or in the agent.
+ *  - Milestone 11: the page keeps at most MAX_LIVE_EVENTS events (`capStream`).
+ *    The oldest are dropped from memory only and counted in `notLoaded`; they
+ *    stay stored, in the Session Timeline and in exports.
  */
 import type { NormalizedEvent } from "@nexus-mobile/event-engine/protocol";
 
@@ -27,6 +30,13 @@ export interface StreamState {
   /** Stored events of the session older than the last REST read's window (not loaded into the page). */
   notLoaded: number;
 }
+
+/**
+ * Milestone 11: most events the Live page keeps in memory. Search over 5,000
+ * loaded events measured under 4 ms per keystroke (M10), and the list is
+ * virtualized. Older events stay stored; the timeline reads them all.
+ */
+export const MAX_LIVE_EVENTS = 5000;
 
 export const emptyStream: StreamState = {
   sessionId: null,
@@ -59,7 +69,13 @@ export function selectSession(s: StreamState, sessionId: string | null): StreamS
   return { ...emptyStream, sessionId, paused: s.paused, frozen: s.paused ? [] : null };
 }
 
-type Mode = "insert_only" | "replace";
+/**
+ * insert_only: `event.created`; replace: a REST snapshot; update: `event.updated`,
+ * which replaces like a snapshot but never brings back an event the page no
+ * longer holds; replay: `event.created` buffered during a resync and applied
+ * after the snapshot (see `upsert`).
+ */
+type Mode = "insert_only" | "replace" | "update" | "replay";
 
 function upsert(s: StreamState, events: readonly NormalizedEvent[], mode: Mode): StreamState {
   const relevant = events.filter((e) => e.sessionId === s.sessionId);
@@ -67,16 +83,31 @@ function upsert(s: StreamState, events: readonly NormalizedEvent[], mode: Mode):
   const byId = new Map(s.byId);
   let changedOrder = false;
   let changed = false;
+  // Milestone 11: when older stored events are not loaded (the REST window, or
+  // dropped by the cap), an unknown event older than everything loaded is one of
+  // those: the agent's page is the newest of the session in this same order.
+  //  - update: ignored. Adding it would push a newer event out and count it
+  //    twice; the timeline shows its latest version.
+  //  - replay: a message buffered while the snapshot was read, for an event the
+  //    snapshot counted in `notLoaded` without loading it. It is added and moves
+  //    from `notLoaded` to the loaded events, instead of being counted twice.
+  const oldest =
+    (mode === "update" || mode === "replay") && s.notLoaded > 0 && s.order.length > 0 ? s.byId.get(s.order[s.order.length - 1]) : undefined;
+  let recounted = 0;
   for (const e of relevant) {
     const prev = byId.get(e.id);
-    if (prev && mode === "insert_only") continue;
+    if (prev && (mode === "insert_only" || mode === "replay")) continue;
+    if (!prev && oldest && compareNewestFirst(e, oldest) > 0) {
+      if (mode === "update") continue;
+      recounted++;
+    }
     byId.set(e.id, e);
     changed = true;
     if (!prev || compareNewestFirst(prev, e) !== 0) changedOrder = true;
   }
   if (!changed) return s;
   const order = changedOrder ? sortIds(byId) : s.order;
-  return { ...s, byId, order };
+  return recounted > 0 ? { ...s, byId, order, notLoaded: Math.max(0, s.notLoaded - recounted) } : { ...s, byId, order };
 }
 
 function sortIds(byId: ReadonlyMap<string, NormalizedEvent>): string[] {
@@ -88,9 +119,22 @@ export function eventsCreated(s: StreamState, events: readonly NormalizedEvent[]
   return upsert(s, events, "insert_only");
 }
 
-/** `event.updated`: the stored event changed (typed upgrade); replace it, or add it if we never saw it. */
+/**
+ * `event.created` messages buffered while a REST snapshot was read, applied
+ * right after it (Milestone 11). Like `eventsCreated`, but an event the
+ * snapshot counted as stored-but-not-loaded is not counted twice.
+ */
+export function eventsReplayed(s: StreamState, events: readonly NormalizedEvent[]): StreamState {
+  return upsert(s, events, "replay");
+}
+
+/**
+ * `event.updated`: the stored event changed (typed upgrade); replace it, or add
+ * it if we never saw it, unless it is older than every loaded event while older
+ * ones are not loaded (Milestone 11: it was dropped by the cap or never loaded).
+ */
 export function eventsUpdated(s: StreamState, events: readonly NormalizedEvent[]): StreamState {
-  return upsert(s, events, "replace");
+  return upsert(s, events, "update");
 }
 
 /**
@@ -125,6 +169,36 @@ export function clearVisible(s: StreamState): StreamState {
 export function restoreCleared(s: StreamState): StreamState {
   if (s.hidden.size === 0) return s;
   return { ...s, hidden: new Set() };
+}
+
+/**
+ * Milestone 11: keeps at most `max` events in memory, dropping the oldest (the
+ * end of `order`) and counting them in `notLoaded`. Never drops `keep` (the
+ * selected event): the next oldest goes instead. While the view is frozen
+ * nothing is dropped: the frozen list is on screen and newer arrivals wait to
+ * be shown; the stream is trimmed once the view is live again. Dropped ids also
+ * leave `hidden`. Nothing is deleted in the agent.
+ */
+export function capStream(s: StreamState, keep: string | null, max = MAX_LIVE_EVENTS): StreamState {
+  if (s.byId.size <= max || s.frozen) return s;
+  let excess = s.byId.size - max;
+  const drop = new Set<string>();
+  for (let i = s.order.length - 1; i >= 0 && excess > 0; i--) {
+    const id = s.order[i];
+    if (id === keep) continue;
+    drop.add(id);
+    excess--;
+  }
+  if (drop.size === 0) return s;
+  const byId = new Map(s.byId);
+  for (const id of drop) byId.delete(id);
+  let hidden = s.hidden;
+  if (hidden.size > 0) {
+    const next = new Set<string>();
+    for (const id of hidden) if (!drop.has(id)) next.add(id);
+    if (next.size !== hidden.size) hidden = next;
+  }
+  return { ...s, byId, order: s.order.filter((id) => !drop.has(id)), hidden, notLoaded: s.notLoaded + drop.size };
 }
 
 /** Ids on screen (before search/filters), newest first. */

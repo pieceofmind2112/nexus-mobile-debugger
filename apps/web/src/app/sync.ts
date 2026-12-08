@@ -178,7 +178,7 @@ export class AgentClient {
       const buffered = this.buffer ?? [];
       this.buffer = null;
       const before = sessionId;
-      this.d.store.set((s) => ({ ...applyMessages(applySync(s, { devices, capture, sessionId, page }), buffered), connection: { kind: "live" } }));
+      this.d.store.set((s) => ({ ...applyMessages(applySync(s, { devices, capture, sessionId, page }), buffered, { afterSnapshot: true }), connection: { kind: "live" } }));
       this.attempt = 0;
       this.refreshedSinceLive = false;
       if (this.d.store.get().stream.sessionId !== before) void this.resync();
