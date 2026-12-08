@@ -17,11 +17,12 @@ import {
   WS_SUBPROTOCOL,
   WS_TOKEN_PROTOCOL_PREFIX,
   type AgentMessage,
+  type EventPage,
 } from "@nexus-mobile/event-engine/protocol";
 import { ApiError, type Api } from "../lib/api.ts";
 import { reconnectDelayMs } from "../lib/backoff.ts";
 import type { Store } from "../lib/store.ts";
-import { applyMessages, applySync, chooseSession, type AppState } from "./state.ts";
+import { applyMessages, applySync, chooseSession, isStartingSession, type AppState } from "./state.ts";
 
 export interface ClientDeps {
   store: Store<AppState>;
@@ -150,10 +151,14 @@ export class AgentClient {
     const batch = this.pending;
     this.pending = [];
     if (batch.length === 0) return;
-    const before = this.d.store.get().stream.sessionId;
+    const prev = this.d.store.get();
+    const before = prev.stream.sessionId;
+    const wasStarting = isStartingSession(prev.capture, before);
     this.d.store.set((s) => applyMessages(s, batch));
+    const now = this.d.store.get();
     // Followed a new capture: read what it already stored before we saw it.
-    if (this.d.store.get().stream.sessionId !== before) void this.resync();
+    // Also once the shown capture has finished starting: its session could not be read before.
+    if (now.stream.sessionId !== before || (wasStarting && !isStartingSession(now.capture, before))) void this.resync();
   }
 
   private async resync() {
@@ -172,7 +177,21 @@ export class AgentClient {
       const probe = applySync(this.d.store.get(), { devices, capture, sessionId: this.d.store.get().stream.sessionId, page: null });
       let sessionId = chooseSession(probe, null);
       if (!sessionId) sessionId = (await this.d.api.sessions()).sessions[0]?.id ?? null;
-      const page = sessionId ? await this.d.api.recentEvents(sessionId, this.d.events?.limit ?? 1000) : null;
+      const limit = this.d.events?.limit ?? 1000;
+      let page: EventPage | null = null;
+      // A capture that is still starting has no session to read yet: its events arrive over the socket,
+      // and flush() resyncs once it has started.
+      if (sessionId && !isStartingSession(probe.capture, sessionId)) {
+        try {
+          page = await this.d.api.recentEvents(sessionId, limit);
+        } catch (e) {
+          if (!(e instanceof ApiError && e.status === 404)) throw e;
+          // The shown session is gone (deleted, or a capture whose start failed): show the newest stored one.
+          const gone = sessionId;
+          sessionId = (await this.d.api.sessions()).sessions.find((s) => s.id !== gone)?.id ?? null;
+          page = sessionId ? await this.d.api.recentEvents(sessionId, limit) : null;
+        }
+      }
       // A newer resync owns the buffer, or the socket closed meanwhile (onClose reconnects and resyncs).
       if (seq !== this.resyncSeq || ws !== this.socket) return;
       const buffered = this.buffer ?? [];
