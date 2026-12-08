@@ -584,7 +584,7 @@ On a clean stop (Ctrl-C, `nexus-mobile stop`, SIGTERM, logout with the login ite
 
 ## Application logs
 
-`<data dir>/logs/agent.log`: one JSON object per line, `{ ts, level, code, msg, ...fields }`, rotated at 5 MiB with 5 old files kept (`agent.log.1` is the newest of those). The console gets the same entries as readable lines.
+`<data dir>/logs/agent.log`: one JSON object per line, `{ ts, level, code, msg, ...fields }`, rotated at 5 MiB with 5 old files kept (`agent.log.1` is the newest of those). The console gets the same entries as readable lines. The console is best effort: if a write to it fails (the terminal that ran `nexus-mobile start` was closed, or whatever read the agent's output quit), console output stops for good, `agent.console_lost` records why in the file, and the agent and its file log carry on.
 
 ```text
 2026-12-03T21:09:01.123Z INFO  capture.state  capture state changed  sessionId=ses_… deviceId=R5CR… platform=android state=running events=3 rawLines=40
@@ -593,7 +593,7 @@ On a clean stop (Ctrl-C, `nexus-mobile stop`, SIGTERM, logout with the login ite
 * **Read it:** `nexus-mobile logs -n 100`, `nexus-mobile logs -f` (follow), `nexus-mobile logs --json`.
 * **Level:** `NEXUS_MOBILE_LOG_LEVEL=debug|info|warn|error` (default `info`). **Console:** `NEXUS_MOBILE_LOG_CONSOLE=text|json|off`.
 * **Codes:**
-  * agent: `agent.starting`, `agent.listening`, `agent.start_failed`, `agent.stopping`, `agent.stopped`, `agent.shutdown_timeout`, `agent.uncaught_exception`, `agent.lock_stale`;
+  * agent: `agent.starting`, `agent.listening`, `agent.start_failed`, `agent.stopping`, `agent.stopped`, `agent.shutdown_timeout`, `agent.uncaught_exception` (the first 5; the agent then shuts down), `agent.console_lost` (once: the console failed with `errorCode`, e.g. `EIO` or `EPIPE`), `agent.lock_stale`;
   * data dir and database: `data.permissions_fixed`, `db.backup_created`, `db.backups_pruned`, `db.migrated`, `db.compacted`;
   * recovery: `recovery.session_closed`, `recovery.collector_stopped`, `recovery.cleanup_pending`, `recovery.cleanup_done`, `recovery.cleanup_failed`, `recovery.debug_mode_on`;
   * captures: `capture.state`, `capture.stopped`, `capture.status_notify_failed`, `ios.app_launched`;

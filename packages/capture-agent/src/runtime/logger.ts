@@ -12,7 +12,10 @@
  * lifecycle, pending tag restores).
  *
  * Output: <data dir>/logs/agent.log (0600, dir 0700), rotated by size, plus a
- * readable line on the console.
+ * readable line on the console. The console is best effort: once a write to it
+ * fails (EIO when the terminal that started the agent is gone, EPIPE when a
+ * pipe reader quits), console output stops for good, `agent.console_lost` goes
+ * to the file, and the file log carries on.
  */
 import { appendFileSync, chmodSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -32,6 +35,7 @@ export const LOG_EVENTS = {
   "agent.stopped": { msg: "agent stopped", fields: ["signal", "captures"] },
   "agent.shutdown_timeout": { msg: "shutdown timed out; killing collectors", fields: ["timeoutMs"] },
   "agent.uncaught_exception": { msg: "uncaught exception", fields: ["message", "stack"] },
+  "agent.console_lost": { msg: "console output failed; logging to the file only from now on", fields: ["errorCode"] },
   "agent.lock_stale": { msg: "removed a lock left by an agent that is no longer running", fields: ["stalePid"] },
   // data dir and database
   "data.permissions_fixed": { msg: "tightened permissions", fields: ["path", "from", "to"] },
@@ -85,8 +89,66 @@ export interface LoggerOptions {
   keep?: number;
   /** "text" (default), "json" or "off". */
   console?: "text" | "json" | "off";
+  /** Console sink (tests). Default: stdout, and stderr for warn and error. A sink that throws is turned off. */
   write?: (line: string, level: LogLevel) => void;
   now?: () => Date;
+}
+
+/** Where console lines go. Never throws, and never lets a write error become an uncaught exception. */
+export interface ConsoleSink {
+  write(line: string, level: LogLevel): void;
+  /** The error code of the first failed write (EIO, EPIPE, …); nothing is written after it. */
+  readonly lostCode: string | null;
+}
+
+const errorCode = (e: unknown) => (e && typeof e === "object" && "code" in e && typeof e.code === "string" ? e.code : "write_failed");
+
+/** A sink over two streams (stdout for debug/info, stderr for warn/error) that turns itself off after the first failure. */
+export function createConsoleSink(out: NodeJS.WritableStream, err: NodeJS.WritableStream): ConsoleSink {
+  let lostCode: string | null = null;
+  const lose = (e: unknown) => {
+    lostCode ??= errorCode(e);
+  };
+  // A failed write to a stream is reported as an 'error' event; with no listener it
+  // is an uncaught exception, and logging that one to the same dead stream loops.
+  out.on("error", lose);
+  if (err !== out) err.on("error", lose);
+  return {
+    get lostCode() {
+      return lostCode;
+    },
+    write(line, level) {
+      if (lostCode) return;
+      try {
+        (level === "error" || level === "warn" ? err : out).write(line + "\n", (e) => e && lose(e));
+      } catch (e) {
+        lose(e);
+      }
+    },
+  };
+}
+
+let processSink: ConsoleSink | null = null;
+/** The process's stdout/stderr sink, created once so their error listeners are added once. */
+export function processConsole(): ConsoleSink {
+  return (processSink ??= createConsoleSink(process.stdout, process.stderr));
+}
+
+function functionSink(fn: (line: string, level: LogLevel) => void): ConsoleSink {
+  let lostCode: string | null = null;
+  return {
+    get lostCode() {
+      return lostCode;
+    },
+    write(line, level) {
+      if (lostCode) return;
+      try {
+        fn(line, level);
+      } catch (e) {
+        lostCode = errorCode(e);
+      }
+    },
+  };
 }
 
 export const LOG_FILE = "agent.log";
@@ -113,12 +175,8 @@ export function createLogger(opts: LoggerOptions): Logger {
     size = existsSync(path) ? statSync(path).size : 0;
     if (existsSync(path)) chmodSync(path, 0o600);
   }
-  const write =
-    opts.write ??
-    ((line: string, level: LogLevel) => {
-      if (level === "error" || level === "warn") process.stderr.write(line + "\n");
-      else process.stdout.write(line + "\n");
-    });
+  const sink: ConsoleSink | null = consoleMode === "off" ? null : opts.write ? functionSink(opts.write) : processConsole();
+  let lostReported = false;
 
   const scrub = (s: string) => {
     let out = s;
@@ -139,24 +197,35 @@ export function createLogger(opts: LoggerOptions): Logger {
     size = 0;
   };
 
-  const emit = (level: LogLevel, code: LogCode, fields: LogFields = {}) => {
-    if (LOG_LEVELS.indexOf(level) < min) return;
+  const toFile = (json: string) => {
+    if (!path) return;
+    try {
+      const bytes = Buffer.byteLength(json) + 1;
+      if (size > 0 && size + bytes > maxBytes) rotate();
+      appendFileSync(path, json + "\n", { mode: 0o600 });
+      size += bytes;
+    } catch {
+      // A full disk must not take the agent down; the console still gets the line.
+    }
+  };
+  const entryFor = (level: LogLevel, code: LogCode, fields: LogFields) => {
     const spec: Spec = LOG_EVENTS[code];
     const entry: Record<string, FieldValue> = { ts: now().toISOString(), level, code, msg: spec.msg };
     for (const k of spec.fields) if (fields[k] !== undefined) entry[k] = clean(fields[k]);
-    const json = JSON.stringify(entry);
-    if (path) {
-      try {
-        const bytes = Buffer.byteLength(json) + 1;
-        if (size > 0 && size + bytes > maxBytes) rotate();
-        appendFileSync(path, json + "\n", { mode: 0o600 });
-        size += bytes;
-      } catch {
-        // A full disk must not take the agent down; the console still gets the line.
-      }
+    return entry;
+  };
+
+  const emit = (level: LogLevel, code: LogCode, fields: LogFields = {}) => {
+    if (LOG_LEVELS.indexOf(level) < min) return;
+    // The failure is reported asynchronously by the stream, so it is recorded with the next line.
+    if (sink?.lostCode && !lostReported) {
+      lostReported = true;
+      toFile(JSON.stringify(entryFor("warn", "agent.console_lost", { errorCode: sink.lostCode })));
     }
-    if (consoleMode === "json") write(json, level);
-    else if (consoleMode === "text") write(formatText(entry), level);
+    const entry = entryFor(level, code, fields);
+    const json = JSON.stringify(entry);
+    toFile(json);
+    sink?.write(consoleMode === "json" ? json : formatText(entry), level);
   };
 
   return {
