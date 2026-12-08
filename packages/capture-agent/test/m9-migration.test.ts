@@ -44,8 +44,8 @@ const EVENTS: NormalizedEvent[] = parseFirebaseLogcat(fixture("cfa-play-2026.6.1
     ),
   );
 
-/** Rules with findings on the real events: naming, required and allowed values, duplicates. Non-ASCII text on purpose. */
-const RULES: RuleSet = {
+/** Rules with findings on the real events: naming, required and allowed values, duplicates. Non-ASCII text on purpose. Stored as Milestones 4–12 wrote them (formatVersion 1). */
+const RULES: Omit<RuleSet, "formatVersion"> & { formatVersion: 1 } = {
   format: RULES_FORMAT,
   formatVersion: 1,
   appIdentifier: PKG,
@@ -56,8 +56,10 @@ const RULES: RuleSet = {
     { eventName: "appstate", parameters: [{ name: "state", allowedValues: ["resumed", OLD_RULES] }] },
   ],
 };
+/** RULES as read since Milestone 13: formatVersion 1 is upgraded on read. */
+const READ: RuleSet = { ...RULES, formatVersion: 2 };
 /** What Milestone 7 stored: the same rules under the old id (JSON.stringify, as saveRuleSet writes). */
-const m7Json = (r: RuleSet) => JSON.stringify({ ...r, format: OLD_RULES });
+const m7Json = (r: typeof RULES) => JSON.stringify({ ...r, format: OLD_RULES });
 
 /** A v7 database file (migrations 1-7 only), as Milestone 8 leaves it. */
 function v7Database(dir: string, rows: Array<{ app: string; json: string; revision: number; updatedAt: string }>): string {
@@ -121,7 +123,7 @@ describe("migration 8: rule set format id", () => {
 
     // Saved rules load; the hand-edited row still fails to read, as before.
     const repo = new Repository(db);
-    expect(storedRuleSet(repo, PKG)).toMatchObject({ stored: true, revision: 3, ruleSet: RULES });
+    expect(storedRuleSet(repo, PKG)).toMatchObject({ stored: true, revision: 3, ruleSet: READ });
     expect(() => storedRuleSet(repo, "com.example.handedited")).toThrow(/JSON/);
     db.close();
   });
@@ -171,9 +173,9 @@ describe("migration 8: rule set format id", () => {
     const dir = mkdtempSync(join(tmpdir(), "nexus-mobile-m9-mig-"));
     const db = openDatabase(v7Database(dir, [{ app: PKG, json: m7Json(RULES), revision: 1, updatedAt: NOW }]), { backupDir: join(dir, "backups") });
     const loaded = storedRuleSet(new Repository(db), PKG).ruleSet;
-    expect(loaded).toEqual(RULES);
+    expect(loaded).toEqual(READ);
     const migrated = evaluateEvents(EVENTS, loaded);
-    const reference = evaluateEvents(EVENTS, RULES);
+    const reference = evaluateEvents(EVENTS, READ);
     expect(migrated).toEqual(reference);
     // The comparison means something: these rules find problems in the real events.
     expect(reference.filter((r) => r.status !== "pass").length).toBeGreaterThan(0);

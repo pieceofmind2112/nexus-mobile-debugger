@@ -175,7 +175,7 @@ describe("export and import with findings", () => {
   test("formatVersion 2 with the rule set used and the findings (no passes)", () => {
     expect(checkSessionExport(exported).ok).toBe(true);
     expect(exported.formatVersion).toBe(2);
-    expect(exported.qa).toMatchObject({ engineVersion: "1.0.0", rulesFormatVersion: 1, ruleSetRevision: 3, ruleSet: RULES, summary: { fail: 2, warning: 2 } });
+    expect(exported.qa).toMatchObject({ engineVersion: "1.0.0", rulesFormatVersion: 2, ruleSetRevision: 3, ruleSet: RULES, summary: { fail: 2, warning: 2 } });
     expect(exported.qa!.findings.every((f) => f.status !== "pass")).toBe(true);
     expect(exported.qa!.findings.filter((f) => f.status === "fail" || f.status === "warning")).toHaveLength(4);
   });

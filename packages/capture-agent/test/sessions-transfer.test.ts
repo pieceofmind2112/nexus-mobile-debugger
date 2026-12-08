@@ -109,7 +109,7 @@ describe("export", () => {
     const listed = SessionListSchema.parse((await get("/api/sessions")).json()).sessions[0];
     expect(exported).toMatchObject({ format: "nexus-mobile.session", formatVersion: 2, eventModelVersion: 1, redaction: null, parserVersions: { android: "1.0.0" } });
     // No rules saved for the app: the defaults (duplicate heuristic only) were used.
-    expect(exported.qa).toMatchObject({ engineVersion: "1.0.0", rulesFormatVersion: 1, ruleSetRevision: null, ruleSet: { appIdentifier: PKG, events: [] } });
+    expect(exported.qa).toMatchObject({ engineVersion: "1.0.0", rulesFormatVersion: 2, ruleSetRevision: null, ruleSet: { appIdentifier: PKG, events: [] } });
     expect(exported.rawRecords).toHaveLength(listed.raw_count);
     expect(exported.events).toHaveLength(26);
     expect(exported.rejectedEvents).toHaveLength(1);
@@ -393,7 +393,8 @@ describe("Milestone 9: format ids", () => {
     const rules = { format: "nexus-mobile.rules", formatVersion: 1, appIdentifier: app2, eventNameConvention: { enabled: false, preset: "snake_case" }, duplicates: { enabled: true, windowMs: 1000, ignoreParameters: [] }, events: [] };
     const put = await app.inject({ method: "PUT", url: `/api/rules/${app2}`, headers: json, payload: { ruleSet: rules, baseRevision: null } });
     expect(put.statusCode).toBe(200);
-    expect((await get(`/api/rules/${app2}`)).json()).toMatchObject({ stored: true, revision: 1, ruleSet: rules });
+    // Milestone 13: a formatVersion 1 rule set is read (and stored) as version 2.
+    expect((await get(`/api/rules/${app2}`)).json()).toMatchObject({ stored: true, revision: 1, ruleSet: { ...rules, formatVersion: 2 } });
   });
 
   test("saving rules with the Milestone 7 id is refused (not_a_rule_set)", async () => {

@@ -5,15 +5,19 @@
  * - Saving a run names a finished session and freezes its QA findings with the
  *   app's current rules (the session export's `qa` section), so comparisons do
  *   not move when the rules change later.
- * - A comparison reads both sessions' stored events and frozen findings and
- *   runs the shared `compareRuns`.
+ * - A comparison reads both sessions' stored events, frozen findings and app
+ *   versions, and the app's current volatile list (Milestone 13), and runs the
+ *   shared `compareRuns`.
  */
 import {
   buildSessionQa,
   compareRuns,
+  comparisonVolatile,
   evaluateEvents,
   SessionQaSchema,
   summarize,
+  type AppVersion,
+  type MatchMode,
   type RunComparison,
   type SavedRun,
   type SessionQa,
@@ -63,6 +67,11 @@ export class SavedService {
 
   private now() {
     return (this.d.now ?? (() => new Date()))().toISOString();
+  }
+
+  private versionOf(sessionId: string): AppVersion {
+    const s = this.d.repo.getSession(sessionId);
+    return { version: s?.app_version ?? null, versionCode: s?.app_version_code ?? null };
   }
 
   // --- events -------------------------------------------------------------------
@@ -124,17 +133,19 @@ export class SavedService {
     this.log.info("saved.run_changed", { action: "deleted" });
   }
 
-  compare(id: string, againstId: string, volatile: "ignore" | "include"): { run: SavedRun; baseline: SavedRun; comparison: RunComparison } {
+  compare(id: string, againstId: string, opts: { volatile: "ignore" | "include"; match: MatchMode }): { run: SavedRun; baseline: SavedRun; comparison: RunComparison } {
     const runRow = this.d.repo.getSavedRun(id);
     const baseRow = this.d.repo.getSavedRun(againstId);
     if (!runRow || !baseRow) throw new CaptureError("not_found", 404, "no such saved run");
     if (runRow.app_identifier !== baseRow.app_identifier) {
       throw new CaptureError("different_apps", 400, `the runs are for different apps (${runRow.app_identifier}, ${baseRow.app_identifier})`);
     }
+    // The app's current volatile list (not frozen: comparisons are computed on read and never stored).
+    const rules = storedRuleSet(this.d.repo, runRow.app_identifier);
     const comparison = compareRuns(
-      { events: allEvents(this.d.repo, baseRow.capture_session_id), findings: frozenQa(baseRow).findings },
-      { events: allEvents(this.d.repo, runRow.capture_session_id), findings: frozenQa(runRow).findings },
-      { volatile },
+      { events: allEvents(this.d.repo, baseRow.capture_session_id), findings: frozenQa(baseRow).findings, app: this.versionOf(baseRow.capture_session_id) },
+      { events: allEvents(this.d.repo, runRow.capture_session_id), findings: frozenQa(runRow).findings, app: this.versionOf(runRow.capture_session_id) },
+      { volatile: opts.volatile, match: opts.match, appVolatile: { names: comparisonVolatile(rules.ruleSet), ruleSetRevision: rules.revision } },
     );
     return { run: runView(runRow), baseline: runView(baseRow), comparison };
   }

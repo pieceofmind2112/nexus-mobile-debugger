@@ -33,6 +33,7 @@ import {
   StopCaptureResponseSchema,
   PauseCaptureResponseSchema,
   type IosCaptureMode,
+  type MatchMode,
   RunComparisonResponseSchema,
   SavedEventIdsSchema,
   SavedEventListSchema,
@@ -138,8 +139,12 @@ export function createApi(token: string | (() => string), fetchImpl: typeof fetc
     createRun: (sessionId: string, name: string) => call(SavedRunResponseSchema, "POST", "/api/saved-runs", { sessionId, name }),
     updateRun: (runId: string, body: { name?: string; baseline?: boolean }) => call(SavedRunResponseSchema, "PATCH", `/api/saved-runs/${encodeURIComponent(runId)}`, body),
     deleteRun: (runId: string) => call<void>(null, "DELETE", `/api/saved-runs/${encodeURIComponent(runId)}`),
-    compareRuns: (runId: string, baselineId: string, volatile: "ignore" | "include") =>
-      call(RunComparisonResponseSchema, "GET", `/api/saved-runs/${encodeURIComponent(runId)}/compare?against=${encodeURIComponent(baselineId)}&volatile=${volatile}`),
+    compareRuns: (runId: string, baselineId: string, volatile: "ignore" | "include", match: MatchMode = "sequence") =>
+      call(
+        RunComparisonResponseSchema,
+        "GET",
+        `/api/saved-runs/${encodeURIComponent(runId)}/compare?against=${encodeURIComponent(baselineId)}&volatile=${volatile}&match=${match}`,
+      ),
     /** 409 captures_running while any capture runs. */
     deleteAllData: (opts: { includeRuleSets: boolean; includeLogs: boolean }) =>
       call(DeleteAllResultSchema, "POST", "/api/data/delete-all", { confirm: "delete all local data", ...opts }),

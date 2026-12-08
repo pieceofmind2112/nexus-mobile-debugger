@@ -12,7 +12,7 @@ import { href } from "../../app/route.ts";
 import { Badge, Banner, Button, Card, inputClass } from "../../components/ui.tsx";
 import { ApiError } from "../../lib/api.ts";
 import { downloadText } from "../export/download.ts";
-import { checkRulesText, formatRules, rulesFileName, rulesFromFile, ruleSummary, withEventRule } from "./model.ts";
+import { checkRulesText, formatRules, rulesFileName, rulesFromFile, ruleSummary, withEventRule, withVolatileParameter } from "./model.ts";
 import { draftRuleStore, useRules } from "./useRules.ts";
 
 export function RulesPage({ app, recentPackages }: { app: string | null; recentPackages: () => string[] }) {
@@ -133,12 +133,21 @@ function RulesEditor({ app }: { app: string }) {
     setHandledDraft(draft);
     const c = checkRulesText(current, app);
     const startFrom: RuleSet | null = c.ok ? c.value : (stored?.ruleSet ?? null);
-    if (startFrom) {
+    if (startFrom && draft.kind === "event_rule") {
       const { ruleSet, replaced } = withEventRule(startFrom, draft.rule);
       setText(formatRules(ruleSet));
       setNotice({
         tone: "info",
         text: `${replaced ? "Replaced the" : "Added a"} draft rule for ${draft.rule.eventName} from event ${draft.fromEventId}: every parameter it logged is marked required. Edit it, then Save. Nothing is saved yet.`,
+      });
+    } else if (startFrom && draft.kind === "volatile") {
+      const { ruleSet, added } = withVolatileParameter(startFrom, draft.parameter);
+      setText(formatRules(ruleSet));
+      setNotice({
+        tone: "info",
+        text: added
+          ? `Added ${draft.parameter} to comparison.volatileParameters: run comparisons of this app will skip its value changes unless you include volatile parameters. Save to apply it. Nothing is saved yet.`
+          : `${draft.parameter} is already in comparison.volatileParameters.`,
       });
     }
   }
