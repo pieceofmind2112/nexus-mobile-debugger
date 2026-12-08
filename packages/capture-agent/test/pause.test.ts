@@ -227,6 +227,33 @@ describe("pause and resume (iOS, fake idevicesyslog)", () => {
     expect(codes(repo, sessionId)).toEqual(expect.arrayContaining(["capture_paused", "capture_resumed", "ios_capture_stopped"]));
   });
 
+  test("pause stops idevicesyslog without a disconnect warning; after the resume a real `[disconnected:…]` is reported again", async () => {
+    const { ios, repo, manager } = setupIos();
+    ios.disconnectOnTerm = true;
+    const c = await manager.start({ platform: "ios", serial: UDID, packageName: TF_BUNDLE, mode: "stream" });
+    const sessionId = c.sessionId;
+    write(ios.spawns[0].child, IOS_LINES.slice(0, 20));
+    await waitFor(() => c.status().counts.rawLines === 21, 8000, "first lines");
+
+    await manager.pause(UDID);
+    await waitFor(() => ios.liveCollectors() === 0, 3000, "idevicesyslog stopped");
+    expect(codes(repo, sessionId)).not.toContain("relay_disconnected");
+    // Printed after the pause began: dropped like any line from the paused window.
+    expect(c.status().counts.rawLines).toBe(21);
+    expect(repo.pauseRows(sessionId)[0].dropped_lines).toBe(1);
+
+    await manager.resume(UDID);
+    await waitFor(() => c.status().counts.rawLines === 22, 8000, "second connected line");
+    write(ios.spawns[1].child, [`[disconnected:${UDID}]`]);
+    await waitFor(() => codes(repo, sessionId).includes("relay_disconnected"), 3000, "disconnect after resume");
+
+    await manager.stop(UDID);
+    expect(codes(repo, sessionId).filter((x) => x === "relay_disconnected")).toHaveLength(1);
+    expect(rawTexts(repo, sessionId).filter((r) => r.parse_status === "relay_status").map((r) => r.raw_text)).toEqual([
+      `[connected:${UDID}]`, `[connected:${UDID}]`, `[disconnected:${UDID}]`, `[disconnected:${UDID}]`,
+    ]);
+  });
+
   test("an iPhone that is gone or untrusted cannot be resumed: the capture stays paused", async () => {
     const { ios, manager } = setupIos();
     const c = await manager.start({ platform: "ios", serial: UDID, packageName: TF_BUNDLE, mode: "stream" });

@@ -254,6 +254,49 @@ describe("iOS capture (fake idevicesyslog / devicectl, real fixtures)", () => {
     expect(back.message).toMatch(/not in this session/);
   }, 15_000);
 
+  test("stop: the `[disconnected:<udid>]` idevicesyslog prints on SIGTERM is stored as a relay status line, not reported as a disconnect", async () => {
+    const { ios, repo, manager } = setup((f) => (f.disconnectOnTerm = true));
+    const c = await manager.start(stream);
+    await waitFor(() => c.status().counts.rawLines === MAIN_LINES, 8000, "all lines");
+    await manager.stop(UDID);
+    expect(ios.liveCollectors()).toBe(0);
+    // The line did arrive (the agent read it during the stop) and is kept as it was.
+    const relay = repo.listRaw(c.sessionId, { limit: 10, afterId: 0, status: "relay_status" }).map((r) => r.raw_text);
+    expect(relay).toEqual([`[connected:${UDID}]`, `[disconnected:${UDID}]`]);
+    const codes = diagCodes(repo, c.sessionId);
+    expect(codes).not.toContain("relay_disconnected");
+    expect(codes).not.toContain("device_disconnected");
+    expect(codes).toContain("ios_capture_stopped");
+    expect(codes).not.toContain("collector_exited");
+  });
+
+  test("a cable pull: `[disconnected:<udid>]` is still a relay_disconnected warning, and the capture reconnects", async () => {
+    const { ios, repo, manager } = setup((f) => {
+      f.disconnectOnTerm = true;
+      f.syslogPlan = [{ exitAfter: 500, code: 0, exitDelayMs: 300, disconnectLine: true }];
+    });
+    const c = await manager.start(stream);
+    await waitFor(() => c.status().counts.rawLines === 501, 8000, "first 500 lines");
+    ios.present = false;
+    await waitFor(() => c.status().state === "device_disconnected", 8000, "disconnected");
+    const warn = repo.listDiagnostics(c.sessionId).filter((d) => d.code === "relay_disconnected");
+    expect(warn).toHaveLength(1);
+    expect(warn[0].severity).toBe("warning");
+    const line = repo.listRaw(c.sessionId, { limit: 10_000, afterId: 0 }).find((r) => r.id === warn[0].rawRecordIds[0])!;
+    expect(line).toMatchObject({ raw_text: `[disconnected:${UDID}]`, parse_status: "relay_status" });
+    ios.present = true;
+    await waitFor(() => c.status().state === "running" && ios.spawns.length === 2, 8000, "reconnected");
+    expect(diagCodes(repo, c.sessionId)).toEqual(expect.arrayContaining(["device_disconnected", "device_reconnected"]));
+    // First connection: connected line, 500 lines, disconnected line; then the second connection replays everything.
+    await waitFor(() => c.status().counts.rawLines === 502 + MAIN_LINES, 8000, "second connection replayed");
+    // Stopping the second collector adds no second warning.
+    await manager.stop(UDID);
+    expect(diagCodes(repo, c.sessionId).filter((x) => x === "relay_disconnected")).toHaveLength(1);
+    expect(repo.listRaw(c.sessionId, { limit: 10, afterId: 0, status: "relay_status" }).map((r) => r.raw_text)).toEqual([
+      `[connected:${UDID}]`, `[disconnected:${UDID}]`, `[connected:${UDID}]`, `[disconnected:${UDID}]`,
+    ]);
+  }, 15_000);
+
   test("stopAll (agent shutdown) stops the collector and ends the session", async () => {
     const { ios, repo, manager } = setup();
     const c = await manager.start(stream);

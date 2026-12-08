@@ -29,8 +29,11 @@ export const STORE_EXE = `${STORE_URL}CFAPlay`;
 /** Dec 3 2026 12:22:00 at UTC-6, shortly before the fixture's first line. */
 export const DEVICE_EPOCH_S = Date.parse("2026-12-03T12:22:00-06:00") / 1000;
 
-/** exitDelayMs: wait after the last line before exiting (to unplug the fake phone first). */
-type SyslogPlan = { fixture?: string; exitAfter: number; code: number; exitDelayMs?: number };
+/**
+ * exitDelayMs: wait after the last line before exiting (to unplug the fake phone first).
+ * disconnectLine: print `[disconnected:<udid>]` just before that exit, as on a cable pull.
+ */
+type SyslogPlan = { fixture?: string; exitAfter: number; code: number; exitDelayMs?: number; disconnectLine?: boolean };
 
 export class FakeIos implements IosToolbox {
   toolsInstalled = true;
@@ -52,6 +55,8 @@ export class FakeIos implements IosToolbox {
   syslogPlan: SyslogPlan[] = [];
   /** Milestone 7 tests: idevicesyslog echoes what the test writes to its stdin. */
   echoStdin = false;
+  /** idevicesyslog prints `[disconnected:<udid>]` when it gets SIGTERM, as the real one does. */
+  disconnectOnTerm = false;
   calls: Array<{ tool: string; args: string[] }> = [];
   spawns: Array<{ args: string[]; child: ChildProcessWithoutNullStreams }> = [];
 
@@ -81,9 +86,9 @@ export class FakeIos implements IosToolbox {
   spawnSyslog(args: string[]): ChildProcessWithoutNullStreams {
     this.calls.push({ tool: "idevicesyslog", args });
     const plan = this.syslogPlan.shift() ?? { exitAfter: -1, code: 0 };
-    const child = spawn(process.execPath, [FAKE_SYSLOG, plan.fixture ?? this.fixture, String(plan.exitAfter), String(plan.code), String(plan.exitDelayMs ?? 0), args[args.indexOf("-u") + 1]], {
+    const child = spawn(process.execPath, [FAKE_SYSLOG, plan.fixture ?? this.fixture, String(plan.exitAfter), String(plan.code), String(plan.exitDelayMs ?? 0), args[args.indexOf("-u") + 1], plan.disconnectLine ? "1" : "0"], {
       stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, FAKE_ECHO_STDIN: this.echoStdin ? "1" : "0" },
+      env: { ...process.env, FAKE_ECHO_STDIN: this.echoStdin ? "1" : "0", FAKE_DISCONNECT_ON_TERM: this.disconnectOnTerm ? "1" : "0" },
     });
     this.spawns.push({ args, child });
     return child;

@@ -36,7 +36,10 @@ export interface IosIngestTarget {
 /**
  * idevicesyslog's own status lines on stdout, not device records: it prints
  * `[connected:<udid>]` when the relay starts (seen on the iPhone 16 Pro,
- * libimobiledevice 1.4.0) and has `[disconnected:%s]` for the opposite.
+ * libimobiledevice 1.4.0) and `[disconnected:<udid>]` when the relay ends:
+ * on a cable pull, and also when the agent itself stops it with SIGTERM
+ * (seen on the iPhone 16 Pro on 2026-12-08, the phone still listed by
+ * `idevice_id -l`).
  */
 export const RELAY_STATUS_LINE = /^\[(connected|disconnected):([0-9A-Fa-f-]{20,64})\]$/;
 
@@ -60,6 +63,8 @@ export class IosIngest extends IngestCore {
   readonly processes = new Map<number, ProcessView>();
   /** Debug-logging state last reported per pid: the SDK prints two notices (I-ACS023008 and 023009) that both say "on". */
   private readonly reportedDebug = new Map<number, boolean>();
+  /** The agent is stopping the relay itself (stop, pause): its `[disconnected:…]` line is not a disconnect. */
+  private relayEndExpected = false;
 
   constructor(repo: Repository, target: IosIngestTarget, resolver: PidResolver, notify?: (n: AgentNotification) => void) {
     super(repo, target.sessionId, "idevicesyslog", notify);
@@ -75,6 +80,16 @@ export class IosIngest extends IngestCore {
     this.tx(() => {
       for (const text of lines) this.handleLine(text, receivedAt);
     });
+  }
+
+  /**
+   * Called with `true` before the agent stops idevicesyslog (stop, pause), and
+   * with `false` when it starts a new one. While true, the relay's
+   * `[disconnected:<udid>]` line is stored as a relay status line but is not
+   * reported as a disconnect: the iPhone did not go anywhere.
+   */
+  expectRelayEnd(expected: boolean) {
+    this.relayEndExpected = expected;
   }
 
   /** The relay connection ended: close any open record (it can never continue on a new connection). */
@@ -128,6 +143,8 @@ export class IosIngest extends IngestCore {
       if (relay[1] === "disconnected") {
         // Nothing after a reconnect can continue a record that was open.
         this.apply(this.parser.reset(), receivedAt);
+        // Printed because the agent sent SIGTERM (stop, pause): not a disconnect.
+        if (this.relayEndExpected) return;
         this.agentDiagnostic("relay_disconnected", "warning", `idevicesyslog reported the iPhone disconnected (${text})`, [rawId], receivedAt);
       }
       return;
