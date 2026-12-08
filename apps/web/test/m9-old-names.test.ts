@@ -42,7 +42,7 @@ describe("localStorage keys", () => {
   test("prefs: an old key alone is ignored (defaults) and left in place, unchanged", () => {
     const old = JSON.stringify({ packageName: "com.old.app", deviceId: "R5CR206FTHB", theme: "dark" });
     storage.setItem(OLD_PREFS, old);
-    expect(loadPrefs()).toEqual({ packageName: undefined, deviceId: null, recentPackages: [], theme: "light" });
+    expect(loadPrefs()).toEqual({ packageName: undefined, deviceId: null, recentPackages: [], packageByDevice: {}, theme: "light" });
     expect(storage.raw.get(OLD_PREFS)).toBe(old);
     expect(storage.raw.has(PREFS_KEY)).toBe(false);
   });
