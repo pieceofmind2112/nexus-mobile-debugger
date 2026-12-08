@@ -4,9 +4,8 @@
  * every table width the UI can give it, down to the Timeline's 320 px
  * Inspector minimum.
  */
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { defaultPayloadLayout } from "../src/features/inspector/payload-layout.ts";
 import {
   CELL_PADDING_PX,
   INSPECTOR_PADDING_PX,
@@ -100,9 +99,10 @@ describe("Inspector widths measured in the M10 build, and what the table gets no
     expect(tableWidthIn(TABLE_BESIDE_RAW_MIN_INSPECTOR - 1)).toBe(TABLE_BESIDE_RAW_MIN_INSPECTOR - 1 - INSPECTOR_PADDING_PX - TABLE_BORDER_PX);
   });
 
-  test("the Tailwind container breakpoint in Inspector.tsx is the same 68rem (1088 px)", () => {
-    const src = readFileSync(fileURLToPath(new URL("../src/features/inspector/Inspector.tsx", import.meta.url)), "utf8");
-    expect(src).toContain('view === "table" ? "@[68rem]:grid-cols-2" : "@[34rem]:grid-cols-2"');
+  // Milestone 14: the Table view's side-by-side default moved from a Tailwind container breakpoint to payload-layout.ts; same 68rem.
+  test("the Table view's side-by-side default (payload-layout.ts) starts at the same 68rem (1088 px)", () => {
+    expect(defaultPayloadLayout("table", TABLE_BESIDE_RAW_MIN_INSPECTOR - INSPECTOR_PADDING_PX)).toBe("side");
+    expect(defaultPayloadLayout("table", TABLE_BESIDE_RAW_MIN_INSPECTOR - 1 - INSPECTOR_PADDING_PX)).toBe("stacked");
     expect(68 * 16).toBe(TABLE_BESIDE_RAW_MIN_INSPECTOR);
   });
 });
