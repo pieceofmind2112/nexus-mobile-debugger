@@ -222,7 +222,7 @@ export class CaptureManager {
         await capture.start();
         return capture;
       } catch (e) {
-        if (this.captures.get(opts.serial) === capture) this.captures.delete(opts.serial);
+        this.dropFailedStart(opts.serial, capture);
         throw e;
       }
     }
@@ -242,9 +242,19 @@ export class CaptureManager {
       await capture.start();
       return capture;
     } catch (e) {
-      if (this.captures.get(opts.serial) === capture) this.captures.delete(opts.serial);
+      this.dropFailedStart(opts.serial, capture);
       throw e;
     }
+  }
+
+  /**
+   * A start that fails after its capture was listed (e.g. iOS `app_not_installed`
+   * once devicectl has listed the apps) must say so: a status published while it
+   * was starting would otherwise leave clients showing a capture that never ran.
+   */
+  private dropFailedStart(serial: string, capture: DeviceCapture) {
+    if (this.captures.get(serial) === capture) this.captures.delete(serial);
+    this.publishStatus();
   }
 
   async stop(serial: string, reason = "user_requested"): Promise<StopReport> {

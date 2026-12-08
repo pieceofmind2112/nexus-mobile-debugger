@@ -53,7 +53,9 @@ export function LiveDebugger({ drawerOpen, recentPackages }: { drawerOpen: boole
   }, [devices, active, drawerOpen]);
 
   // The shown session's stored facts (versionName, end time, pauses), re-read when its capture state changes.
-  const session = useSessionDetail(stream.sessionId, `${active?.state ?? ""}|${active?.pauses?.length ?? 0}|${ended?.sessionId ?? ""}`);
+  // Not while its capture is starting: the agent has not written the session yet.
+  const sessionStarting = active?.state === "starting" && active.sessionId === stream.sessionId;
+  const session = useSessionDetail(sessionStarting ? null : stream.sessionId, `${active?.state ?? ""}|${active?.pauses?.length ?? 0}|${ended?.sessionId ?? ""}`);
 
   // QA: the rules of the app this session captures, applied to every loaded event of the session.
   const app = useMemo(() => stream.byId.values().next().value?.app.packageName ?? active?.packageName ?? session?.app_identifier ?? null, [stream.byId, active?.packageName, session?.app_identifier]);

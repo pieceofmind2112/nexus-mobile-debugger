@@ -66,7 +66,8 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
     refreshDebugMode,
 
     selectDevice(id: string) {
-      set((s) => (s.selectedDeviceId === id ? s : { ...s, selectedDeviceId: id, debugMode: null, actionError: null }));
+      // The app last started on that device comes back with it (an iPhone does not inherit an Android package).
+      set((s) => (s.selectedDeviceId === id ? s : { ...s, selectedDeviceId: id, packageName: s.packageByDevice[id] ?? s.packageName, debugMode: null, actionError: null }));
       void refreshDebugMode(id);
       refresh();
     },
@@ -106,7 +107,7 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
             ? { platform: "ios", packageName: pkg, mode: s.iosMode, ...(s.iosMode === "launch_debug" ? { acknowledgeProductionImpact: true as const } : {}) }
             : { packageName: pkg, relaunch: s.relaunch },
         );
-        set((x) => ({ ...x, capture: withCapture(x.capture, r.capture) }));
+        set((x) => ({ ...x, capture: withCapture(x.capture, r.capture), packageByDevice: { ...x.packageByDevice, [deviceId]: pkg } }));
         refresh();
       } catch (e) {
         fail("Start capture", e);

@@ -20,7 +20,7 @@ const theme = createThemeStore(prefs.theme ?? DEFAULT_THEME);
 applyTheme(document.documentElement, theme.get());
 // Replaced (in memory only) when the agent restarts with a new token.
 let token = readAgentToken();
-const store = createStore(initialState({ packageName: prefs.packageName ?? "", deviceId: prefs.deviceId ?? null }));
+const store = createStore(initialState({ packageName: prefs.packageName ?? "", deviceId: prefs.deviceId ?? null, packageByDevice: prefs.packageByDevice }));
 const api = createApi(() => token);
 const client = new AgentClient({
   store, api, token, wsUrl: wsUrlFor(window.location),
@@ -37,11 +37,11 @@ const persist = () => {
   const s = store.get();
   const active = s.capture?.captures.map((c) => c.packageName) ?? [];
   const nextRecent = [...new Set([...active, ...recent])].slice(0, 10);
-  const key = JSON.stringify({ p: s.packageName, d: s.selectedDeviceId, r: nextRecent, t: theme.get() });
+  const key = JSON.stringify({ p: s.packageName, d: s.selectedDeviceId, r: nextRecent, t: theme.get(), m: s.packageByDevice });
   if (key === saved) return;
   saved = key;
   recent = nextRecent;
-  savePrefs({ packageName: s.packageName, deviceId: s.selectedDeviceId, recentPackages: recent, theme: theme.get() });
+  savePrefs({ packageName: s.packageName, deviceId: s.selectedDeviceId, recentPackages: recent, packageByDevice: s.packageByDevice, theme: theme.get() });
 };
 store.subscribe(persist);
 theme.subscribe(() => {

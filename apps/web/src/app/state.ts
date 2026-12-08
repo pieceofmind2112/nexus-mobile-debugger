@@ -44,6 +44,8 @@ export interface AppState {
   capture: CaptureStatus | null;
   selectedDeviceId: string | null;
   packageName: string;
+  /** The app last started on each device (device id -> package or bundle id), restored when the device is chosen again. */
+  packageByDevice: Record<string, string>;
   /** Android: force-stop and relaunch on start. */
   relaunch: boolean;
   /** iOS: "stream" (default; no relaunch) or "launch_debug" (opt-in, relaunches with -FIRDebugEnabled). */
@@ -97,7 +99,7 @@ export interface AgentRestartNotice {
 
 export const MAX_WARNINGS = 100;
 
-export function initialState(prefs: { packageName?: string; deviceId?: string | null } = {}): AppState {
+export function initialState(prefs: { packageName?: string; deviceId?: string | null; packageByDevice?: Record<string, string> } = {}): AppState {
   return {
     connection: { kind: "connecting", attempt: 0 },
     agent: null,
@@ -105,6 +107,7 @@ export function initialState(prefs: { packageName?: string; deviceId?: string | 
     capture: null,
     selectedDeviceId: prefs.deviceId ?? null,
     packageName: prefs.packageName ?? "",
+    packageByDevice: prefs.packageByDevice ?? {},
     relaunch: true,
     iosMode: "stream",
     debugMode: null,
@@ -149,6 +152,15 @@ export const isActive = (c: CaptureStatusInfo) => ACTIVE_SESSION_STATUSES.includ
 export function activeCaptureFor(capture: CaptureStatus | null, deviceId: string | null): CaptureStatusInfo | null {
   if (!capture || !deviceId) return null;
   return capture.captures.find((c) => c.deviceId === deviceId && isActive(c)) ?? null;
+}
+
+/**
+ * True while the capture recording this session is still starting: the agent
+ * lists it (with its session id) before the session row is written, so reading
+ * the session then answers 404.
+ */
+export function isStartingSession(capture: CaptureStatus | null, sessionId: string | null): boolean {
+  return sessionId !== null && (capture?.captures.some((c) => c.sessionId === sessionId && c.state === "starting") ?? false);
 }
 
 export function endedCaptureFor(capture: CaptureStatus | null, deviceId: string | null): CaptureStatusInfo | null {
