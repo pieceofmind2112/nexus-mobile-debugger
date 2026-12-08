@@ -3,10 +3,16 @@
 // chunks that split lines and multi-line records, then either stays alive
 // (a live relay) or exits after N lines with a code (crash / unplug).
 // Like the real tool, it first prints `[connected:<udid>]`.
-// argv: <fixture> <exitAfterLines|-1> <exitCode> <exitDelayMs> <udid>
+// argv: <fixture> <exitAfterLines|-1> <exitCode> <exitDelayMs> <udid> [disconnectLine 0|1]
+// disconnectLine=1: print `[disconnected:<udid>]` before the planned exit (a cable pull).
+// FAKE_DISCONNECT_ON_TERM=1: on SIGTERM, print `[disconnected:<udid>]` and exit, as the
+// real idevicesyslog does when the agent stops it (seen on the iPhone 16 Pro, 2026-12-08).
 import { readFileSync } from "node:fs";
 
-const [file, exitAfter, exitCode, exitDelayMs = "0", udid = ""] = process.argv.slice(2);
+const [file, exitAfter, exitCode, exitDelayMs = "0", udid = "", disconnectLine = "0"] = process.argv.slice(2);
+if (process.env.FAKE_DISCONNECT_ON_TERM === "1") {
+  process.on("SIGTERM", () => process.stdout.write(`[disconnected:${udid}]\n`, () => process.exit(0)));
+}
 // FAKE_ECHO_STDIN=1: print the connected line, then echo what the test writes to stdin.
 if (process.env.FAKE_ECHO_STDIN === "1") {
   process.stdout.write(`[connected:${udid}]\n`);
@@ -21,7 +27,8 @@ const text = `[connected:${udid}]\n` + lines.slice(0, limit).map((l) => l + "\n"
 let i = 0;
 const step = () => {
   if (i >= text.length) {
-    if (Number(exitAfter) >= 0) setTimeout(() => process.stdout.write("", () => process.exit(Number(exitCode))), Number(exitDelayMs));
+    const last = disconnectLine === "1" ? `[disconnected:${udid}]\n` : "";
+    if (Number(exitAfter) >= 0) setTimeout(() => process.stdout.write(last, () => process.exit(Number(exitCode))), Number(exitDelayMs));
     return;
   }
   const n = 53 + (i % 197);

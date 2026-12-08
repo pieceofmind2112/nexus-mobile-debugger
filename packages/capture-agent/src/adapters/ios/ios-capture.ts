@@ -283,6 +283,8 @@ export class IosCapture implements DeviceCapture {
 
   private spawnCollector() {
     const args = iosCmd.syslog(this.serial);
+    // A `[disconnected:…]` line from this collector is a real disconnect until the agent stops it.
+    this.ingest!.expectRelayEnd(false);
     const collector: ChildCollector = new ChildCollector(this.tb.spawnSyslog(args), {
       onLines: (all, at) => {
         if (this.collector !== collector) return;
@@ -406,6 +408,8 @@ export class IosCapture implements DeviceCapture {
     this.timer = null;
     this.repo.beginPause(this.sessionId, at);
     const c = this.collector;
+    // idevicesyslog prints `[disconnected:<udid>]` on SIGTERM; the gate drops it anyway while paused.
+    this.ingest!.expectRelayEnd(true);
     if (c) await c.kill(this.timing.killGraceMs);
     this.repo.addPauseDroppedLines(this.sessionId, this.gate.takeDropped());
     // No collector runs while paused: nothing for a later agent to stop.
@@ -471,6 +475,8 @@ export class IosCapture implements DeviceCapture {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     const c = this.collector;
+    // idevicesyslog prints `[disconnected:<udid>]` on SIGTERM: stored as a relay status line, not reported as a disconnect.
+    this.ingest?.expectRelayEnd(true);
     if (c) await c.kill(this.timing.killGraceMs);
     const stillRunning = c ? !c.hasExited : false;
     if (this.gate.paused) {
