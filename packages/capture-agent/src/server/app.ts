@@ -36,6 +36,9 @@ import {
   RetentionPreviewBodySchema,
   RetentionRunBodySchema,
   RetentionSettingsSchema,
+  CompareQuerySchema,
+  CreateSavedRunBodySchema,
+  UpdateSavedRunBodySchema,
   AndroidPackageSchema,
   AppIdentifierSchema,
   IosBundleIdSchema,
@@ -58,6 +61,7 @@ import { IOS_DEBUG_DESCRIPTION } from "../adapters/ios/ios-capture.ts";
 import { exportSession, importSession, TransferError } from "../services/session-transfer.ts";
 import { RulesError, saveRuleSet, sessionFindings, storedRuleSet } from "../services/qa.ts";
 import { DataManager } from "../services/data-management.ts";
+import { runView, SavedService } from "../services/saved.ts";
 import { nullLogger, type Logger } from "../runtime/logger.ts";
 import { indexCsp } from "./csp.ts";
 import { AgentBus, WsHub } from "./ws-hub.ts";
@@ -164,6 +168,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       repo: deps.repo, isSessionActive: (id) => deps.manager.isSessionActive(id), hasActiveCaptures: () => deps.manager.hasActiveCaptures(),
       logger: log, notify: (n) => bus.publish(n),
     });
+  const saved = new SavedService({ repo: deps.repo, isSessionActive: (id) => deps.manager.isSessionActive(id), logger: log });
   const findAdb = deps.findAdb ?? (() => locateAdb());
   const listDevices = async () => {
     const [listing, ios] = await Promise.all([listAndroidDevices(deps.makeAdb, findAdb), deps.manager.listIos()]);
@@ -417,7 +422,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     const id = (req.params as { id: string }).id;
     const ev = deps.repo.getEvent(id);
     if (!ev) return fail(reply, 404, "not_found", "no such event");
-    return { event: ev, evidence: deps.repo.eventEvidence(id) };
+    return { event: ev, evidence: deps.repo.eventEvidence(id), savedAt: deps.repo.eventSavedAt(id) };
   });
 
   app.get("/api/sessions/:id/export", async (req, reply) => {
@@ -475,13 +480,60 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   });
 
   app.delete("/api/sessions/:id", async (req, reply) => {
-    data.deleteSessions([SessionIdParam.parse((req.params as { id: string }).id)]);
+    const q = z.object({ includeSaved: z.enum(["true", "false"]).optional() }).strict().parse(req.query);
+    data.deleteSessions([SessionIdParam.parse((req.params as { id: string }).id)], { includeSaved: q.includeSaved === "true" });
     return reply.code(204).send();
   });
 
   // --- deletion, retention, settings (Milestone 6) -------------------------------
 
-  app.post("/api/sessions/delete", async (req) => data.deleteSessions(DeleteSessionsBodySchema.parse(req.body ?? {}).ids));
+  app.post("/api/sessions/delete", async (req) => {
+    const b = DeleteSessionsBodySchema.parse(req.body ?? {});
+    return data.deleteSessions(b.ids, { includeSaved: b.includeSaved });
+  });
+
+  // --- saved events and runs (Milestone 12) ----------------------------------------
+
+  app.get("/api/saved-events", async (req) => {
+    const q = z.object({ limit: z.coerce.number().int().min(1).max(500).default(50), offset: z.coerce.number().int().min(0).default(0) }).strict().parse(req.query);
+    return { savedEvents: deps.repo.listSavedEvents(q), total: deps.repo.countSavedEvents(), limit: q.limit, offset: q.offset };
+  });
+
+  app.get("/api/saved-events/ids", async () => ({ ids: deps.repo.savedEventIds() }));
+
+  app.put("/api/saved-events/:eventId", async (req) => saved.saveEvent(SessionIdParam.parse((req.params as { eventId: string }).eventId)));
+
+  app.delete("/api/saved-events/:eventId", async (req, reply) => {
+    saved.unsaveEvent(SessionIdParam.parse((req.params as { eventId: string }).eventId));
+    return reply.code(204).send();
+  });
+
+  app.get("/api/saved-runs", async () => ({
+    // A run's session always exists: deleting the session deletes the run (foreign key).
+    runs: deps.repo.listSavedRuns().flatMap((r) => {
+      const s = deps.repo.getSessionListRow(r.capture_session_id);
+      return s ? [{ ...runView(r), session: sessionView(s) }] : [];
+    }),
+  }));
+
+  app.post("/api/saved-runs", async (req, reply) => {
+    const b = CreateSavedRunBodySchema.parse(req.body ?? {});
+    return reply.code(201).send({ run: saved.createRun(b.sessionId, b.name) });
+  });
+
+  app.patch("/api/saved-runs/:id", async (req) => ({
+    run: saved.updateRun(SessionIdParam.parse((req.params as { id: string }).id), UpdateSavedRunBodySchema.parse(req.body ?? {})),
+  }));
+
+  app.delete("/api/saved-runs/:id", async (req, reply) => {
+    saved.deleteRun(SessionIdParam.parse((req.params as { id: string }).id));
+    return reply.code(204).send();
+  });
+
+  app.get("/api/saved-runs/:id/compare", async (req) => {
+    const q = CompareQuerySchema.parse(req.query);
+    return saved.compare(SessionIdParam.parse((req.params as { id: string }).id), q.against, q.volatile);
+  });
 
   app.post("/api/data/delete-all", async (req) => {
     const b = DeleteAllBodySchema.parse(req.body ?? {});

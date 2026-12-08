@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { ACTIVE_SESSION_STATUSES, type NormalizedEvent, type PauseInterval, type SessionStatus } from "@nexus-mobile/event-engine";
 
-export const newId = (prefix: "ses" | "evt" | "rej" | "diag") => `${prefix}_${randomUUID()}`;
+export const newId = (prefix: "ses" | "evt" | "rej" | "diag" | "run") => `${prefix}_${randomUUID()}`;
 
 export type { SessionStatus };
 
@@ -62,7 +62,21 @@ export type SessionListRow = SessionRow & {
   diagnostic_count: number;
   /** Milestone 7: the session's pauses, oldest first. */
   pauses: PauseInterval[];
+  /** Milestone 12: the run this session is, and how many of its events are saved. */
+  saved_run: { id: string; name: string; isBaseline: boolean } | null;
+  saved_event_count: number;
 };
+
+/** Milestone 12. */
+export interface SavedRunRow {
+  id: string;
+  capture_session_id: string;
+  app_identifier: string;
+  name: string;
+  saved_at: string;
+  is_baseline: number;
+  qa_json: string;
+}
 
 export interface DeviceRow {
   id: string;
@@ -354,12 +368,17 @@ export class Repository {
       (SELECT count(*) FROM events e WHERE e.capture_session_id = s.id) AS event_count,
       (SELECT count(*) FROM rejected_events r WHERE r.capture_session_id = s.id) AS rejected_count,
       (SELECT count(*) FROM raw_records w WHERE w.capture_session_id = s.id) AS raw_count,
-      (SELECT count(*) FROM diagnostics g WHERE g.capture_session_id = s.id) AS diagnostic_count
-    FROM capture_sessions s LEFT JOIN devices d ON d.id = s.device_id`;
+      (SELECT count(*) FROM diagnostics g WHERE g.capture_session_id = s.id) AS diagnostic_count,
+      (SELECT count(*) FROM saved_events v JOIN events e ON e.id = v.event_id WHERE e.capture_session_id = s.id) AS saved_event_count,
+      sr.id AS saved_run_id, sr.name AS saved_run_name, sr.is_baseline AS saved_run_baseline
+    FROM capture_sessions s LEFT JOIN devices d ON d.id = s.device_id LEFT JOIN saved_runs sr ON sr.capture_session_id = s.id`;
 
   private listRow(r: Row): SessionListRow {
+    const { saved_run_id, saved_run_name, saved_run_baseline, ...rest } = r;
     return {
-      ...(r as unknown as SessionListRow),
+      ...(rest as unknown as SessionListRow),
+      saved_run: saved_run_id ? { id: String(saved_run_id), name: String(saved_run_name), isBaseline: Number(saved_run_baseline) === 1 } : null,
+      saved_event_count: Number(r.saved_event_count),
       pauses: this.pauses(String(r.id)),
       event_count: Number(r.event_count),
       rejected_count: Number(r.rejected_count),
@@ -406,7 +425,7 @@ export class Repository {
   /** Every session with what retention needs: counts and the bytes of its stored capture text. */
   retentionRows(): Array<{
     id: string; started_at: string; imported_at: string | null; device_id: string; app_identifier: string; platform: string; status: string;
-    events: number; raw_lines: number; data_bytes: number;
+    events: number; raw_lines: number; data_bytes: number; saved: boolean;
   }> {
     const rows = this.db
       .prepare(
@@ -415,14 +434,16 @@ export class Repository {
            (SELECT count(*) FROM raw_records w WHERE w.capture_session_id = s.id) AS raw_lines,
            (SELECT coalesce(sum(length(CAST(w.raw_text AS BLOB))), 0) FROM raw_records w WHERE w.capture_session_id = s.id)
            + (SELECT coalesce(sum(length(CAST(e.normalized_json AS BLOB))), 0) FROM events e WHERE e.capture_session_id = s.id)
-           + (SELECT coalesce(sum(length(CAST(g.message AS BLOB))), 0) FROM diagnostics g WHERE g.capture_session_id = s.id) AS data_bytes
+           + (SELECT coalesce(sum(length(CAST(g.message AS BLOB))), 0) FROM diagnostics g WHERE g.capture_session_id = s.id) AS data_bytes,
+           (EXISTS (SELECT 1 FROM saved_runs sr WHERE sr.capture_session_id = s.id)
+            OR EXISTS (SELECT 1 FROM saved_events v JOIN events e ON e.id = v.event_id WHERE e.capture_session_id = s.id)) AS saved
          FROM capture_sessions s`,
       )
       .all() as Row[];
     return rows.map((r) => ({
       id: String(r.id), started_at: String(r.started_at), imported_at: r.imported_at === null ? null : String(r.imported_at),
       device_id: String(r.device_id), app_identifier: String(r.app_identifier), platform: String(r.platform), status: String(r.status),
-      events: Number(r.events), raw_lines: Number(r.raw_lines), data_bytes: Number(r.data_bytes),
+      events: Number(r.events), raw_lines: Number(r.raw_lines), data_bytes: Number(r.data_bytes), saved: Number(r.saved) === 1,
     }));
   }
 
@@ -462,15 +483,15 @@ export class Repository {
 
   insertRetentionRun(r: {
     ranAt: string; trigger: string; settingsJson: string; deletedSessions: number; deletedEvents: number; deletedRawLines: number;
-    skippedActive: number; bytesFreed: number; sessionIds: string[];
+    skippedActive: number; skippedSaved: number; bytesFreed: number; sessionIds: string[];
   }): number {
     return Number(
       this.db
         .prepare(
-          `INSERT INTO retention_runs (ran_at, trigger, settings_json, deleted_sessions, deleted_events, deleted_raw_lines, skipped_active, bytes_freed, session_ids_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO retention_runs (ran_at, trigger, settings_json, deleted_sessions, deleted_events, deleted_raw_lines, skipped_active, skipped_saved, bytes_freed, session_ids_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(r.ranAt, r.trigger, r.settingsJson, r.deletedSessions, r.deletedEvents, r.deletedRawLines, r.skippedActive, r.bytesFreed, JSON.stringify(r.sessionIds))
+        .run(r.ranAt, r.trigger, r.settingsJson, r.deletedSessions, r.deletedEvents, r.deletedRawLines, r.skippedActive, r.skippedSaved, r.bytesFreed, JSON.stringify(r.sessionIds))
         .lastInsertRowid,
     );
   }
@@ -755,5 +776,112 @@ export class Repository {
         this.db.prepare("SELECT raw_record_id FROM diagnostic_raw_records WHERE diagnostic_id = ? ORDER BY raw_record_id").all(r.id) as Row[]
       ).map((x) => Number(x.raw_record_id)),
     }));
+  }
+
+  // --- saved events and runs (migration 9) --------------------------------------
+
+  eventExists(id: string): boolean {
+    return this.db.prepare("SELECT 1 FROM events WHERE id = ?").get(id) !== undefined;
+  }
+
+  /** Saves the event (idempotent): returns when it was saved, the first time. */
+  saveEvent(eventId: string, now: string): string {
+    this.db.prepare("INSERT OR IGNORE INTO saved_events (event_id, saved_at) VALUES (?, ?)").run(eventId, now);
+    return String((this.db.prepare("SELECT saved_at FROM saved_events WHERE event_id = ?").get(eventId) as { saved_at: string }).saved_at);
+  }
+
+  unsaveEvent(eventId: string): boolean {
+    return Number(this.db.prepare("DELETE FROM saved_events WHERE event_id = ?").run(eventId).changes) > 0;
+  }
+
+  eventSavedAt(eventId: string): string | null {
+    const r = this.db.prepare("SELECT saved_at FROM saved_events WHERE event_id = ?").get(eventId) as { saved_at: string } | undefined;
+    return r ? String(r.saved_at) : null;
+  }
+
+  savedEventIds(): string[] {
+    return (this.db.prepare("SELECT event_id FROM saved_events ORDER BY saved_at DESC, rowid DESC").all() as Row[]).map((r) => String(r.event_id));
+  }
+
+  countSavedEvents(): number {
+    return Number((this.db.prepare("SELECT count(*) AS n FROM saved_events").get() as { n: number }).n);
+  }
+
+  /** Newest saved first, with the session fields the list shows. */
+  listSavedEvents(opts: { limit: number; offset: number }): Array<{
+    savedAt: string; event: NormalizedEvent;
+    session: { id: string; device_id: string; platform: string; app_identifier: string; app_version: string | null; started_at: string; status: string; device_model: string | null };
+  }> {
+    const rows = this.db
+      .prepare(
+        `SELECT v.saved_at, e.normalized_json, s.id, s.device_id, s.platform, s.app_identifier, s.app_version, s.started_at, s.status, d.model AS device_model
+           FROM saved_events v JOIN events e ON e.id = v.event_id JOIN capture_sessions s ON s.id = e.capture_session_id
+           LEFT JOIN devices d ON d.id = s.device_id
+          ORDER BY v.saved_at DESC, v.rowid DESC LIMIT ? OFFSET ?`,
+      )
+      .all(opts.limit, opts.offset) as Row[];
+    const opt = (v: unknown) => (v === null || v === undefined ? null : String(v));
+    return rows.map((r) => ({
+      savedAt: String(r.saved_at),
+      event: JSON.parse(String(r.normalized_json)) as NormalizedEvent,
+      session: {
+        id: String(r.id), device_id: String(r.device_id), platform: String(r.platform), app_identifier: String(r.app_identifier),
+        app_version: opt(r.app_version), started_at: String(r.started_at), status: String(r.status), device_model: opt(r.device_model),
+      },
+    }));
+  }
+
+  insertSavedRun(r: Omit<SavedRunRow, "is_baseline">) {
+    this.db
+      .prepare("INSERT INTO saved_runs (id, capture_session_id, app_identifier, name, saved_at, is_baseline, qa_json) VALUES (?, ?, ?, ?, ?, 0, ?)")
+      .run(r.id, r.capture_session_id, r.app_identifier, r.name, r.saved_at, r.qa_json);
+  }
+
+  getSavedRun(id: string): SavedRunRow | undefined {
+    return this.db.prepare("SELECT * FROM saved_runs WHERE id = ?").get(id) as unknown as SavedRunRow | undefined;
+  }
+
+  savedRunForSession(sessionId: string): SavedRunRow | undefined {
+    return this.db.prepare("SELECT * FROM saved_runs WHERE capture_session_id = ?").get(sessionId) as unknown as SavedRunRow | undefined;
+  }
+
+  /** Newest saved first. */
+  listSavedRuns(): SavedRunRow[] {
+    return this.db.prepare("SELECT * FROM saved_runs ORDER BY saved_at DESC, rowid DESC").all() as unknown as SavedRunRow[];
+  }
+
+  renameSavedRun(id: string, name: string): boolean {
+    return Number(this.db.prepare("UPDATE saved_runs SET name = ? WHERE id = ?").run(name, id).changes) > 0;
+  }
+
+  /** Makes the run its app's baseline (clearing the previous one) or clears it, in one transaction. */
+  setBaseline(id: string, baseline: boolean): boolean {
+    return this.transaction(() => {
+      const run = this.getSavedRun(id);
+      if (!run) return false;
+      if (baseline) this.db.prepare("UPDATE saved_runs SET is_baseline = 0 WHERE app_identifier = ? AND id <> ?").run(run.app_identifier, id);
+      this.db.prepare("UPDATE saved_runs SET is_baseline = ? WHERE id = ?").run(baseline ? 1 : 0, id);
+      return true;
+    });
+  }
+
+  deleteSavedRun(id: string): boolean {
+    return Number(this.db.prepare("DELETE FROM saved_runs WHERE id = ?").run(id).changes) > 0;
+  }
+
+  /** What is saved in each of these sessions (only sessions with something saved are listed). */
+  savedInSessions(ids: readonly string[]): Array<{ sessionId: string; runName: string | null; savedEvents: number }> {
+    const st = this.db.prepare(
+      `SELECT (SELECT name FROM saved_runs WHERE capture_session_id = ?) AS run_name,
+              (SELECT count(*) FROM saved_events v JOIN events e ON e.id = v.event_id WHERE e.capture_session_id = ?) AS saved_events`,
+    );
+    const out: Array<{ sessionId: string; runName: string | null; savedEvents: number }> = [];
+    for (const id of ids) {
+      const r = st.get(id, id) as Row;
+      const runName = r.run_name === null || r.run_name === undefined ? null : String(r.run_name);
+      const savedEvents = Number(r.saved_events);
+      if (runName !== null || savedEvents > 0) out.push({ sessionId: id, runName, savedEvents });
+    }
+    return out;
   }
 }

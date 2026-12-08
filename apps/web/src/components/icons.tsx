@@ -124,6 +124,9 @@ const PATHS = {
     </>
   ),
   plug: <path d="M9 3v5m6-5v5M7 8h10v3a5 5 0 0 1-10 0zm5 8v5" />,
+  bookmark: <path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4z" />,
+  flag: <path d="M5 21V4m0 0h11l-2 4 2 4H5" />,
+  compare: <path d="M8 3v18M16 3v18M3 8h5m8 0h5M3 16h5m8 0h5" />,
   bug: (
     <>
       <rect x="8" y="7" width="8" height="12" rx="4" />

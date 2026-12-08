@@ -3,6 +3,9 @@
  *
  * - A session that is capturing is never deleted: bulk delete refuses it,
  *   retention skips it, delete-all refuses while any capture runs.
+ * - Milestone 12: a session that is a saved run or holds saved events is kept
+ *   by retention, and a delete refuses it (409 session_saved) unless the
+ *   request says includeSaved. Delete-all removes everything.
  * - The retention preview and a run use the same pure planner over the same
  *   rows; a manual run carries the ids the user saw and is refused if the plan
  *   changed since (409 retention_preview_changed).
@@ -93,6 +96,7 @@ export class DataManager {
       rawLines: r.raw_lines,
       dataBytes: r.data_bytes,
       active: this.d.isSessionActive(r.id),
+      saved: r.saved,
     }));
     return { ...planRetention(rows, settings, this.now()), databaseFileBytes: this.fileBytes() };
   }
@@ -111,8 +115,9 @@ export class DataManager {
         throw new CaptureError("retention_preview_changed", 409, "what retention would delete changed since the preview (a capture started or ended, or sessions were added or deleted). Review the new preview.", { preview: plan });
       }
     }
-    // Checked again at the moment of deletion: never a capturing session, whatever the plan says.
-    const deletable = ids.filter((id) => !this.d.isSessionActive(id));
+    // Checked again at the moment of deletion: never a capturing or saved session, whatever the plan says.
+    const saved = new Set(this.d.repo.savedInSessions(ids).map((s) => s.sessionId));
+    const deletable = ids.filter((id) => !this.d.isSessionActive(id) && !saved.has(id));
     const deleted = deletable.length > 0 ? this.d.repo.deleteSessions(deletable) : 0;
     if (deleted > 0) this.d.repo.checkpoint();
     const byId = new Map(plan.candidates.map((c) => [c.sessionId, c]));
@@ -120,15 +125,18 @@ export class DataManager {
     const ranAt = this.now().toISOString();
     const rec = {
       ranAt, trigger, settingsJson: JSON.stringify(settings), deletedSessions: deleted, deletedEvents: sum("events"), deletedRawLines: sum("rawLines"),
-      skippedActive: plan.skippedActive.length, bytesFreed: sum("dataBytes"), sessionIds: deletable,
+      skippedActive: plan.skippedActive.length, skippedSaved: plan.skippedSaved?.length ?? 0, bytesFreed: sum("dataBytes"), sessionIds: deletable,
     };
     const id = this.d.repo.insertRetentionRun(rec);
     this.log.info("retention.run", {
       trigger, enabled: settings.enabled, deletedSessions: rec.deletedSessions, deletedEvents: rec.deletedEvents, deletedRawLines: rec.deletedRawLines,
-      skippedActive: rec.skippedActive, bytesFreed: rec.bytesFreed,
+      skippedActive: rec.skippedActive, skippedSaved: rec.skippedSaved, bytesFreed: rec.bytesFreed,
     });
     if (deleted > 0) this.d.notify?.({ type: "sessions.deleted", payload: { ids: deletable, all: false, trigger: "retention" } });
-    return { id, ranAt, trigger, settings, deletedSessions: rec.deletedSessions, deletedEvents: rec.deletedEvents, deletedRawLines: rec.deletedRawLines, skippedActive: rec.skippedActive, bytesFreed: rec.bytesFreed, sessionIds: deletable };
+    return {
+      id, ranAt, trigger, settings, deletedSessions: rec.deletedSessions, deletedEvents: rec.deletedEvents, deletedRawLines: rec.deletedRawLines,
+      skippedActive: rec.skippedActive, skippedSaved: rec.skippedSaved, bytesFreed: rec.bytesFreed, sessionIds: deletable,
+    };
   }
 
   /** Automatic run (startup, timer): only when enabled. Never throws. */
@@ -166,6 +174,7 @@ export class DataManager {
       deletedEvents: Number(r.deleted_events),
       deletedRawLines: Number(r.deleted_raw_lines),
       skippedActive: Number(r.skipped_active),
+      skippedSaved: Number(r.skipped_saved ?? 0),
       bytesFreed: Number(r.bytes_freed),
       sessionIds: JSON.parse(String(r.session_ids_json)) as string[],
     };
@@ -173,14 +182,23 @@ export class DataManager {
 
   // --- deletion ---------------------------------------------------------------
 
-  /** All or nothing: refused (409 session_active) if any of them is capturing, 404 if any does not exist. */
-  deleteSessions(ids: readonly string[]): { deleted: number; ids: string[] } {
+  /**
+   * All or nothing: refused (409 session_active) if any of them is capturing, 404 if any does not exist,
+   * 409 session_saved if any is a saved run or holds saved events and `includeSaved` is not set.
+   */
+  deleteSessions(ids: readonly string[], opts: { includeSaved?: boolean } = {}): { deleted: number; ids: string[] } {
     const unique = [...new Set(ids)];
     const active = unique.filter((id) => this.d.isSessionActive(id));
     if (active.length > 0) throw new CaptureError("session_active", 409, "stop the capture before deleting its session; nothing was deleted", { activeSessionIds: active });
     const existing = new Set(this.d.repo.existingSessionIds(unique));
     const missing = unique.filter((id) => !existing.has(id));
     if (missing.length > 0) throw new CaptureError("not_found", 404, "some sessions do not exist; nothing was deleted", { missingSessionIds: missing });
+    if (!opts.includeSaved) {
+      const saved = this.d.repo.savedInSessions(unique);
+      if (saved.length > 0) {
+        throw new CaptureError("session_saved", 409, "some sessions are saved runs or hold saved events; confirm to delete them with what is saved in them. Nothing was deleted", { saved });
+      }
+    }
     const deleted = this.d.repo.deleteSessions(unique);
     this.d.repo.checkpoint();
     this.log.info("sessions.deleted", { count: deleted, trigger: unique.length === 1 ? "user" : "bulk" });

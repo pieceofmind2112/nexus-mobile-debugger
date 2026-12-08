@@ -58,6 +58,17 @@ describe("retention planner (pure)", () => {
     expect(p.candidates.map((c) => c.sessionId)).toEqual(["a", "b", "c", "d"]);
   });
 
+  test("a saved session (saved run or saved events) is never a candidate; it is reported and still counts as kept", () => {
+    const withSaved = [row("old-saved", 90, { saved: true }), ...rows];
+    const p = planRetention(withSaved, settings({ maxAgeDays: 15, maxSessions: 1 }), NOW);
+    expect(p.candidates.map((c) => c.sessionId)).toEqual(["a", "b", "c", "d"]);
+    expect(p.skippedSaved?.map((c) => c.sessionId)).toEqual(["old-saved"]);
+    expect(p.skippedSaved?.[0].reasons).toEqual(expect.arrayContaining(["age"]));
+    expect(p.skippedActive).toEqual([]);
+    // Within the limits, a saved session is simply kept, not listed.
+    expect(planRetention([row("new-saved", 1, { saved: true })], settings({ maxAgeDays: 15 }), NOW).skippedSaved).toEqual([]);
+  });
+
   test("imported sessions age from the import time", () => {
     const p = planRetention([row("imp", 400, { importedAt: daysAgo(1) })], settings({ maxAgeDays: 30 }), NOW);
     expect(p.candidates).toEqual([]);
@@ -138,6 +149,25 @@ describe("retention runs and deletion", () => {
     expect(repo.countSessions()).toBe(2);
   });
 
+  test("saved sessions are kept by retention (counted in skippedSaved) and need includeSaved to be deleted by hand", () => {
+    const repo = seeded([60, 45, 1]);
+    repo.insertSavedRun({ id: "run_00", capture_session_id: "ses_00", app_identifier: PKG, name: "baseline", saved_at: NOW.toISOString(), qa_json: "{}" });
+    const { dm, lines } = dataManager(repo);
+    dm.saveRetentionSettings(settings({ enabled: true, maxAgeDays: 30 }));
+    expect(dm.preview().skippedSaved?.map((c) => c.sessionId)).toEqual(["ses_00"]);
+    const run = dm.runAutomatic("timer");
+    expect(run?.sessionIds).toEqual(["ses_01"]);
+    expect(run?.skippedSaved).toBe(1);
+    expect(dm.lastRun()).toMatchObject({ deletedSessions: 1, skippedSaved: 1 });
+    expect(lines.map((l) => JSON.parse(l)).find((l) => l.code === "retention.run")).toMatchObject({ skippedSaved: 1 });
+    expect(() => dm.deleteSessions(["ses_02", "ses_00"])).toThrow(
+      expect.objectContaining({ code: "session_saved", httpStatus: 409, details: { saved: [{ sessionId: "ses_00", runName: "baseline", savedEvents: 0 }] } }),
+    );
+    expect(repo.countSessions()).toBe(2); // all or nothing
+    expect(dm.deleteSessions(["ses_02", "ses_00"], { includeSaved: true })).toEqual({ deleted: 2, ids: ["ses_02", "ses_00"] });
+    expect(repo.getSavedRun("run_00")).toBeUndefined();
+  });
+
   test("automatic runs do nothing while retention is off (the default)", () => {
     const repo = seeded([999]);
     const { dm } = dataManager(repo);
@@ -192,7 +222,8 @@ describe("retention runs and deletion", () => {
     expect(readdirSync(backups)).toEqual(["notes.txt"]);
     const bytes = readFileSync(path);
     expect(bytes.includes("MARKER_RAW_LINE_")).toBe(false);
-    expect(statSync(path).size).toBeLessThan(200 * 1024);
+    // An empty v9 file is a few pages larger than v8 (two tables, two indexes); the 2000 raw lines were ~460 KiB.
+    expect(statSync(path).size).toBeLessThan(256 * 1024);
   });
 });
 
@@ -215,7 +246,7 @@ describe("migration 5 and data-dir upgrade", () => {
     db.close();
   }
 
-  test("a v4 database is backed up (0600), then migrated (5: settings, retention runs; 6: collector processes; 7: capture pauses; 8: rule set format id) with its history intact", () => {
+  test("a v4 database is backed up (0600), then migrated (5: settings, retention runs; 6: collector processes; 7: capture pauses; 8: rule set format id; 9: saved events and runs) with its history intact", () => {
     const dir = scratch("v4");
     const path = join(dir, "agent.sqlite");
     v4Database(path);
@@ -223,9 +254,9 @@ describe("migration 5 and data-dir upgrade", () => {
     const log = createLogger({ dir: null, console: "json", write: (l) => lines.push(l) });
     const db = openDatabase(path, { backupDir: join(dir, "backups"), log, now: () => NOW });
     expect(schemaVersion(db)).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(8);
+    expect(SCHEMA_VERSION).toBe(9);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((t) => t.name);
-    expect(tables).toEqual(expect.arrayContaining(["settings", "retention_runs", "collector_processes", "capture_pauses"]));
+    expect(tables).toEqual(expect.arrayContaining(["settings", "retention_runs", "collector_processes", "capture_pauses", "saved_events", "saved_runs"]));
     const repo = new Repository(db);
     expect(repo.getSession("ses_v4")).toMatchObject({ status: "stopped", app_identifier: PKG });
     expect(repo.listRaw("ses_v4", { limit: 10, afterId: 0 })).toHaveLength(1);

@@ -58,6 +58,8 @@ export const RetentionPreviewSchema = z.object({
   candidates: z.array(RetentionCandidateSchema),
   /** Active sessions a limit matched: kept because they are capturing. */
   skippedActive: z.array(RetentionCandidateSchema),
+  /** Milestone 12: sessions a limit matched that are kept because they are a saved run or hold saved events. */
+  skippedSaved: z.array(RetentionCandidateSchema).optional(),
   totals: z.object({
     sessions: z.number().int(),
     keptSessions: z.number().int(),
@@ -79,6 +81,8 @@ export const RetentionRunSchema = z.object({
   deletedEvents: z.number().int(),
   deletedRawLines: z.number().int(),
   skippedActive: z.number().int(),
+  /** Milestone 12. Absent from older agents. */
+  skippedSaved: z.number().int().optional(),
   bytesFreed: z.number().int(),
   sessionIds: z.array(z.string()),
 });
@@ -97,7 +101,8 @@ export const RetentionPreviewBodySchema = z.object({ settings: RetentionSettings
 /** `expectedIds`: the candidates the user saw. If the run would delete anything else, it is refused (409 retention_preview_changed). */
 export const RetentionRunBodySchema = z.object({ expectedIds: z.array(z.string().max(128)).max(100_000) }).strict();
 
-export const DeleteSessionsBodySchema = z.object({ ids: z.array(z.string().min(1).max(128)).min(1).max(1000) }).strict();
+/** `includeSaved` (Milestone 12): also delete sessions that are saved runs or hold saved events; without it they are refused (409 session_saved). */
+export const DeleteSessionsBodySchema = z.object({ ids: z.array(z.string().min(1).max(128)).min(1).max(1000), includeSaved: z.boolean().default(false) }).strict();
 export const DeleteSessionsResultSchema = z.object({ deleted: z.number().int(), ids: z.array(z.string()) });
 export type DeleteSessionsResult = z.infer<typeof DeleteSessionsResultSchema>;
 
@@ -156,6 +161,8 @@ export interface RetentionInput {
   rawLines: number;
   dataBytes: number;
   active: boolean;
+  /** A saved run, or holds saved events (Milestone 12): kept like an active session. */
+  saved?: boolean;
 }
 
 /**
@@ -163,8 +170,8 @@ export interface RetentionInput {
  * same candidates, which is what makes the preview equal what a run deletes.
  *
  * Sessions are walked newest first (by import time, else start time; ties by
- * id). Active sessions are always kept and count towards the count and size
- * limits. A non-active session is deleted when it is older than maxAgeDays,
+ * id). Active and saved sessions are always kept and count towards the count
+ * and size limits. A non-active session is deleted when it is older than maxAgeDays,
  * when maxSessions newer sessions are already kept, or when keeping it would
  * take the kept data over maxDataMiB (and then every older session too).
  */
@@ -179,6 +186,7 @@ export function planRetention(input: readonly RetentionInput[], settings: Retent
   let sizeReached = false;
   const candidates: RetentionCandidate[] = [];
   const skippedActive: RetentionCandidate[] = [];
+  const skippedSaved: RetentionCandidate[] = [];
   for (const s of sorted) {
     const reasons: RetentionReason[] = [];
     if (ageLimit !== null && at(s) < ageLimit) reasons.push("age");
@@ -187,12 +195,12 @@ export function planRetention(input: readonly RetentionInput[], settings: Retent
       reasons.push("size");
       sizeReached = true;
     }
-    const { active: _active, ...rest } = s;
-    if (reasons.length > 0 && !s.active) {
+    const { active: _active, saved: _saved, ...rest } = s;
+    if (reasons.length > 0 && !s.active && !s.saved) {
       candidates.push({ ...rest, reasons });
       continue;
     }
-    if (reasons.length > 0) skippedActive.push({ ...rest, reasons });
+    if (reasons.length > 0) (s.active ? skippedActive : skippedSaved).push({ ...rest, reasons });
     keptCount++;
     keptBytes += s.dataBytes;
   }
@@ -202,6 +210,7 @@ export function planRetention(input: readonly RetentionInput[], settings: Retent
     evaluatedAt: now.toISOString(),
     candidates,
     skippedActive,
+    skippedSaved,
     totals: {
       sessions: input.length,
       keptSessions: keptCount,

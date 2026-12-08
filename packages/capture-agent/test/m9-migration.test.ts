@@ -78,10 +78,11 @@ const ruleRows = (db: DatabaseSync) => db.prepare("SELECT * FROM rule_sets ORDER
 const settingsRows = (db: DatabaseSync) => db.prepare("SELECT * FROM settings ORDER BY key").all();
 
 describe("migration 8: rule set format id", () => {
-  test("is the latest migration; a new database is at v8", () => {
-    expect(MIGRATIONS.at(-1)).toMatchObject({ version: 8, name: "rule set format id" });
-    expect(SCHEMA_VERSION).toBe(8);
-    expect(schemaVersion(openDatabase(":memory:"))).toBe(8);
+  // Milestone 12 added migration 9 (saved events and runs) after it.
+  test("is migration 8; a new database is at the latest version (9)", () => {
+    expect(MIGRATIONS.find((m) => m.version === 8)).toMatchObject({ version: 8, name: "rule set format id" });
+    expect(SCHEMA_VERSION).toBe(9);
+    expect(schemaVersion(openDatabase(":memory:"))).toBe(9);
   });
 
   test("a v7 database: old ids are rewritten (only the format field), backed up first, logged; other rows untouched", () => {
@@ -97,7 +98,7 @@ describe("migration 8: rule set format id", () => {
     const log = createLogger({ dir: null, console: "json", write: (l) => lines.push(l) });
     const db = openDatabase(path, { backupDir: join(dir, "backups"), log, now: () => new Date(NOW) });
 
-    expect(schemaVersion(db)).toBe(8);
+    expect(schemaVersion(db)).toBe(SCHEMA_VERSION);
     const rows = ruleRows(db);
     // The old row: the same text with the new id (the migration's output has the shape JSON.stringify writes).
     expect(rows[0]).toEqual({ app_identifier: PKG, json: JSON.stringify(RULES), revision: 3, updated_at: "2026-11-20T10:00:00.000Z" });
@@ -116,7 +117,7 @@ describe("migration 8: rule set format id", () => {
     expect((ruleRows(backup)[0] as { json: string }).json).toBe(oldJson);
     backup.close();
     const migrated = lines.map((l) => JSON.parse(l) as Record<string, unknown>).find((l) => l.code === "db.migrated");
-    expect(migrated).toMatchObject({ applied: [8], version: 8 });
+    expect(migrated).toMatchObject({ applied: [8, 9], version: 9 });
 
     // Saved rules load; the hand-edited row still fails to read, as before.
     const repo = new Repository(db);
@@ -132,7 +133,7 @@ describe("migration 8: rule set format id", () => {
     const after = ruleRows(db);
     expect(migrate(db)).toEqual([]);
     // Running the statement itself again matches no row either.
-    expect(Number(db.prepare(MIGRATIONS.at(-1)!.sql).run().changes)).toBe(0);
+    expect(Number(db.prepare(MIGRATIONS.find((m) => m.version === 8)!.sql).run().changes)).toBe(0);
     expect(ruleRows(db)).toEqual(after);
     db.close();
     // Reopening: no migration, no second backup.
@@ -151,7 +152,7 @@ describe("migration 8: rule set format id", () => {
     const settingsBefore = settingsRows(before);
     before.close();
     const db = openDatabase(path, { backupDir: join(dir, "backups") });
-    expect(schemaVersion(db)).toBe(8);
+    expect(schemaVersion(db)).toBe(SCHEMA_VERSION);
     expect(ruleRows(db)).toEqual(rowsBefore);
     expect(settingsRows(db)).toEqual(settingsBefore);
     db.close();
@@ -160,7 +161,7 @@ describe("migration 8: rule set format id", () => {
   test("an empty v7 database migrates without error", () => {
     const dir = mkdtempSync(join(tmpdir(), "nexus-mobile-m9-mig-"));
     const db = openDatabase(v7Database(dir, []), { backupDir: join(dir, "backups") });
-    expect(schemaVersion(db)).toBe(8);
+    expect(schemaVersion(db)).toBe(SCHEMA_VERSION);
     expect(ruleRows(db)).toEqual([]);
     db.close();
   });

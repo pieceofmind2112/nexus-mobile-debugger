@@ -10,6 +10,7 @@ import { z } from "zod";
 import { EvidenceLineSchema, QaResultSchema, QaSummarySchema } from "./export-format.ts";
 import { SessionsDeletedSchema } from "./data-management.ts";
 import { RuleSetSchema } from "./qa/rules.ts";
+import { SavedRunSchema, SessionRunRefSchema } from "./saved.ts";
 import { DeviceInfoSchema, DiagnosticSeveritySchema, NormalizedEventSchema } from "./schemas.ts";
 
 /** The UI imports only this module; these come along so it never needs the parser entry point. */
@@ -20,6 +21,8 @@ export * from "./redact.ts";
 export * from "./data-management.ts";
 export * from "./qa/rules.ts";
 export * from "./qa/evaluate.ts";
+export * from "./compare.ts";
+export * from "./saved.ts";
 
 /** Bump on any incompatible change to AgentMessage. The UI refuses versions it does not know. */
 export const PROTOCOL_VERSION = 1;
@@ -376,6 +379,9 @@ export const SessionSummarySchema = z
     platform_details: z.record(z.string(), z.unknown()).nullable().optional(),
     /** Milestone 7: the session's pauses, oldest first. Absent from older agents. */
     pauses: z.array(PauseIntervalSchema).optional(),
+    /** Milestone 12: the saved run this session is (null: not a run), and how many of its events are saved. */
+    saved_run: SessionRunRefSchema.nullable().optional(),
+    saved_event_count: z.number().int().optional(),
   })
   .loose();
 export type SessionSummary = z.infer<typeof SessionSummarySchema>;
@@ -389,6 +395,10 @@ export const SessionListSchema = z.object({
 });
 export type SessionList = z.infer<typeof SessionListSchema>;
 
+/** `GET /api/saved-runs` (Milestone 12): newest saved first, each with its session's listing row. */
+export const SavedRunListSchema = z.object({ runs: z.array(SavedRunSchema.extend({ session: SessionSummarySchema })) });
+export type SavedRunWithSession = z.infer<typeof SavedRunListSchema>["runs"][number];
+
 /** `GET /api/sessions/:id`. */
 export const SessionDetailSchema = z.object({
   session: SessionSummarySchema.extend({ rawRecordStatus: z.record(z.string(), z.number().int()), eventCount: z.number().int() }),
@@ -396,7 +406,12 @@ export const SessionDetailSchema = z.object({
 export type SessionDetail = z.infer<typeof SessionDetailSchema>["session"];
 
 /** `GET /api/events/:id`: the stored event and the raw log lines it was read from. */
-export const EventDetailSchema = z.object({ event: NormalizedEventSchema, evidence: z.array(EvidenceLineSchema) });
+export const EventDetailSchema = z.object({
+  event: NormalizedEventSchema,
+  evidence: z.array(EvidenceLineSchema),
+  /** Milestone 12: when the event was saved (bookmarked); null when not. Absent from older agents. */
+  savedAt: z.string().nullable().optional(),
+});
 export type EventDetail = z.infer<typeof EventDetailSchema>;
 
 /** An event the SDK itself refused (e.g. an invalid name), with its raw lines. */

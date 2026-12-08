@@ -18,6 +18,8 @@ import { useRules } from "../qa/useRules.ts";
 import { Hero } from "./Hero.tsx";
 import { countNeedingAttention } from "./model.ts";
 import { Workbench } from "./Workbench.tsx";
+import { isSessionActive } from "../sessions/history.ts";
+import { SaveRunButton } from "../saved/SavedViews.tsx";
 
 /** The drawer opens by itself once per page load when no device is connected. */
 let autoOpened = false;
@@ -60,6 +62,9 @@ export function LiveDebugger({ drawerOpen, recentPackages }: { drawerOpen: boole
   const qa = useMemo(() => findingsFor(stream.byId.values(), ruleSet), [stream.byId, ruleSet]);
   const received = useMemo(() => [...stream.byId.values()].map((e) => e.timestamps.received), [stream.byId]);
   const versionName = session?.app_version ?? stream.byId.values().next().value?.app.versionName ?? null;
+
+  // The shown session's stored facts, once read: "Save run…" needs them, and is disabled while it captures.
+  const shown = session && session.id === stream.sessionId ? session : null;
 
   const platform = device?.platform ?? "android";
   const canStart = !!device && device.state === "connected" && !packageNameError(packageName, platform) && !active && !busy && connection.kind === "live";
@@ -104,6 +109,7 @@ export function LiveDebugger({ drawerOpen, recentPackages }: { drawerOpen: boole
         description="Watch GA4 events from a connected phone as the app logs them, with the raw log line beside every event."
         actions={
           <>
+            {shown && <SaveRunButton session={shown} active={isSessionActive(shown, capture)} size="md" />}
             <Button size="md" icon="download" disabled={!stream.sessionId} onClick={() => stream.sessionId && setExporting(stream.sessionId)} title="Export this session as a file (JSON or CSV, with optional redaction)">
               Export session
             </Button>
@@ -116,7 +122,7 @@ export function LiveDebugger({ drawerOpen, recentPackages }: { drawerOpen: boole
         device={device}
         active={active}
         ended={ended}
-        session={session && session.id === stream.sessionId ? session : null}
+        session={shown}
         events={{ received, total: stream.byId.size + stream.notLoaded }}
         needAttention={countNeedingAttention(qa)}
         versionName={versionName}

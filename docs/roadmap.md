@@ -27,11 +27,16 @@ Not changed, and staying: `docs/technical-spike.md`, the milestone prompts and `
   - **Galaxy S21, 2026-12-03** (`com.chickfila.play`, verbose log tags only, no relaunch, debug mode off): three captures were started, paused, resumed and stopped. Each time the `FA` and `FA-SVC` tags were `VERBOSE` while capturing and empty again after the stop (checked with `getprop`), and `debug.firebase.analytics.app` stayed empty. No events were captured: the app's process (the same pid in every run, also after it was swiped from recents) logged no analytics, and the phone's own log buffer showed only one `FA` line in the same window. The UI changes were therefore checked on this phone's Milestone 10 session (pause band, summary, diagnostics).
   - **iPhone 16 Pro, 2026-12-08** (`com.tactic.cfaplaypilot`, stream only, nothing changed on the iPhone): one capture, started and stopped; 3 events, 225 raw lines; the log showed debug mode on, as it has been since Milestone 5. With these events the Inspector table had four columns on the event page (Raw value about 26 characters wide) and three in the Timeline's default split (about 25 characters) at 1280×720, 1366×768 and 1440×900. The Timeline did not scroll the page at any of the three sizes, and its list had room for 8, 11 and 16 rows.
 
+## Done in Milestone 12: saved events and saved runs
+
+- **Saved events** (bookmarks) and **saved runs** with a **regression baseline** per app and a **comparison** (events by name and occurrence, parameters by name, frozen QA findings; volatile parameters skipped unless included). Stored in the agent database (migration 9, tables `saved_events` and `saved_runs`), not in browser storage. Retention keeps saved sessions; a manual delete names what saved items go with it. Brief: [docs/milestone-12-prompt.md](milestone-12-prompt.md).
+- **Device checks:** still to do on the Galaxy S21 and the iPhone 16 Pro (save, baseline and compare on real captures).
+
 ## With the Nexus Studio integration
 
 - **Client specs and Catalog:** separate client specs with their own rules (not the per-app QA rules), including "Add to client catalog".
 - **Type identification:** identify each value's data type and check it against the known specs. This needs a design that keeps today's rule (unknown stays unknown, raw values are never coerced) for values the log does not type.
-- **Storage:** saved runs, saved events, catalogs and sequences live in the database, not in browser storage.
+- **Storage:** catalogs and sequences live in the database, not in browser storage (saved events and runs already do, Milestone 12).
 - **Theme default:** follow the Nexus Studio setting. Until then the default is the design's light theme, with a dark toggle.
 
 ## Found during Milestone 7
@@ -40,5 +45,6 @@ Not changed, and staying: `docs/technical-spike.md`, the milestone prompts and `
 
 ## Later, as needed
 
-- Saved events (bookmarks), Saved runs and comparison with a regression baseline, Sequences (strict mode), the PDF report (it must apply the export redaction rules).
+- Sequences (strict mode), the PDF report (it must apply the export redaction rules).
+- Run comparison: an option to align events by sequence (so one extra event early on does not shift every later pairing), and comparing a run with a baseline of another app version side by side in the Timeline.
 - Other vendors (Segment, Adobe Analytics): GA4 only for now. Parsers need real device logs from apps using those SDKs first.

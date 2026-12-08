@@ -225,7 +225,7 @@ function Retention() {
         {saveError && <span className="text-error">{saveError}</span>}
         <span className="ml-auto text-[11.5px] text-muted">
           {state.lastRun
-            ? `Last run: ${formatLocal(state.lastRun.ranAt)} (${state.lastRun.trigger}), deleted ${state.lastRun.deletedSessions} session${state.lastRun.deletedSessions === 1 ? "" : "s"}${state.lastRun.skippedActive ? `, kept ${state.lastRun.skippedActive} capturing` : ""}.`
+            ? `Last run: ${formatLocal(state.lastRun.ranAt)} (${state.lastRun.trigger}), deleted ${state.lastRun.deletedSessions} session${state.lastRun.deletedSessions === 1 ? "" : "s"}${state.lastRun.skippedActive ? `, kept ${state.lastRun.skippedActive} capturing` : ""}${state.lastRun.skippedSaved ? `, kept ${state.lastRun.skippedSaved} saved` : ""}.`
             : "No retention run yet."}
         </span>
       </div>
@@ -248,8 +248,13 @@ function Retention() {
 }
 
 function CandidateList({ preview: p }: { preview: RetentionPreview }) {
-  if (p.candidates.length === 0 && p.skippedActive.length === 0) return null;
-  const rows = [...p.candidates.map((c) => ({ c, active: false })), ...p.skippedActive.map((c) => ({ c, active: true }))];
+  const saved = p.skippedSaved ?? [];
+  if (p.candidates.length === 0 && p.skippedActive.length === 0 && saved.length === 0) return null;
+  const rows = [
+    ...p.candidates.map((c) => ({ c, kept: null })),
+    ...p.skippedActive.map((c) => ({ c, kept: "active" as const })),
+    ...saved.map((c) => ({ c, kept: "saved" as const })),
+  ];
   return (
     <table className="mt-2 w-full text-[11.5px]">
       <thead>
@@ -263,8 +268,8 @@ function CandidateList({ preview: p }: { preview: RetentionPreview }) {
         </tr>
       </thead>
       <tbody>
-        {rows.slice(0, 200).map(({ c, active }) => (
-          <tr key={c.sessionId} className={active ? "text-muted" : ""}>
+        {rows.slice(0, 200).map(({ c, kept }) => (
+          <tr key={c.sessionId} className={kept ? "text-muted" : ""}>
             <td className="font-mono">
               <a href={href.session(c.sessionId)} className="hover:underline">
                 {c.sessionId.slice(0, 16)}…
@@ -275,7 +280,15 @@ function CandidateList({ preview: p }: { preview: RetentionPreview }) {
             <td className="text-right tabular-nums">{c.events}</td>
             <td className="text-right tabular-nums">{formatBytes(c.dataBytes)}</td>
             <td className="pl-3">
-              {active ? <Badge tone="live">capturing: kept</Badge> : c.reasons.map((r) => reasonText[r]).join(", ")}
+              {kept === "active" ? (
+                <Badge tone="live">capturing: kept</Badge>
+              ) : kept === "saved" ? (
+                <Badge tone="info" title={`Matches a limit (${c.reasons.map((r) => reasonText[r]).join(", ")}) but holds a saved run or saved events`}>
+                  kept: saved
+                </Badge>
+              ) : (
+                c.reasons.map((r) => reasonText[r]).join(", ")
+              )}
             </td>
           </tr>
         ))}
@@ -322,7 +335,7 @@ function DeleteAll() {
   return (
     <Panel title="Delete all local data">
       <p className="text-[12.5px] text-sub">
-        Deletes every stored session (events, raw log lines, rejected events, diagnostics), the device list, the retention history and the database backups made before
+        Deletes every stored session (events, raw log lines, rejected events, diagnostics), every saved event and saved run, the device list, the retention history and the database backups made before
         upgrades, then compacts the database so the deleted data is not left in the file. Retention settings are kept. Exported files you saved elsewhere are not touched. This cannot be undone.
       </p>
       <div className="mt-2 flex flex-col gap-1 text-[12.5px]">

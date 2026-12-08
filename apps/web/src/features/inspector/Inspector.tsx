@@ -39,6 +39,7 @@ import {
   type ParamRow,
   type RawCheck,
 } from "./model.ts";
+import { BookmarkButton } from "../saved/SavedViews.tsx";
 
 /** Normalized side of the Payload tab. */
 type View = "json" | "table" | "tree";
@@ -283,12 +284,15 @@ function Header({ event: e, qa, showOpenLink }: { event: NormalizedEvent; qa: Ev
         )}
         <span className="h-3 w-px bg-line" aria-hidden />
         <span title="Device clock, as logged">{deviceTime(e)}</span>
+        <span className="ml-auto">
+          <BookmarkButton eventId={e.id} />
+        </span>
         {showOpenLink ? (
-          <a href={href.event(e.id)} className="ml-auto inline-flex items-center gap-1 font-sans text-[12px] font-medium text-accent-ink hover:underline" title="Open this event on its own page">
+          <a href={href.event(e.id)} className=" inline-flex items-center gap-1 font-sans text-[12px] font-medium text-accent-ink hover:underline" title="Open this event on its own page">
             Event page <Icon name="external" size={13} />
           </a>
         ) : (
-          <a href={href.session(e.sessionId, e.id)} className="ml-auto font-sans text-[12px] font-medium text-accent-ink hover:underline">
+          <a href={href.session(e.sessionId, e.id)} className="font-sans text-[12px] font-medium text-accent-ink hover:underline">
             Show in session timeline →
           </a>
         )}

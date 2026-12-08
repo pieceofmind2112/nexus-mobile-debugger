@@ -19,6 +19,7 @@ import { displayedIds, MAX_LIVE_EVENTS, pendingWhilePaused } from "../live-event
 import { VirtualList } from "../live-events/VirtualList.tsx";
 import { EventIcon } from "./EventIcon.tsx";
 import { needsAttention, worstFinding, type AttentionItem } from "./model.ts";
+import { SavedMark } from "../saved/SavedViews.tsx";
 
 /** Filters outlive the page component, so leaving Live and coming back keeps them. */
 const filterStore = createStore<StreamFilters>(noFilters);
@@ -349,6 +350,7 @@ function StreamRow({ e, selected, worst }: { e: NormalizedEvent; selected: boole
         <span className="truncate" title={e.eventName}>
           {e.eventName}
         </span>
+        <SavedMark eventId={e.id} />
         {e.warnings.length > 0 && (
           <span className="flex-none text-warn" title={`Parse warnings:\n${e.warnings.join("\n")}`}>
             <Icon name="warning" size={13} />

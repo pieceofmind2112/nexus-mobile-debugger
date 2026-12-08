@@ -70,8 +70,8 @@ afterAll(async () => {
 describe("storage", () => {
   test("migration 3 creates rule_sets", () => {
     // Milestone 5 added migration 4 (iOS session columns), Milestone 6 migrations 5 (settings, retention runs) and 6 (collector processes),
-    // Milestone 7 migration 7 (capture pauses), Milestone 9 migration 8 (rule set format id).
-    expect(MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    // Milestone 7 migration 7 (capture pauses), Milestone 9 migration 8 (rule set format id), Milestone 12 migration 9 (saved events and runs).
+    expect(MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     const cols = (db.prepare("PRAGMA table_info(rule_sets)").all() as Array<{ name: string }>).map((c) => c.name);
     expect(cols).toEqual(["app_identifier", "json", "revision", "updated_at"]);
   });

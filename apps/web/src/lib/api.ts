@@ -33,6 +33,12 @@ import {
   StopCaptureResponseSchema,
   PauseCaptureResponseSchema,
   type IosCaptureMode,
+  RunComparisonResponseSchema,
+  SavedEventIdsSchema,
+  SavedEventListSchema,
+  SavedRunListSchema,
+  SavedRunResponseSchema,
+  SaveEventResponseSchema,
 } from "@nexus-mobile/event-engine/protocol";
 
 export type StartCaptureBody =
@@ -65,7 +71,7 @@ export function createApi(token: string | (() => string), fetchImpl: typeof fetc
    * rather than the schema's output (which lists object keys in schema order).
    * Used where the exact stored JSON matters: the event's JSON view and exports.
    */
-  async function call<T>(schema: Parser<T> | null, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, opts: { original?: boolean } = {}): Promise<T> {
+  async function call<T>(schema: Parser<T> | null, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown, opts: { original?: boolean } = {}): Promise<T> {
     let res: Response;
     const raw = typeof body === "object" && body !== null && "json" in body && typeof (body as { json: unknown }).json === "string" ? (body as { json: string }).json : null;
     try {
@@ -118,9 +124,22 @@ export function createApi(token: string | (() => string), fetchImpl: typeof fetc
     exportSession: (sessionId: string) => call(SessionExportSchema, "GET", `${ses(sessionId)}/export`, undefined, { original: true }),
     /** `fileText`: the export file exactly as read from disk; the agent validates it. */
     importSession: (fileText: string, asCopy: boolean) => call(ImportResultSchema, "POST", `/api/sessions/import${asCopy ? "?as=copy" : ""}`, { json: fileText }),
-    deleteSession: (sessionId: string) => call<void>(null, "DELETE", ses(sessionId)),
-    /** All or nothing: 409 session_active (details.activeSessionIds) if one is capturing. */
-    deleteSessions: (ids: string[]) => call(DeleteSessionsResultSchema, "POST", "/api/sessions/delete", { ids }),
+    /** 409 session_saved (details.saved) if it is a saved run or holds saved events, unless `includeSaved`. */
+    deleteSession: (sessionId: string, includeSaved = false) => call<void>(null, "DELETE", `${ses(sessionId)}${includeSaved ? "?includeSaved=true" : ""}`),
+    /** All or nothing: 409 session_active (details.activeSessionIds) if one is capturing; 409 session_saved unless `includeSaved`. */
+    deleteSessions: (ids: string[], includeSaved = false) => call(DeleteSessionsResultSchema, "POST", "/api/sessions/delete", { ids, includeSaved }),
+    // --- saved events and runs (Milestone 12) ---
+    savedEvents: (limit = 50, offset = 0) => call(SavedEventListSchema, "GET", `/api/saved-events?limit=${limit}&offset=${offset}`),
+    savedEventIds: () => call(SavedEventIdsSchema, "GET", "/api/saved-events/ids"),
+    saveEvent: (eventId: string) => call(SaveEventResponseSchema, "PUT", `/api/saved-events/${encodeURIComponent(eventId)}`),
+    unsaveEvent: (eventId: string) => call<void>(null, "DELETE", `/api/saved-events/${encodeURIComponent(eventId)}`),
+    savedRuns: () => call(SavedRunListSchema, "GET", "/api/saved-runs"),
+    /** 409 session_active while capturing, 409 already_saved. */
+    createRun: (sessionId: string, name: string) => call(SavedRunResponseSchema, "POST", "/api/saved-runs", { sessionId, name }),
+    updateRun: (runId: string, body: { name?: string; baseline?: boolean }) => call(SavedRunResponseSchema, "PATCH", `/api/saved-runs/${encodeURIComponent(runId)}`, body),
+    deleteRun: (runId: string) => call<void>(null, "DELETE", `/api/saved-runs/${encodeURIComponent(runId)}`),
+    compareRuns: (runId: string, baselineId: string, volatile: "ignore" | "include") =>
+      call(RunComparisonResponseSchema, "GET", `/api/saved-runs/${encodeURIComponent(runId)}/compare?against=${encodeURIComponent(baselineId)}&volatile=${volatile}`),
     /** 409 captures_running while any capture runs. */
     deleteAllData: (opts: { includeRuleSets: boolean; includeLogs: boolean }) =>
       call(DeleteAllResultSchema, "POST", "/api/data/delete-all", { confirm: "delete all local data", ...opts }),
