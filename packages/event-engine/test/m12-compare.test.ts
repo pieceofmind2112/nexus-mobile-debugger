@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { compareRuns, isVolatile, normalizeAndroidEvent, NormalizedEventSchema, parseFirebaseLogcat, type ComparableFinding, type NormalizedEvent, VOLATILE_PARAMETERS } from "../src/index.ts";
+import { compareRuns as compareAny, isVolatile, normalizeAndroidEvent, NormalizedEventSchema, parseFirebaseLogcat, type ComparableFinding, type NormalizedEvent, VOLATILE_PARAMETERS } from "../src/index.ts";
 import { defaultRunName, RunNameSchema, UpdateSavedRunBodySchema } from "../src/saved.ts";
 
 const PKG = "com.chickfila.play";
@@ -35,6 +35,9 @@ const BASE = realEvents("cfa-play-2026.6.1_agent-session_threadtime-year-zone-ui
 const SAME = realEvents("cfa-play-2026.6.1_agent-session_threadtime-year-zone-uid.log", "ses_run", "evt_r");
 /** Milestone 0 capture: 26 events from another day. */
 const OTHER = realEvents("cfa-play-2026.6.1_fa_threadtime-year-zone-uid.log", "ses_other", "evt_o");
+
+/** Milestone 12's matching, set explicitly since Milestone 13 made sequence alignment the default. */
+const compareRuns = (...[b, r, o]: Parameters<typeof compareAny>) => compareAny(b, r, { ...o, match: "occurrence" });
 
 const none = { events: [] as NormalizedEvent[], findings: [] as ComparableFinding[] };
 const run = (events: NormalizedEvent[], findings: ComparableFinding[] = []) => ({ events, findings });

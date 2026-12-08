@@ -79,7 +79,7 @@ export function QaSection({ qa, event, onSelectEvent }: { qa: EventQaState; even
   const [showPasses, setShowPasses] = useState(false);
   const app = event.app.packageName;
   const startRule = () => {
-    draftRuleStore.set({ app, rule: starterRuleFor(event), fromEventId: event.id });
+    draftRuleStore.set({ app, kind: "event_rule", rule: starterRuleFor(event), fromEventId: event.id });
     window.location.hash = href.rules(app);
   };
   const c = qa.state === "ok" ? countResults(qa.results) : null;

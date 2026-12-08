@@ -201,6 +201,13 @@ export function withEventRule(rs: RuleSet, rule: EventRule): { ruleSet: RuleSet;
   return { ruleSet: { ...rs, events }, replaced: true };
 }
 
+/** Adds a parameter to the app's volatile list for run comparison (Milestone 13). `added: false` when it is already listed. */
+export function withVolatileParameter(rs: RuleSet, parameter: string): { ruleSet: RuleSet; added: boolean } {
+  const list = rs.comparison?.volatileParameters ?? [];
+  if (list.includes(parameter)) return { ruleSet: rs, added: false };
+  return { ruleSet: { ...rs, comparison: { ...rs.comparison, volatileParameters: [...list, parameter] } }, added: true };
+}
+
 /** A plain-language line per rule, for the summary next to the editor. */
 export function ruleSummary(rs: RuleSet): string[] {
   const out: string[] = [];
@@ -237,5 +244,11 @@ export function ruleSummary(rs: RuleSet): string[] {
     }
     if (!er.parameters?.length && !er.items) out.push(`${er.eventName}: no checks yet.`);
   }
+  const vol = rs.comparison?.volatileParameters ?? [];
+  out.push(
+    vol.length > 0
+      ? `Run comparison: ${vol.join(", ")} ${vol.length === 1 ? "differs" : "differ"} on every run, like the built-in volatile parameters; value changes are skipped unless included. No QA check uses this.`
+      : "Run comparison: only the built-in volatile parameters (add comparison.volatileParameters for this app's own).",
+  );
   return out;
 }

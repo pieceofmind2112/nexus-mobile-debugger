@@ -229,7 +229,8 @@ export const QaSummarySchema = z
 const qaCommon = {
   /** QA_ENGINE_VERSION that computed the results. */
   engineVersion: text(32),
-  rulesFormatVersion: z.literal(RULES_FORMAT_VERSION),
+  /** 1 (Milestones 4–12) or 2 (Milestone 13: the rule set can have a `comparison` section). */
+  rulesFormatVersion: z.union([z.literal(1), z.literal(RULES_FORMAT_VERSION)]),
   computedAt: IsoSchema,
   /** The rule set the results were computed with (the app's stored set, or the defaults). */
   ruleSet: RuleSetSchema,

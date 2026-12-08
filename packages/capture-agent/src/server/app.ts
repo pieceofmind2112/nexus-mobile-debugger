@@ -532,7 +532,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   app.get("/api/saved-runs/:id/compare", async (req) => {
     const q = CompareQuerySchema.parse(req.query);
-    return saved.compare(SessionIdParam.parse((req.params as { id: string }).id), q.against, q.volatile);
+    return saved.compare(SessionIdParam.parse((req.params as { id: string }).id), q.against, { volatile: q.volatile, match: q.match });
   });
 
   app.post("/api/data/delete-all", async (req) => {

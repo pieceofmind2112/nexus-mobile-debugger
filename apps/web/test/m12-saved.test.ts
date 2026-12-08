@@ -69,19 +69,27 @@ describe("saved runs page", () => {
 });
 
 describe("comparison page", () => {
+  /** Milestone 13 fields, with the values occurrence matching gives these rows. */
+  const m13 = (b: number | null, r: number | null) => ({ baselineOccurrence: b, runOccurrence: r, position: null, versionLinked: false });
   const c: RunComparison = {
     volatile: "ignore",
+    match: "occurrence",
+    alignment: { method: "occurrence" },
     baselineEvents: 3,
     runEvents: 3,
     matchedEvents: 2,
     volatileSkipped: 4,
+    versionLinked: 0,
     counts: { missing_event: 1, added_event: 1, missing_parameter: 0, added_parameter: 0, changed_value: 2, changed_type: 0, finding_added: 0, finding_resolved: 0 },
     differences: [
-      { kind: "changed_value", key: "a #1", eventName: "a", occurrence: 1, baselineEventId: "e1", runEventId: "f1", parameter: "p", before: "1", after: "2", volatile: false },
-      { kind: "missing_event", key: "b #1", eventName: "b", occurrence: 1, baselineEventId: "e2", runEventId: null, parameter: null, before: "b", after: null, volatile: false },
-      { kind: "changed_value", key: "c #1", eventName: "c", occurrence: 1, baselineEventId: "e3", runEventId: "f3", parameter: "q", before: "x", after: "y", volatile: false },
-      { kind: "added_event", key: "d #1", eventName: "d", occurrence: 1, baselineEventId: null, runEventId: "f4", parameter: null, before: null, after: "d", volatile: false },
+      { kind: "changed_value", key: "a #1", eventName: "a", occurrence: 1, baselineEventId: "e1", runEventId: "f1", parameter: "p", before: "1", after: "2", volatile: false, ...m13(1, 1) },
+      { kind: "missing_event", key: "b #1", eventName: "b", occurrence: 1, baselineEventId: "e2", runEventId: null, parameter: null, before: "b", after: null, volatile: false, ...m13(1, null) },
+      { kind: "changed_value", key: "c #1", eventName: "c", occurrence: 1, baselineEventId: "e3", runEventId: "f3", parameter: "q", before: "x", after: "y", volatile: false, ...m13(1, 1) },
+      { kind: "added_event", key: "d #1", eventName: "d", occurrence: 1, baselineEventId: null, runEventId: "f4", parameter: null, before: null, after: "d", volatile: false, ...m13(null, 1) },
     ],
+    aligned: [],
+    versions: { baseline: { version: null, versionCode: null }, run: { version: null, versionCode: null }, differ: false },
+    volatileParameters: { builtIn: [], app: [], ruleSetRevision: null },
   };
 
   test("filter by kind; none chosen shows everything", () => {

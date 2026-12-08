@@ -105,7 +105,7 @@ describe("rule set file: strict validation", () => {
     ["pattern with a fixed preset", rules({ eventNameConvention: { enabled: true, preset: "snake_case", pattern: "x" } }), "invalid_rules"],
     ["bad app identifier", { ...rules(), appIdentifier: "not a package" }, "invalid_rules"],
     ["not a rule file", { format: "nexus-mobile.session" }, "not_a_rule_set"],
-    ["a newer version", { ...rules(), formatVersion: 2 }, "unsupported_version"],
+    ["a newer version", { ...rules(), formatVersion: 3 }, "unsupported_version"],
     ["an array", [], "not_a_rule_set"],
   ])("refuses %s", (_label, data, code) => {
     const c = checkRuleSet(data);

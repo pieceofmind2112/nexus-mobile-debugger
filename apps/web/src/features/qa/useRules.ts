@@ -29,5 +29,10 @@ export function useRules(app: string | null): RulesLoad {
   return load.value;
 }
 
-/** A rule started from an event in the Inspector, waiting for the QA Rules page to put it in the editor. */
-export const draftRuleStore = createStore<{ app: string; rule: EventRule; fromEventId: string } | null>(null);
+/**
+ * A change waiting for the QA Rules page to put it in the editor (not saved):
+ * a rule started from an event in the Inspector, or a parameter to treat as
+ * volatile from a run comparison (Milestone 13).
+ */
+export type RulesDraft = { app: string; kind: "event_rule"; rule: EventRule; fromEventId: string } | { app: string; kind: "volatile"; parameter: string };
+export const draftRuleStore = createStore<RulesDraft | null>(null);

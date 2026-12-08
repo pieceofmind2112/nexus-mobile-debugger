@@ -13,7 +13,7 @@
 import { z } from "zod";
 import { QaSummarySchema } from "./export-format.ts";
 import { NormalizedEventSchema } from "./schemas.ts";
-import { RunComparisonSchema } from "./compare.ts";
+import { MatchModeSchema, RunComparisonSchema } from "./compare.ts";
 
 /** Session fields a saved event is listed with. */
 export const SavedEventSessionSchema = z.object({
@@ -79,9 +79,11 @@ export const UpdateSavedRunBodySchema = z
   .strict()
   .refine((b) => b.name !== undefined || b.baseline !== undefined, "send name, baseline or both");
 
-export const CompareQuerySchema = z.object({ against: z.string().min(1).max(128), volatile: z.enum(["ignore", "include"]).default("ignore") }).strict();
+export const CompareQuerySchema = z
+  .object({ against: z.string().min(1).max(128), volatile: z.enum(["ignore", "include"]).default("ignore"), match: MatchModeSchema.default("sequence") })
+  .strict();
 
-/** `GET /api/saved-runs/:id/compare?against=<runId>`. */
+/** `GET /api/saved-runs/:id/compare?against=<runId>&volatile=&match=`. */
 export const RunComparisonResponseSchema = z.object({ run: SavedRunSchema, baseline: SavedRunSchema, comparison: RunComparisonSchema });
 export type RunComparisonResponse = z.infer<typeof RunComparisonResponseSchema>;
 

@@ -15,8 +15,14 @@ import { z } from "zod";
 import { AppIdentifierSchema } from "../schemas.ts";
 
 export const RULES_FORMAT = "nexus-mobile.rules" as const;
-/** Bump on any incompatible change to the rule file. */
-export const RULES_FORMAT_VERSION = 1 as const;
+/**
+ * Bump on any incompatible change to the rule file. Version 2 (Milestone 13)
+ * adds the optional `comparison` section; version 1 files are still read and
+ * upgraded in memory (formatVersion 2, no `comparison`).
+ */
+export const RULES_FORMAT_VERSION = 2 as const;
+/** Versions this code reads. */
+export const READABLE_RULES_FORMAT_VERSIONS: readonly number[] = [1, 2];
 
 export const RULE_LIMITS = {
   eventRules: 500,
@@ -164,7 +170,30 @@ export const DuplicateRuleSchema = z
   .strict();
 export type DuplicateRule = z.infer<typeof DuplicateRuleSchema>;
 
-export const RuleSetSchema = z
+/**
+ * Run comparison settings (formatVersion 2, Milestone 13). QA checks ignore
+ * this section: it changes no finding.
+ */
+export const ComparisonSettingsSchema = z
+  .object({
+    /**
+     * Parameters whose value differs on every run of this app (a per-session
+     * id, a load time). Added to the built-in list (ga_session_id, ...):
+     * value and type changes are skipped unless included. Name or short name.
+     */
+    volatileParameters: z.array(name).max(100).optional(),
+  })
+  .strict()
+  .superRefine((r, ctx) => {
+    const seen = new Set<string>();
+    for (const [i, n] of (r.volatileParameters ?? []).entries()) {
+      if (seen.has(n)) ctx.addIssue({ code: "custom", path: ["volatileParameters", i], message: `${JSON.stringify(n)} is listed twice` });
+      seen.add(n);
+    }
+  });
+export type ComparisonSettings = z.infer<typeof ComparisonSettingsSchema>;
+
+const RuleSetV2Schema = z
   .object({
     format: z.literal(RULES_FORMAT),
     formatVersion: z.literal(RULES_FORMAT_VERSION),
@@ -172,6 +201,7 @@ export const RuleSetSchema = z
     eventNameConvention: EventNameConventionSchema,
     duplicates: DuplicateRuleSchema,
     events: z.array(EventRuleSchema).max(RULE_LIMITS.eventRules),
+    comparison: ComparisonSettingsSchema.optional(),
   })
   .strict()
   .superRefine((r, ctx) => {
@@ -181,7 +211,24 @@ export const RuleSetSchema = z
       seen.add(e.eventName);
     }
   });
-export type RuleSet = z.infer<typeof RuleSetSchema>;
+
+/**
+ * A version 1 rule set (no `comparison` section) read as version 2. Anything
+ * else is left as it is for the schema to judge.
+ */
+export function upgradeRuleSet(data: unknown): unknown {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return data;
+  const head = data as Record<string, unknown>;
+  if (head.format !== RULES_FORMAT || head.formatVersion !== 1 || "comparison" in head) return data;
+  return { ...head, formatVersion: RULES_FORMAT_VERSION };
+}
+
+/** A rule set of formatVersion 2, or 1 (upgraded on parse). */
+export const RuleSetSchema = z.preprocess(upgradeRuleSet, RuleSetV2Schema);
+export type RuleSet = z.infer<typeof RuleSetV2Schema>;
+
+/** The app's own volatile parameters for run comparison. */
+export const comparisonVolatile = (rs: RuleSet): string[] => rs.comparison?.volatileParameters ?? [];
 
 /** The rules an app has before anyone edits them: only the duplicate heuristic. */
 export function defaultRuleSet(appIdentifier: string): RuleSet {
@@ -202,9 +249,14 @@ export function checkRuleSet(data: unknown): RuleSetCheck {
   if (typeof data !== "object" || data === null || Array.isArray(data)) return { ok: false, code: "not_a_rule_set", issues: ["the file is not a JSON object"] };
   const head = data as Record<string, unknown>;
   if (head.format !== RULES_FORMAT) return { ok: false, code: "not_a_rule_set", issues: [`format is ${JSON.stringify(head.format)}, expected "${RULES_FORMAT}"`] };
-  if (head.formatVersion !== RULES_FORMAT_VERSION) {
-    return { ok: false, code: "unsupported_version", issues: [`formatVersion ${JSON.stringify(head.formatVersion)} is not supported (this version reads ${RULES_FORMAT_VERSION})`] };
+  if (typeof head.formatVersion !== "number" || !READABLE_RULES_FORMAT_VERSIONS.includes(head.formatVersion)) {
+    return {
+      ok: false,
+      code: "unsupported_version",
+      issues: [`formatVersion ${JSON.stringify(head.formatVersion)} is not supported (this version reads ${READABLE_RULES_FORMAT_VERSIONS.join(" and ")})`],
+    };
   }
+  if (head.formatVersion === 1 && "comparison" in head) return { ok: false, code: "invalid_rules", issues: ["comparison: needs formatVersion 2"] };
   const r = RuleSetSchema.safeParse(data);
   if (!r.success) return { ok: false, code: "invalid_rules", issues: r.error.issues.slice(0, 30).map((i) => `${i.path.join(".") || "(file)"}: ${i.message}`) };
   return { ok: true, value: r.data };
