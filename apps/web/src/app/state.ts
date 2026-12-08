@@ -75,6 +75,17 @@ export interface AppState {
   dismissedRestart: string | null;
   /** Changes whenever sessions are deleted (any trigger); session lists re-read when it does. */
   sessionsChangedAt: string | null;
+  /**
+   * Milestone 12: the ids of saved (bookmarked) events and how many saved runs
+   * there are, as last read from the agent. Null until read. Re-read when the
+   * page connects, when sessions are deleted, and after each save or unsave.
+   */
+  saved: SavedState | null;
+}
+
+export interface SavedState {
+  eventIds: ReadonlySet<string>;
+  runs: number;
 }
 
 export interface AgentRestartNotice {
@@ -109,6 +120,7 @@ export function initialState(prefs: { packageName?: string; deviceId?: string | 
     tokenRenewed: false,
     dismissedRestart: null,
     sessionsChangedAt: null,
+    saved: null,
   };
 }
 

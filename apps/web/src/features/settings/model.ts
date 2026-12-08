@@ -61,13 +61,22 @@ export function formatBytes(n: number | null): string {
 export function previewSummary(p: RetentionPreview): string {
   const { settings: s, totals: t } = p;
   if (s.maxAgeDays === null && s.maxSessions === null && s.maxDataMiB === null) return "No limit is set: retention deletes nothing.";
+  const active = p.skippedActive.length;
+  const saved = p.skippedSaved?.length ?? 0;
   if (p.candidates.length === 0) {
-    return `Nothing to delete now: all ${t.sessions} session${t.sessions === 1 ? "" : "s"} are within the limits${p.skippedActive.length ? ` (${p.skippedActive.length} capturing session${p.skippedActive.length === 1 ? " is" : "s are"} kept regardless)` : ""}.`;
+    const kept = [
+      active ? `${active} capturing session${active === 1 ? " matches a limit and is" : "s match a limit and are"} kept regardless` : "",
+      saved ? `${saved} saved session${saved === 1 ? " matches a limit and is" : "s match a limit and are"} kept regardless` : "",
+    ].filter(Boolean);
+    // Sessions kept regardless are over a limit: do not call them "within the limits".
+    if (kept.length > 0) return `Nothing to delete now: ${kept.join("; ")}, and the others are within the limits.`;
+    return `Nothing to delete now: all ${t.sessions} session${t.sessions === 1 ? "" : "s"} are within the limits.`;
   }
   return (
     `A run now deletes ${p.candidates.length} of ${t.sessions} sessions (${t.deleteEvents} events, ${t.deleteRawLines} raw lines, ${formatBytes(t.deleteDataBytes)} of capture data) ` +
     `and keeps ${t.keptSessions}.` +
-    (p.skippedActive.length ? ` ${p.skippedActive.length} capturing session${p.skippedActive.length === 1 ? " matches" : "s match"} a limit and ${p.skippedActive.length === 1 ? "is" : "are"} kept.` : "")
+    (active ? ` ${active} capturing session${active === 1 ? " matches" : "s match"} a limit and ${active === 1 ? "is" : "are"} kept.` : "") +
+    (saved ? ` ${saved} session${saved === 1 ? " that matches" : "s that match"} a limit ${saved === 1 ? "is" : "are"} kept because ${saved === 1 ? "it holds" : "they hold"} a saved run or saved events.` : "")
   );
 }
 

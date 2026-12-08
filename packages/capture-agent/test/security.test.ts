@@ -75,7 +75,7 @@ describe("§3 audit: request checks", () => {
   });
 
   test("Origin: foreign and opaque origins are refused on every state-changing route, with a valid token", async () => {
-    const changing = (ROUTES.get(app) ?? []).filter((r) => ["POST", "PUT", "DELETE"].includes(r.method) && r.url.startsWith("/api"));
+    const changing = (ROUTES.get(app) ?? []).filter((r) => ["POST", "PUT", "PATCH", "DELETE"].includes(r.method) && r.url.startsWith("/api"));
     expect(changing.length).toBeGreaterThanOrEqual(12);
     for (const r of changing) {
       for (const origin of ["https://evil.example", "null", "http://127.0.0.1:5173", "http://localhost:4174"]) {

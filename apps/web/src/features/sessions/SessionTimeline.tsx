@@ -22,6 +22,7 @@ import { useRules, type RulesLoad } from "../qa/useRules.ts";
 import { loadLayoutFlag, saveLayoutFlag } from "../../lib/layout-prefs.ts";
 import { diagnosticsCount, summaryParts } from "./summary.ts";
 import { buildTimeline, defaultTimelineFilter, durationText, eventsOf, filterTimeline, loadAllEvents, matchingParams, withPauses, type TimelineFilter, type TimelineItem } from "./timeline.ts";
+import { RunBadge, SavedMark, SaveRunButton } from "../saved/SavedViews.tsx";
 
 interface Data {
   session: SessionDetail;
@@ -319,6 +320,7 @@ function TimelineMain(props: {
             <a href={href.sessions()} className="text-[13px] font-medium text-accent-ink hover:underline">
               ← All sessions
             </a>
+            <SaveRunButton session={s} active={active} size="md" />
             <Button size="md" icon="download" onClick={exportCsv} disabled={visibleEvents.length === 0} title="One row per event parameter; the events listed now">
               Export CSV ({visibleEvents.length})…
             </Button>
@@ -385,6 +387,12 @@ function SessionHeader(props: { session: SessionDetail; active: boolean; onReloa
       {s.imported_at && (
         <Badge tone="info" title={`Imported ${s.imported_at}`}>
           imported
+        </Badge>
+      )}
+      <RunBadge run={s.saved_run} />
+      {(s.saved_event_count ?? 0) > 0 && (
+        <Badge tone="neutral" title="Events in this session that are saved">
+          <Icon name="bookmark" size={11} /> {s.saved_event_count} saved
         </Badge>
       )}
       {active && (
@@ -488,6 +496,7 @@ function Row(props: { item: TimelineItem; expanded: boolean; onToggle: () => voi
             {deviceTime(e)}
           </span>
           <span className="min-w-0 flex-1 truncate font-mono text-ink">{e.eventName}</span>
+          <SavedMark eventId={e.id} />
           <span className="text-[11px] text-muted tabular-nums">{e.parameters.length} params</span>
           {e.warnings.length > 0 && (
             <Badge tone="warn" title={e.warnings.join("\n")}>

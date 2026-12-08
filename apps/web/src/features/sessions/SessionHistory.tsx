@@ -1,6 +1,6 @@
 /** Local capture session history: list, open, export, delete, import ("reopen locally"). */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ImportResult, SessionList, SessionSummary } from "@nexus-mobile/event-engine/protocol";
+import type { ImportResult, SavedInSession, SessionList, SessionSummary } from "@nexus-mobile/event-engine/protocol";
 import { PageIntro } from "../../app/App.tsx";
 import { useActions, useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
@@ -9,6 +9,9 @@ import { ApiError } from "../../lib/api.ts";
 import { ExportDialog } from "../export/ExportDialog.tsx";
 import { captureListKey, formatLocal, isSessionActive, precheckImport, pruneSelected, selectionTotals, statusTone, toggleAllOnPage, toggleSelected } from "./history.ts";
 import { durationText } from "./timeline.ts";
+import { Icon } from "../../components/icons.tsx";
+import { savedFromError, savedInSummary, savedText } from "../saved/model.ts";
+import { RunBadge, SaveRunButton } from "../saved/SavedViews.tsx";
 
 const PAGE = 50;
 
@@ -27,11 +30,12 @@ export function SessionHistory() {
   const captureKey = captureListKey(capture);
   const sessionsChangedAt = useApp((s) => s.sessionsChangedAt);
   const [picked, setSelected] = useState<Set<string>>(new Set());
-  const [confirmBulk, setConfirmBulk] = useState(false);
+  /** Open bulk confirmation, with what is saved in the selection (deleted with it once confirmed). */
+  const [confirmBulk, setConfirmBulk] = useState<SavedInSession[] | null>(null);
   const [offset, setOffset] = useState(0);
   const [list, setList] = useState<SessionList | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<SessionSummary | null>(null);
+  const [confirm, setConfirm] = useState<{ session: SessionSummary; saved: SavedInSession[] } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<{ kind: "session"; sessionId: string } | null>(null);
   const [imp, setImp] = useState<ImportState>(null);
@@ -56,14 +60,22 @@ export function SessionHistory() {
     };
   }, [api, offset, nonce, captureKey, sessionsChangedAt]);
 
-  const doBulkDelete = async () => {
-    setConfirmBulk(false);
+  const doBulkDelete = async (saved: SavedInSession[]) => {
+    setConfirmBulk(null);
     try {
-      await api.deleteSessions([...selected]);
+      await api.deleteSessions([...selected], saved.length > 0);
       setSelected(new Set());
       setDeleteError(null);
+      if (saved.length > 0) void actions.loadSaved();
       load();
     } catch (e) {
+      // Something in the selection was saved after the confirmation opened: ask again, naming it.
+      const nowSaved = e instanceof ApiError ? savedFromError(e.code, e.details) : null;
+      if (nowSaved) {
+        setConfirmBulk(nowSaved);
+        load();
+        return;
+      }
       const active = e instanceof ApiError ? (e.details as { activeSessionIds?: string[] } | undefined)?.activeSessionIds : undefined;
       setDeleteError(active?.length ? `Nothing was deleted: ${active.length} of the selected sessions ${active.length === 1 ? "is" : "are"} capturing. Stop the capture first.` : e instanceof Error ? e.message : String(e));
       load();
@@ -96,10 +108,12 @@ export function SessionHistory() {
     await sendImport(check.text, false, file.name);
   };
 
-  const doDelete = async (s: SessionSummary) => {
-    const r = await actions.deleteSession(s.id);
+  const doDelete = async (s: SessionSummary, saved: SavedInSession[]) => {
+    const r = await actions.deleteSession(s.id, saved.length > 0);
     setConfirm(null);
-    if (!r.ok) setDeleteError(r.code === "session_active" ? "Stop the capture before deleting its session." : r.message);
+    const nowSaved = r.ok ? null : savedFromError(r.code, r.details);
+    if (nowSaved) setConfirm({ session: s, saved: nowSaved });
+    else if (!r.ok) setDeleteError(r.code === "session_active" ? "Stop the capture before deleting its session." : r.message);
     else {
       setDeleteError(null);
       load();
@@ -131,7 +145,7 @@ export function SessionHistory() {
               }}
             />
             {selected.size > 0 && (
-              <Button size="md" kind="danger" icon="trash" onClick={() => setConfirmBulk(true)} title="Delete every selected session from local storage">
+              <Button size="md" kind="danger" icon="trash" onClick={() => setConfirmBulk(sessions.filter((x) => selected.has(x.id)).flatMap((x) => savedInSummary(x) ?? []))} title="Delete every selected session from local storage">
                 Delete selected ({selected.size})…
               </Button>
             )}
@@ -237,6 +251,12 @@ export function SessionHistory() {
                             imported
                           </Badge>
                         )}
+                        <RunBadge run={s.saved_run} />
+                        {(s.saved_event_count ?? 0) > 0 && (
+                          <Badge tone="neutral" title="Events in this session that are saved">
+                            <Icon name="bookmark" size={11} /> {s.saved_event_count} saved
+                          </Badge>
+                        )}
                       </div>
                     </td>
                     <td className="py-2 pr-3 text-right tabular-nums">{s.event_count}</td>
@@ -248,8 +268,9 @@ export function SessionHistory() {
                         <a href={href.session(s.id)} className="inline-flex h-7 items-center rounded-[7px] border border-line-strong bg-control px-2.5 text-[12px] font-medium text-ink hover:bg-hover">
                           Open
                         </a>
+                        {!active && <SaveRunButton session={s} active={active} onSaved={load} />}
                         <Button onClick={() => setExporting({ kind: "session", sessionId: s.id })}>Export…</Button>
-                        <Button kind="ghost" disabled={active} onClick={() => setConfirm(s)} title={active ? "Stop the capture before deleting its session" : "Delete from local storage"}>
+                        <Button kind="ghost" disabled={active} onClick={() => setConfirm({ session: s, saved: [savedInSummary(s)].flatMap((x) => x ?? []) })} title={active ? "Stop the capture before deleting its session" : "Delete from local storage"}>
                           Delete
                         </Button>
                       </div>
@@ -273,14 +294,28 @@ export function SessionHistory() {
         )}
       </Card>
 
-      {confirm && <ConfirmDelete session={confirm} onCancel={() => setConfirm(null)} onConfirm={() => void doDelete(confirm)} />}
-      {confirmBulk && <ConfirmBulkDelete totals={selectionTotals(selected, sessions)} onCancel={() => setConfirmBulk(false)} onConfirm={() => void doBulkDelete()} />}
+      {confirm && <ConfirmDelete session={confirm.session} saved={confirm.saved} onCancel={() => setConfirm(null)} onConfirm={() => void doDelete(confirm.session, confirm.saved)} />}
+      {confirmBulk && (
+        <ConfirmBulkDelete totals={selectionTotals(selected, sessions)} saved={confirmBulk} onCancel={() => setConfirmBulk(null)} onConfirm={() => void doBulkDelete(confirmBulk)} />
+      )}
       {exporting && <ExportDialog source={exporting} onClose={closeExport} />}
     </>
   );
 }
 
-function ConfirmDelete({ session: s, onCancel, onConfirm }: { session: SessionSummary; onCancel: () => void; onConfirm: () => void }) {
+/** Names what is saved in the sessions about to be deleted (nothing when none is). */
+function SavedWarning({ saved }: { saved: readonly SavedInSession[] }) {
+  const text = savedText(saved);
+  if (!text) return null;
+  return (
+    <p className="mt-2 flex items-start gap-1.5 text-[12.5px] font-medium text-warn">
+      <Icon name="bookmark" size={14} className="mt-px flex-none" />
+      <span>{text} Retention never deletes saved items; this delete does.</span>
+    </p>
+  );
+}
+
+function ConfirmDelete({ session: s, saved, onCancel, onConfirm }: { session: SessionSummary; saved: readonly SavedInSession[]; onCancel: () => void; onConfirm: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a122b88] p-6 backdrop-blur-[3px]" onClick={onCancel}>
       <div role="alertdialog" aria-modal="true" aria-label="Delete session" onClick={(e) => e.stopPropagation()} className="w-[480px] max-w-full rounded-[14px] border border-line bg-surface p-5 shadow-pop">
@@ -292,6 +327,7 @@ function ConfirmDelete({ session: s, onCancel, onConfirm }: { session: SessionSu
           This removes its {s.event_count} events, {s.rejected_count} rejected events, {s.diagnostic_count} diagnostics and {s.raw_count} raw log lines from local storage. It cannot be
           undone. Export it first to keep a copy.
         </p>
+        <SavedWarning saved={saved} />
         <div className="mt-4 flex justify-end gap-2">
           <Button onClick={onCancel} autoFocus>
             Cancel
@@ -305,7 +341,17 @@ function ConfirmDelete({ session: s, onCancel, onConfirm }: { session: SessionSu
   );
 }
 
-function ConfirmBulkDelete({ totals: t, onCancel, onConfirm }: { totals: ReturnType<typeof selectionTotals>; onCancel: () => void; onConfirm: () => void }) {
+function ConfirmBulkDelete({
+  totals: t,
+  saved,
+  onCancel,
+  onConfirm,
+}: {
+  totals: ReturnType<typeof selectionTotals>;
+  saved: readonly SavedInSession[];
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a122b88] p-6 backdrop-blur-[3px]" onClick={onCancel}>
       <div role="alertdialog" aria-modal="true" aria-label="Delete selected sessions" onClick={(e) => e.stopPropagation()} className="w-[480px] max-w-full rounded-[14px] border border-line bg-surface p-5 shadow-pop">
@@ -316,6 +362,7 @@ function ConfirmBulkDelete({ totals: t, onCancel, onConfirm }: { totals: ReturnT
           This removes {t.events} events, {t.rejected} rejected events, {t.diagnostics} diagnostics and {t.rawLines} raw log lines from local storage, all at once: if any of them
           started capturing meanwhile, nothing is deleted. It cannot be undone. Export first to keep a copy.
         </p>
+        <SavedWarning saved={saved} />
         <div className="mt-4 flex justify-end gap-2">
           <Button onClick={onCancel} autoFocus>
             Cancel

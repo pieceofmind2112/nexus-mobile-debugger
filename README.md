@@ -2,7 +2,7 @@
 
 Nexus Mobile is a local-first debugger for Google Analytics for Firebase events from physical Android and iOS devices.
 
-**Status:** Milestone 11 (polish found in Milestone 10: the Live page keeps at most 5,000 events in memory, dropping the oldest from the page only; the Inspector's Table view keeps the *Raw value* column at least 16 characters wide at every supported width; the Session Timeline shows a one-line session summary and a bounded diagnostics list, so the event list keeps its room at short window heights) is implemented and tested, and was checked on the Galaxy S21 and the iPhone 16 Pro ([docs/roadmap.md](docs/roadmap.md)); see *Using it*, *Event Inspector* and *Sessions and the Session Timeline*. Milestone 10 (Milestone 7 follow-ups: the Live debugger search matches parameters, values and findings with the same matcher as the Session Timeline; a saved dark theme applies before the first paint, through one inline script allowed by its hash in the CSP; the iOS pause was tested on the iPhone with the app in use and stores nothing logged while paused, so no time guard was added) is implemented and tested; see *Using it*, *Theme and design*, *Pause and resume* and *Security model*. Milestone 9 (the Milestone 8 compatibility shims are removed: only the `nexus-mobile` names are read; database migration 8 rewrites rule sets that Milestone 7 saved under the old format id; an install still on Milestone 7 or older upgrades through Milestone 8 first) is implemented and tested; see *Upgrading from Milestone 7 or earlier*. Milestone 8 (the identifiers that still used the old name are renamed: the `nexus-mobile` command, `NEXUS_MOBILE_*` variables, `~/.nexus-mobile`, the `local.nexus-mobile.agent` login item, the `nexus-mobile.*` file formats and WebSocket subprotocols, the `@nexus-mobile/*` packages) is complete. Milestone 7 (the redesign: a new Live debugger page with a device hero card, the Needs attention panel and a JSON/Table code view; a Change device drawer; light and dark themes; the bundled Inter font; and **pause capture**) is implemented and tested; see *Using it*, *Theme and design* and *Pause and resume*. Milestone 6 (hardening and packaging: the `bin/nexus-mobile` launcher with a preflight check and an optional login item, retention and bulk deletion, recovery after a crash or kill, structured application logs, redaction choices for JSON and CSV exports, a security audit) is implemented and tested; see *Install and run (macOS)*, *Data, retention and deletion*, *Restart and recovery*, *Application logs* and *Security model*. Milestone 5 (iOS capture over USB: device discovery, stream-only capture and opt-in relaunch in Firebase debug mode, attribution by pid, the same storage, UI, export and QA rules as Android) is complete and verified on a real iPhone 16 Pro. Milestone 4 (QA rules: per-app rule sets, findings in the Live stream, Inspector and Session Timeline, findings in session exports) is complete and verified on a real Galaxy S21. Milestone 3 (Event Inspector, session history, Session Timeline, export and import), Milestone 2 (browser UI: Device Manager and Live Event Stream) and Milestone 1 (Android capture agent) are complete. Milestone 0 findings, including the iOS answers: [docs/technical-spike.md](docs/technical-spike.md).
+**Status:** Milestone 12 (saved events and saved runs: bookmark any stored event; save a finished session as a named run with its QA findings frozen; choose one baseline run per app and compare another run with it, event by event and parameter by parameter; retention never deletes a saved item, and a manual delete says what saved items go with it; database migration 9) is implemented and tested in the browser; device checks are still to do. See *Saved events and saved runs*. Milestone 11 (polish found in Milestone 10: the Live page keeps at most 5,000 events in memory, dropping the oldest from the page only; the Inspector's Table view keeps the *Raw value* column at least 16 characters wide at every supported width; the Session Timeline shows a one-line session summary and a bounded diagnostics list, so the event list keeps its room at short window heights) is implemented and tested, and was checked on the Galaxy S21 and the iPhone 16 Pro ([docs/roadmap.md](docs/roadmap.md)); see *Using it*, *Event Inspector* and *Sessions and the Session Timeline*. Milestone 10 (Milestone 7 follow-ups: the Live debugger search matches parameters, values and findings with the same matcher as the Session Timeline; a saved dark theme applies before the first paint, through one inline script allowed by its hash in the CSP; the iOS pause was tested on the iPhone with the app in use and stores nothing logged while paused, so no time guard was added) is implemented and tested; see *Using it*, *Theme and design*, *Pause and resume* and *Security model*. Milestone 9 (the Milestone 8 compatibility shims are removed: only the `nexus-mobile` names are read; database migration 8 rewrites rule sets that Milestone 7 saved under the old format id; an install still on Milestone 7 or older upgrades through Milestone 8 first) is implemented and tested; see *Upgrading from Milestone 7 or earlier*. Milestone 8 (the identifiers that still used the old name are renamed: the `nexus-mobile` command, `NEXUS_MOBILE_*` variables, `~/.nexus-mobile`, the `local.nexus-mobile.agent` login item, the `nexus-mobile.*` file formats and WebSocket subprotocols, the `@nexus-mobile/*` packages) is complete. Milestone 7 (the redesign: a new Live debugger page with a device hero card, the Needs attention panel and a JSON/Table code view; a Change device drawer; light and dark themes; the bundled Inter font; and **pause capture**) is implemented and tested; see *Using it*, *Theme and design* and *Pause and resume*. Milestone 6 (hardening and packaging: the `bin/nexus-mobile` launcher with a preflight check and an optional login item, retention and bulk deletion, recovery after a crash or kill, structured application logs, redaction choices for JSON and CSV exports, a security audit) is implemented and tested; see *Install and run (macOS)*, *Data, retention and deletion*, *Restart and recovery*, *Application logs* and *Security model*. Milestone 5 (iOS capture over USB: device discovery, stream-only capture and opt-in relaunch in Firebase debug mode, attribution by pid, the same storage, UI, export and QA rules as Android) is complete and verified on a real iPhone 16 Pro. Milestone 4 (QA rules: per-app rule sets, findings in the Live stream, Inspector and Session Timeline, findings in session exports) is complete and verified on a real Galaxy S21. Milestone 3 (Event Inspector, session history, Session Timeline, export and import), Milestone 2 (browser UI: Device Manager and Live Event Stream) and Milestone 1 (Android capture agent) are complete. Milestone 0 findings, including the iOS answers: [docs/technical-spike.md](docs/technical-spike.md).
 
 Deferred work: [docs/roadmap.md](docs/roadmap.md).
 
@@ -222,6 +222,22 @@ Shown beside the Live list and the Session Timeline, and on its own page (`#/eve
   * **Export CSV** exports the events currently shown; **Export session** saves the whole session as JSON;
   * a QA line (rule revision, counts, **Edit rules →**), a QA filter (with findings, rule failures, possible duplicates, not checkable), badges on rows with findings, and the findings listed under an expanded row. Search also matches finding messages and rule names.
 * A *session* here is one local capture. The tool does not work out or show a GA4 `session_id`; `ga_session_id` appears only as the parameter the SDK logged.
+
+### Saved events and saved runs
+
+Milestone 12. Both are stored by the agent in its database (migration 9), not in the browser.
+
+* **Save an event:** **Save event** in the Inspector (Live, Session Timeline, event page) bookmarks the stored event. Saved events carry a bookmark mark in the Live stream and the Timeline. **Saved events** (`#/saved`) lists them, newest saved first, 50 per page, with the Inspector beside the list and a link to each event's session. **Remove** (or the Inspector's **Saved** toggle) takes the bookmark off; the event stays in its session. A saved event belongs to its session: deleting the session deletes it.
+* **Save a run:** **Save run…** on a finished session (Sessions list, the Session Timeline, the Live page once the capture has stopped) names the session and keeps it as a run. It is disabled while the session captures. Nothing is copied: the run is the stored session. Its QA findings are computed with the app's current rules when you save it and frozen, so a comparison does not change when the rules change later. A session can be one run. Saved sessions show a *saved run* (or *baseline run*) badge and a count of saved events.
+* **Saved runs** (`#/runs`) groups runs by app. Per run: **Open** (the Session Timeline), **Use as baseline** (one per app; choosing another replaces it), **Compare with baseline**, **Rename**, **Remove run** (the session stays).
+* **Compare** (`#/runs/<run>/compare/<baseline>`), both runs of the same app:
+  * events are matched by name and occurrence, in device-time order: the 1st `screen_view` of the run with the 1st of the baseline, the 2nd with the 2nd, and so on. An event with no partner is a *missing event* (only in the baseline) or an *added event* (only in the run);
+  * matched events are compared parameter by parameter, by name: *missing parameter*, *added parameter*, *changed value* (the logged text differs: `1` and `1.0` are different, nothing is converted) and *changed type* (the stored type differs);
+  * QA findings are compared per matched event from each run's frozen findings: *finding added* and *finding resolved*;
+  * **volatile parameters** differ on every run: `ga_session_id` (`_sid`), `ga_session_number` (`_sno`), `engagement_time_msec` (`_et`), `ga_screen_id` (`_si`), `ga_previous_id` (`_pi`). Their value and type changes are skipped and counted unless you tick **Include volatile parameters**; a volatile parameter that is added or missing is always shown;
+  * differences are listed in run order (time since each run's first event) and can be filtered by kind; each row links to the event in both timelines.
+* **Deleting:** retention never deletes a session that holds a saved run or saved events (see *Data, retention and deletion*). Deleting such a session by hand asks first and names what goes with it (*This also removes the saved run “…” and 2 saved events*). **Delete all local data** removes saved events and runs with everything else.
+* The application log records only that something was saved or changed (`saved.event_changed`, `saved.run_changed`): never an event, a value or a run's name.
 
 ### QA rules
 
@@ -478,15 +494,24 @@ idevicesyslog -u <udid> --no-colors -m FirebaseAnalytics -x
 | GET | `/api/sessions/:id` | one session with counts and `pauses` |
 | GET | `/api/sessions/:id/events` | `?order=asc\|desc&limit=&offset=&name=`; returns `total` |
 | GET | `/api/sessions/:id/rejected-events`, `/diagnostics`, `/raw-records` | |
-| GET | `/api/events/:id` | normalized event + raw evidence |
+| GET | `/api/events/:id` | normalized event + raw evidence; `savedAt` (null if the event is not saved) |
 | GET | `/api/sessions/:id/export` | session JSON (`nexus-mobile.session`, format 2 with `qa`; format 3 for iOS sessions), as an attachment |
 | POST | `/api/sessions/import` | body: a session export file (≤ 64 MiB, format 1, 2 or 3); `?as=copy` for new ids; 201 with the new session, counts and `qaInFile`; 400 with `issues` if invalid; 409 `session_exists` / `id_conflict`; 413 `too_large` |
-| DELETE | `/api/sessions/:id` | 204; 409 `session_active` while the capture runs; 404 if it does not exist |
-| POST | `/api/sessions/delete` | `{ ids: [...] }` (1–1000): all or nothing; `{ deleted, ids }`; 409 `session_active` with `details.activeSessionIds`; 404 `not_found` with `details.missingSessionIds` |
+| DELETE | `/api/sessions/:id` | `?includeSaved=true` to also delete its saved run and saved events; 204; 409 `session_active` while the capture runs; 409 `session_saved` with `details.saved` (`[{ sessionId, runName, savedEvents }]`) if it holds saved items and `includeSaved` is not set; 404 if it does not exist |
+| POST | `/api/sessions/delete` | `{ ids: [...], includeSaved? }` (1–1000): all or nothing; `{ deleted, ids }`; 409 `session_active` with `details.activeSessionIds`; 409 `session_saved` with `details.saved`; 404 `not_found` with `details.missingSessionIds` |
+| GET | `/api/saved-events` | `?limit=1–500 (default 50)&offset=`; `{ savedEvents: [{ event, session, savedAt }], total, limit, offset }`, newest saved first |
+| GET | `/api/saved-events/ids` | `{ ids }`: every saved event id (the UI marks rows with it) |
+| PUT | `/api/saved-events/:eventId` | save; idempotent (saving again keeps the first `savedAt`); `{ eventId, savedAt }`; 404 if there is no such event |
+| DELETE | `/api/saved-events/:eventId` | 204; 404 if it is not saved |
+| GET | `/api/saved-runs` | `{ runs }`: each run (`id`, `name`, `savedAt`, `isBaseline`, `appIdentifier`, `sessionId`, `qa` summary of its frozen findings) with its `session` as the session list shows it |
+| POST | `/api/saved-runs` | `{ sessionId, name }` (name 1–120 characters, trimmed); 201 `{ run }`; 404 no such session; 409 `session_active` (still capturing) / `already_saved` with `details.runId` |
+| PATCH | `/api/saved-runs/:id` | `{ name?, baseline? }` (at least one); `{ run }`. `baseline: true` makes it the app's only baseline |
+| DELETE | `/api/saved-runs/:id` | 204; the session stays; 404 if there is no such run |
+| GET | `/api/saved-runs/:id/compare` | `?against=<run id>&volatile=ignore\|include` (default `ignore`); `{ run, baseline, comparison }` with `counts`, `differences`, `matchedEvents`, `volatileSkipped`; 400 `different_apps`; 404 if either run does not exist |
 | POST | `/api/data/delete-all` | `{ confirm: "delete all local data", includeRuleSets?, includeLogs? }`: every session, device, retention run and pre-migration backup, then `VACUUM`; `{ deletedSessions, deletedRuleSets, deletedLogFiles, deletedBackups, databaseFileBytes }`; 409 `captures_running` |
 | GET | `/api/settings/retention` | `{ settings, updatedAt, lastRun, intervalMs }` |
 | PUT | `/api/settings/retention` | `{ enabled, maxAgeDays, maxSessions, maxDataMiB }` (each limit a whole number or `null`); returns the stored state |
-| POST | `/api/retention/preview` | `{ settings? }` (default: the saved ones): `{ candidates, skippedActive, totals, databaseFileBytes, ... }`. Deletes nothing |
+| POST | `/api/retention/preview` | `{ settings? }` (default: the saved ones): `{ candidates, skippedActive, skippedSaved, totals, databaseFileBytes, ... }`. Deletes nothing |
 | POST | `/api/retention/run` | `{ expectedIds }`: the candidate ids from the preview you reviewed; `{ run }`; 409 `retention_preview_changed` with `details.preview` if the run would delete anything else |
 | GET | `/api/agent` | version, pid, start time, data dir, database, log and token paths, schema version, `recoveredSessions` |
 | GET | `/api/sessions/:id/findings` | `?eventId=` (optional); every QA result (passes included) for the session's stored events with the app's current rules, plus `summary`, `ruleSetStored` and `ruleSetRevision` |
@@ -540,7 +565,7 @@ adb shell setprop debug.firebase.analytics.app .none.   # disable
 Everything stays in the data directory (`~/.nexus-mobile`, or `NEXUS_MOBILE_DATA_DIR`), which is private to your user: the directory is 0700 and every file in it 0600. Looser permissions left by an older version are tightened at start, and each change is logged (`data.permissions_fixed`).
 
 ```text
-agent.sqlite (+ -wal, -shm)   sessions, events, raw lines, rule sets, settings, retention runs, collector pids
+agent.sqlite (+ -wal, -shm)   sessions, events, raw lines, rule sets, settings, retention runs, collector pids, saved events and runs
 agent-token                   this launch's API token (removed on a clean stop)
 agent.lock                    { pid, port, startedAt } of the running agent
 logs/agent.log[.1-.5]         application log (see Application logs)
@@ -550,9 +575,9 @@ backups/agent-v<N>-<time>.sqlite   copy made before a schema upgrade (the last 3
 
 **Deleting.** A session that is capturing is never deleted, by any path. The database runs with SQLite `secure_delete` on, so deleted rows are overwritten in the file, and every delete checkpoints the WAL.
 
-* One session: **Delete** on the Sessions page or the Timeline.
+* One session: **Delete** on the Sessions page. If it holds a saved run or saved events, the confirmation names them and they are deleted with it.
 * Several: tick them on the Sessions page (see *Sessions*).
-* **Data & settings → Delete all local data:** type `delete all local data` to confirm. It deletes every session (events, raw lines, rejected events, diagnostics), the device list, the retention history and the pre-migration backups, then runs `VACUUM`, so no deleted raw line is left in the file. Rule sets and log files go only if you tick them. Retention settings are kept. Refused while any capture runs. Files you exported are not touched.
+* **Data & settings → Delete all local data:** type `delete all local data` to confirm. It deletes every session (events, raw lines, rejected events, diagnostics), every saved event and saved run, the device list, the retention history and the pre-migration backups, then runs `VACUUM`, so no deleted raw line is left in the file. Rule sets and log files go only if you tick them. Retention settings are kept. Refused while any capture runs. Files you exported are not touched.
 
 **Retention** (Data & settings → Retention) is **off by default**. Every limit is optional:
 
@@ -560,11 +585,11 @@ backups/agent-v<N>-<time>.sqlite   copy made before a schema upgrade (the last 3
 * **Count:** keep the newest N sessions.
 * **Stored capture data:** keep the newest sessions while their total is within N MiB. The total counts raw log text, normalized event JSON and diagnostics, not SQLite overhead, so the database file is larger. The file shrinks only after delete-all, which runs `VACUUM`.
 
-A session is deleted if any limit selects it. Sessions are ranked newest first, and capturing sessions are always kept. They still count towards the limits, and the preview lists them as *kept: capturing*.
+A session is deleted if any limit selects it. Sessions are ranked newest first, and capturing sessions are always kept. So are **saved** sessions: a session that is a saved run or holds saved events (Milestone 12). Both still count towards the limits, and the preview lists them as *kept: capturing* or *kept: saved*. To let one go, remove its run and bookmarks, or delete it by hand.
 
 * **Preview before every run.** The page previews whatever you type before you save. **Run now…** shows the preview of the saved settings, and runs only after you confirm it. The run sends the ids you saw, and if anything else would be deleted (a capture started or ended, or a session was imported), it is refused with the new preview (409 `retention_preview_changed`).
 * **Automatic runs** (when *Run automatically* is on and at least one limit is set) happen at agent start and every hour.
-* Every run, manual or automatic, is stored with its settings and counts (the page shows the last one) and logged as `retention.run` with `trigger`, `deletedSessions`, `deletedEvents`, `deletedRawLines`, `skippedActive`, `bytesFreed`.
+* Every run, manual or automatic, is stored with its settings and counts (the page shows the last one) and logged as `retention.run` with `trigger`, `deletedSessions`, `deletedEvents`, `deletedRawLines`, `skippedActive`, `skippedSaved`, `bytesFreed`.
 
 Retention settings are stored in the database (`settings` table, migration 5).
 
@@ -598,6 +623,7 @@ On a clean stop (Ctrl-C, `nexus-mobile stop`, SIGTERM, logout with the login ite
   * recovery: `recovery.session_closed`, `recovery.collector_stopped`, `recovery.cleanup_pending`, `recovery.cleanup_done`, `recovery.cleanup_failed`, `recovery.debug_mode_on`;
   * captures: `capture.state`, `capture.stopped`, `capture.status_notify_failed`, `ios.app_launched`;
   * deletion and retention: `sessions.deleted`, `data.deleted_all`, `retention.run`, `retention.failed`, `settings.updated`;
+  * saved events and runs: `saved.event_changed` (`saved`: true or false), `saved.run_changed` (`action`: `created`, `renamed`, `baseline_set`, `baseline_cleared`, `deleted`);
   * security: `security.request_refused` (at most 20 a minute), `security.inline_script_unexpected` (once per agent: the served `index.html` does not hold exactly one inline script, so the page gets no script hash and the dark theme may flash).
 * **What it never contains:**
   * the API token: it is scrubbed from every string;
@@ -767,6 +793,7 @@ On the phones it changes nothing. If a capture was cut off and the agent cannot 
 * Rejected events (refused by the SDK, e.g. an invalid name) have no QA results; they are shown with the SDK's reason.
 * Rule revisions restart at 1 after the rules are deleted and saved again.
 * Packaging is macOS only and runs from the source checkout. It is not signed or notarized, and there is no auto-update.
+* Run comparison matches events by name and occurrence. If a run logs one extra `screen_view` early on, every later `screen_view` pairs with the one after its counterpart, so the differences show up on those events rather than as one added event.
 * Retention's size limit counts stored capture data, not the database file. The file shrinks only after **Delete all local data**, which runs `VACUUM`.
 
 ## Fixtures

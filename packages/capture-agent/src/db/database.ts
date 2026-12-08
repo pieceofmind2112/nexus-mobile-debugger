@@ -247,6 +247,34 @@ export const MIGRATIONS: Migration[] = [
        WHERE json_valid(json) AND json_extract(json, '$.format') = 'ga4md.rules';
     `,
   },
+  {
+    version: 9,
+    name: "saved events and runs",
+    // Milestone 12. saved_events: bookmarks on stored events (nothing copied).
+    // saved_runs: a named stored session; qa_json is its QA frozen when it was
+    // saved (a SessionQa, validated on every read), so a later rule change does
+    // not change an old comparison. At most one baseline per app. Deleting a
+    // session removes both through the foreign keys. Retention keeps a session
+    // that is a run or holds a saved event, and counts them in skipped_saved.
+    sql: `
+      CREATE TABLE saved_events (
+        event_id TEXT PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+        saved_at TEXT NOT NULL
+      );
+      CREATE INDEX saved_events_saved_at ON saved_events(saved_at);
+      CREATE TABLE saved_runs (
+        id                 TEXT PRIMARY KEY,
+        capture_session_id TEXT NOT NULL UNIQUE REFERENCES capture_sessions(id) ON DELETE CASCADE,
+        app_identifier     TEXT NOT NULL,
+        name               TEXT NOT NULL,
+        saved_at           TEXT NOT NULL,
+        is_baseline        INTEGER NOT NULL DEFAULT 0,
+        qa_json            TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX saved_runs_one_baseline ON saved_runs(app_identifier) WHERE is_baseline = 1;
+      ALTER TABLE retention_runs ADD COLUMN skipped_saved INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

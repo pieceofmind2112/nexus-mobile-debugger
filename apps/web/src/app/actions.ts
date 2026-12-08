@@ -35,6 +35,16 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
     set((s) => ({ ...s, actionError: { action, code: err.code, message: err.message } }));
   }
 
+  /** Re-reads the saved event ids and the run count (nav counts, bookmarks on rows). Never throws. */
+  async function loadSaved() {
+    try {
+      const [ids, runs] = await Promise.all([api.savedEventIds(), api.savedRuns()]);
+      set((s) => ({ ...s, saved: { eventIds: new Set(ids.ids), runs: runs.runs.length } }));
+    } catch {
+      // An older agent (no saved endpoints) or a dropped connection: keep what was shown.
+    }
+  }
+
   async function refreshDebugMode(deviceId = store.get().selectedDeviceId) {
     if (!deviceId) return;
     const dev = store.get().devices?.devices.find((d) => d.id === deviceId);
@@ -233,20 +243,42 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
     },
 
     /**
-     * Deletes a stored session (the agent refuses with 409 while it is capturing).
+     * Deletes a stored session (the agent refuses with 409 while it is capturing, and with 409
+     * session_saved when it is a saved run or holds saved events, unless `includeSaved`).
      * If the Live Event Stream was showing it, the stream lets go of it.
      */
-    async deleteSession(sessionId: string): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+    async deleteSession(sessionId: string, includeSaved = false): Promise<{ ok: true } | { ok: false; code: string; message: string; details?: unknown }> {
       try {
-        await api.deleteSession(sessionId);
+        await api.deleteSession(sessionId, includeSaved);
       } catch (e) {
         const err = e instanceof ApiError ? e : new ApiError(0, "error", e instanceof Error ? e.message : String(e));
-        return { ok: false, code: err.code, message: err.message };
+        return { ok: false, code: err.code, message: err.message, details: err.details };
       }
       if (store.get().stream.sessionId === sessionId) {
         set((s) => ({ ...s, stream: selectSession(s.stream, null), selectedEventId: null, warnings: [] }));
         refresh();
       }
+      if (includeSaved) void loadSaved();
+      return { ok: true };
+    },
+
+    // --- saved events and runs (Milestone 12) ---
+    loadSaved,
+    /** Saves or unsaves the event; returns the new state, or an error message. */
+    async toggleSavedEvent(eventId: string, save: boolean): Promise<{ ok: true } | { ok: false; message: string }> {
+      try {
+        if (save) await api.saveEvent(eventId);
+        else await api.unsaveEvent(eventId);
+      } catch (e) {
+        // Unsaving something already gone is what the user wanted.
+        if (!(e instanceof ApiError && e.status === 404 && !save)) return { ok: false, message: e instanceof Error ? e.message : String(e) };
+      }
+      set((s) => {
+        const ids = new Set(s.saved?.eventIds ?? []);
+        if (save) ids.add(eventId);
+        else ids.delete(eventId);
+        return { ...s, saved: { eventIds: ids, runs: s.saved?.runs ?? 0 } };
+      });
       return { ok: true };
     },
 

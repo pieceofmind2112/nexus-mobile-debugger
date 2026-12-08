@@ -117,7 +117,7 @@ describe("retention form", () => {
       totals: { sessions: candidates + 1 + skipped, keptSessions: 1 + skipped, dataBytes: 0, deleteDataBytes: candidates * 10, deleteEvents: candidates * 2, deleteRawLines: candidates * 3 },
     });
     expect(previewSummary(p(2))).toMatch(/^A run now deletes 2 of 3 sessions \(4 events, 6 raw lines/);
-    expect(previewSummary(p(0, 1))).toMatch(/Nothing to delete now.*1 capturing session is kept/);
+    expect(previewSummary(p(0, 1))).toMatch(/Nothing to delete now: 1 capturing session matches a limit and is kept regardless/);
     expect(previewSummary({ ...p(0), settings: DEFAULT_RETENTION })).toMatch(/No limit is set/);
   });
 

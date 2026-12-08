@@ -1,0 +1,200 @@
+/**
+ * `#/runs` (Milestone 12): saved runs grouped by app. Each app can have one
+ * baseline; any other run of that app can be compared with it.
+ */
+import { useCallback, useEffect, useState } from "react";
+import type { SavedRunWithSession } from "@nexus-mobile/event-engine/protocol";
+import { PageIntro } from "../../app/App.tsx";
+import { useActions, useApi, useApp } from "../../app/context.tsx";
+import { href } from "../../app/route.ts";
+import { Icon } from "../../components/icons.tsx";
+import { Badge, Banner, Button, Card, inputClass } from "../../components/ui.tsx";
+import { formatLocal } from "../sessions/history.ts";
+import { durationText } from "../sessions/timeline.ts";
+import { compareBlocked, runsByApp } from "./model.ts";
+
+/** A link styled as a small button; colors come separately (two Tailwind colors on one element do not override by order). */
+const linkShape = "inline-flex h-7 items-center gap-1 rounded-[7px] border px-2.5 text-[12px] font-semibold";
+const linkButton = `${linkShape} border-line-strong bg-control text-ink hover:bg-hover`;
+
+export function SavedRunsPage() {
+  const api = useApi();
+  const actions = useActions();
+  const sessionsChangedAt = useApp((s) => s.sessionsChangedAt);
+  const [runs, setRuns] = useState<SavedRunWithSession[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+  const reload = useCallback(() => setNonce((n) => n + 1), []);
+
+  useEffect(() => {
+    let live = true;
+    api.savedRuns().then(
+      (r) => {
+        if (!live) return;
+        setRuns(r.runs);
+        setError(null);
+      },
+      (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, nonce, sessionsChangedAt]);
+
+  const change = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+    reload();
+    void actions.loadSaved();
+  };
+
+  const groups = runs ? runsByApp(runs) : [];
+  return (
+    <>
+      <PageIntro page="Saved runs" description="Named captures kept for regression checks. Pick one run per app as the baseline, then compare another run with it." />
+      {error && (
+        <div className="mb-4">
+          <Banner tone="error" actions={<Button onClick={() => setError(null)}>Dismiss</Button>}>
+            {error}
+          </Banner>
+        </div>
+      )}
+      {runs && runs.length === 0 && (
+        <Card>
+          <div className="grid place-content-center justify-items-center gap-2 p-8 text-center">
+            <Icon name="flag" size={24} className="text-accent-ink" />
+            <b className="text-ink">No saved runs yet</b>
+            <p className="max-w-md text-[12.5px] text-muted">
+              Capture a session, stop it, then choose <b>Save run…</b> on the Live debugger, the session’s timeline or the Sessions page to keep it for regression testing.
+            </p>
+            <a href={href.sessions()} className={linkButton}>
+              Sessions
+            </a>
+          </div>
+        </Card>
+      )}
+      <div className="flex flex-col gap-5">
+        {groups.map((g) => (
+          <Card key={g.app} title={<span className="font-mono">{g.app}</span>} icon="flag" count={g.runs.length} bodyClassName="p-0">
+            {!g.baseline && g.runs.length > 1 && <p className="border-b border-line px-4 py-2 text-[12px] text-sub">No baseline yet: choose Use as baseline on the run the others should be compared with.</p>}
+            <ul>
+              {g.runs.map((r) => (
+                <RunRow
+                  key={r.id}
+                  run={r}
+                  baseline={g.baseline}
+                  onRename={(name) => change(() => api.updateRun(r.id, { name }))}
+                  onBaseline={(on) => change(() => api.updateRun(r.id, { baseline: on }))}
+                  onRemove={() => change(() => api.deleteRun(r.id))}
+                />
+              ))}
+            </ul>
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function RunRow({
+  run: r,
+  baseline,
+  onRename,
+  onBaseline,
+  onRemove,
+}: {
+  run: SavedRunWithSession;
+  baseline: SavedRunWithSession | null;
+  onRename: (name: string) => Promise<void>;
+  onBaseline: (on: boolean) => Promise<void>;
+  onRemove: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const s = r.session;
+  const q = r.qa.summary;
+  const blocked = compareBlocked(r, baseline);
+  return (
+    <li className="flex flex-wrap items-start gap-x-6 gap-y-2 border-b border-line px-4 py-3 last:border-b-0">
+      <div className="min-w-[260px] flex-1">
+        {editing === null ? (
+          <p className="flex flex-wrap items-center gap-2">
+            <b className="text-[14px] break-all text-ink">{r.name}</b>
+            {r.isBaseline && (
+              <Badge tone="ok" title="Other runs of this app are compared with this one">
+                Baseline
+              </Badge>
+            )}
+          </p>
+        ) : (
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = editing.trim();
+              if (!name) return;
+              void onRename(name).then(() => setEditing(null));
+            }}
+          >
+            <input aria-label="Run name" className={`${inputClass} min-w-[240px]`} value={editing} maxLength={120} autoFocus onChange={(e) => setEditing(e.target.value)} />
+            <Button type="submit" kind="primary">
+              Save
+            </Button>
+            <Button onClick={() => setEditing(null)}>Cancel</Button>
+          </form>
+        )}
+        <p className="mt-1 text-[12px] text-sub">
+          {s.app_version ?? "version unknown"} · {s.device_model ?? s.device_id} ({s.platform}) · started {formatLocal(s.started_at)}
+          {durationText(s.started_at, s.ended_at) ? ` · ${durationText(s.started_at, s.ended_at)}` : ""} · {s.event_count} events
+        </p>
+        <p className="mt-0.5 text-[11.5px] text-muted" title={`QA frozen ${r.qa.computedAt} with engine ${r.qa.engineVersion}`}>
+          QA when saved: {q.fail} fail · {q.warning} warning · {q.not_checkable} not checkable · rules {r.qa.ruleSetRevision === null ? "defaults" : `rev ${r.qa.ruleSetRevision}`} · saved{" "}
+          {formatLocal(r.savedAt)}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <a href={href.session(r.sessionId)} className={linkButton}>
+          Open
+        </a>
+        {r.isBaseline ? (
+          <Button onClick={() => void onBaseline(false)} title="Stop using this run as the baseline">
+            Clear baseline
+          </Button>
+        ) : (
+          <Button onClick={() => void onBaseline(true)} title={baseline ? `Replaces “${baseline.name}” as this app's baseline` : "Compare this app's other runs with this one"}>
+            Use as baseline
+          </Button>
+        )}
+        {blocked ? (
+          <Button icon="compare" disabled title={blocked}>
+            Compare with baseline
+          </Button>
+        ) : (
+          <a href={href.compare(r.id, baseline!.id)} className={`${linkShape} border-accent bg-accent text-on-accent hover:bg-accent-hover`}>
+            <Icon name="compare" size={14} /> Compare with baseline
+          </a>
+        )}
+        <Button kind="ghost" onClick={() => setEditing(r.name)}>
+          Rename
+        </Button>
+        {confirmRemove ? (
+          <span className="inline-flex items-center gap-1.5 text-[12px]">
+            Remove the run? The session stays.
+            <Button kind="danger" onClick={() => void onRemove()}>
+              Remove
+            </Button>
+            <Button onClick={() => setConfirmRemove(false)}>Cancel</Button>
+          </span>
+        ) : (
+          <Button kind="ghost" onClick={() => setConfirmRemove(true)} title="Remove the saved run; the session and its events stay">
+            Remove run
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}

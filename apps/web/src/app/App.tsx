@@ -2,17 +2,20 @@
  * App shell (Milestone 7): masthead (wordmark, nav, theme toggle, agent
  * connection pill), app-wide banners and toasts, and the page.
  */
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon, type IconName } from "../components/icons.tsx";
 import { Badge, Banner, Button, StatusPill, type Tone } from "../components/ui.tsx";
 import { EventPage } from "../features/inspector/EventPage.tsx";
 import { LiveDebugger } from "../features/live/LiveDebugger.tsx";
 import { RulesPage } from "../features/qa/RulesPage.tsx";
+import { ComparePage } from "../features/saved/ComparePage.tsx";
+import { SavedEventsPage } from "../features/saved/SavedEventsPage.tsx";
+import { SavedRunsPage } from "../features/saved/SavedRunsPage.tsx";
 import { SessionHistory } from "../features/sessions/SessionHistory.tsx";
 import { SessionTimeline } from "../features/sessions/SessionTimeline.tsx";
 import { SettingsPage } from "../features/settings/SettingsPage.tsx";
 import { otherTheme } from "../lib/theme.ts";
-import { useApp, useRuntime, useTheme } from "./context.tsx";
+import { useActions, useApp, useRuntime, useTheme } from "./context.tsx";
 import { restartBannerText } from "./restart.ts";
 import { deviceDrawerOpen, href, navSection, parseRoute, type Route } from "./route.ts";
 import { dismissRestartNotice, type Connection } from "./state.ts";
@@ -22,6 +25,8 @@ type Section = ReturnType<typeof navSection>;
 const NAV: Array<{ section: Section; label: string; icon: IconName; href: string }> = [
   { section: "live", label: "Live debugger", icon: "pulse", href: href.live() },
   { section: "sessions", label: "Sessions", icon: "layers", href: href.sessions() },
+  { section: "saved", label: "Saved events", icon: "bookmark", href: href.saved() },
+  { section: "runs", label: "Saved runs", icon: "flag", href: href.runs() },
   { section: "rules", label: "Rules", icon: "rules", href: href.rules() },
   { section: "settings", label: "Settings", icon: "gear", href: href.settings() },
 ];
@@ -52,13 +57,32 @@ function Page({ route, recentPackages }: { route: Route; recentPackages: () => s
       return <RulesPage app={route.app} recentPackages={recentPackages} />;
     case "settings":
       return <SettingsPage />;
+    case "saved":
+      return <SavedEventsPage eventId={route.eventId} />;
+    case "runs":
+      return <SavedRunsPage />;
+    case "compare":
+      return <ComparePage key={`${route.runId}|${route.baselineId}`} runId={route.runId} baselineId={route.baselineId} />;
   }
+}
+
+/** Milestone 12: re-read the saved ids and run count when the page (re)connects and when sessions are deleted. */
+function SavedSync() {
+  const actions = useActions();
+  const live = useApp((s) => s.connection.kind === "live");
+  const sessionsChangedAt = useApp((s) => s.sessionsChangedAt);
+  const agentStartedAt = useApp((s) => s.agent?.startedAt ?? null);
+  useEffect(() => {
+    if (live) void actions.loadSaved();
+  }, [actions, live, sessionsChangedAt, agentStartedAt]);
+  return null;
 }
 
 export function App({ recentPackages }: { recentPackages: () => string[] }) {
   const route = useRoute();
   return (
     <div className="flex h-full min-w-[900px] flex-col">
+      <SavedSync />
       <Masthead section={navSection(route)} />
       <main className="nx-scroll min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1760px] px-[clamp(20px,3.1vw,60px)] pt-6 pb-8">
@@ -90,6 +114,8 @@ export function PageIntro({ page, title, description, actions }: { page: string;
 }
 
 function Masthead({ section }: { section: Section }) {
+  const saved = useApp((s) => s.saved);
+  const counts: Partial<Record<Section, number>> = saved ? { saved: saved.eventIds.size, runs: saved.runs } : {};
   return (
     <header data-theme="dark" className="shrink-0 bg-mast text-white">
       <div className="mx-auto flex h-14 max-w-[1760px] items-center gap-[clamp(20px,3.5vw,64px)] px-[clamp(20px,3.1vw,60px)]">
@@ -111,6 +137,11 @@ function Masthead({ section }: { section: Section }) {
                   <Icon name={n.icon} size={17} />
                 </span>
                 {n.label}
+                {counts[n.section] !== undefined && counts[n.section]! > 0 && (
+                  <span className="rounded-[4px] bg-[#172839] px-1 py-px font-mono text-[11px] leading-none text-[#d5ebe7]" aria-label={`(${counts[n.section]})`}>
+                    {counts[n.section]}
+                  </span>
+                )}
                 {current && <span className="absolute inset-x-0 bottom-0 h-[3px] bg-mast-accent" aria-hidden />}
               </a>
             );
