@@ -3,7 +3,7 @@
  * lines from the agent. Every captured value renders as text; `rawValue` is
  * always on screen; types stay as stated (or "unknown").
  */
-import { Fragment, useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { EvidenceLine, JsonValue, NormalizedEvent, QaResult } from "@nexus-mobile/event-engine/protocol";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
@@ -19,6 +19,7 @@ import { QaSection, QaStatusBadge, type EventQaState } from "../qa/QaViews.tsx";
 import { EventIcon } from "../live/EventIcon.tsx";
 import { worstFinding } from "../live/model.ts";
 import { annotateEventJson, missingParameters, tokenizeJsonLine, type TokenKind } from "./codeview.ts";
+import { tableLayout } from "./table-layout.ts";
 import {
   ATTRIBUTION_NOTES,
   iosFacts,
@@ -219,7 +220,8 @@ function InspectorBody(props: { event: NormalizedEvent; evidence: EvidenceLine[]
               <SectionLabel>Raw ⇄ normalized</SectionLabel>
               <Segmented label="Normalized view" value={view} options={VIEWS} onChange={(v) => viewStore.set(v)} />
             </div>
-            <div className="grid grid-cols-1 gap-3 @[34rem]:grid-cols-2">
+            {/* Milestone 11: the Table view goes side by side only when each side gets a four-column table (table-layout.ts). */}
+            <div className={`grid grid-cols-1 gap-3 ${view === "table" ? "@[68rem]:grid-cols-2" : "@[34rem]:grid-cols-2"}`}>
               <RawSide event={e} evidence={evidence} focus={focusParam} onFocus={setFocusParam} />
               <div className="min-w-0">
                 <SectionLabel className="mb-1.5">Normalized (stored event)</SectionLabel>
@@ -551,23 +553,44 @@ const CHECK_BADGE: Record<RawCheck, { text: string; tone: "ok" | "warn" | "neutr
   not_checked: { text: "", tone: "neutral", title: "" },
 };
 
+/** Content width of an element (inside its border), kept current with a ResizeObserver (0 before the first layout). */
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
 function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: NormalizedEvent; qa: readonly QaResult[]; focus: number | null; onFocus: (i: number | null) => void; hits: ReadonlySet<number> }) {
   const { rows, checks, event, qa, focus, onFocus, hits } = props;
   const missing = useMemo(() => missingParameters(qa), [qa]);
+  const [box, width] = useWidth<HTMLDivElement>();
+  // Milestone 11: columns follow the table's own width so Raw value keeps ≥ 16 characters (table-layout.ts).
+  const layout = tableLayout(width);
+  const typeCol = layout.typePx !== null;
+  const qaCol = layout.qaPct !== null;
   if (rows.length === 0 && missing.length === 0) return <p className="text-muted">No parameters were logged.</p>;
+  const headers = [typeCol ? "Parameter" : "Parameter · type", qaCol ? "Raw value" : "Raw value · QA finding", ...(typeCol ? ["Stored type"] : []), ...(qaCol ? ["QA finding"] : [])];
   return (
-    <section aria-label="Parameters">
-      <div className="nx-scroll max-h-[466px] overflow-auto rounded-lg border border-line">
+    <section aria-label="Parameters" data-table-tier={layout.tier}>
+      <div ref={box} className="nx-scroll max-h-[466px] overflow-auto rounded-lg border border-line">
         <table className="w-full table-fixed border-collapse text-left font-mono text-[12px] leading-[1.5]">
           <colgroup>
-            <col className="w-[30%]" />
+            <col style={{ width: `${layout.paramPct}%` }} />
             <col />
-            <col className="w-[76px]" />
-            <col className="w-[28%]" />
+            {typeCol && <col style={{ width: layout.typePx! }} />}
+            {qaCol && <col style={{ width: `${layout.qaPct}%` }} />}
           </colgroup>
           <thead>
             <tr>
-              {["Parameter", "Raw value", "Stored type", "QA finding"].map((h) => (
+              {headers.map((h) => (
                 <th key={h} className="sticky top-0 z-[1] bg-soft px-2.5 py-2 font-sans text-[11px] font-semibold text-sub">
                   {h}
                 </th>
@@ -597,6 +620,11 @@ function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: Normal
                       </span>
                     )}
                     {p.shortName && <span className="block text-[10px] text-muted">{p.shortName}</span>}
+                    {!typeCol && (
+                      <span className="mt-0.5 block text-[11px] text-sub" title={`Stored type. ${typeNote(p)}`}>
+                        {p.type}
+                      </span>
+                    )}
                     {p.duplicateName && (
                       <span className="mt-0.5 block">
                         <Badge tone="warn" title="This name appears more than once in the event">
@@ -607,7 +635,7 @@ function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: Normal
                   </td>
                   <td className="px-2.5 py-2">
                     <div className="flex items-start gap-1">
-                      <span className="flex-1 break-all whitespace-pre-wrap text-ink">{p.rawValue === "" ? <span className="font-sans text-muted">(empty)</span> : p.rawValue}</span>
+                      <span className="min-w-0 flex-1 break-all whitespace-pre-wrap text-ink">{p.rawValue === "" ? <span className="font-sans text-muted">(empty)</span> : p.rawValue}</span>
                       <CopyButton text={() => p.rawValue} title="Copy the exact logged value" className="opacity-0 group-hover:opacity-100 focus:opacity-100" />
                     </div>
                     {p.typedValueJson !== null && (p.differsFromRaw || p.nested) && (
@@ -622,34 +650,34 @@ function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: Normal
                         </Badge>
                       </span>
                     )}
+                    {!qaCol && findings.length > 0 && <Findings findings={findings} className="mt-1.5" />}
                   </td>
-                  <td className="px-2.5 py-2 text-[11px] text-sub" title={typeNote(p)}>
-                    {p.type}
-                  </td>
-                  <td className="px-2.5 py-2 font-sans">
-                    {findings.length === 0 ? (
-                      <span className="text-muted">—</span>
-                    ) : (
-                      <ul className="flex flex-col gap-1">
-                        {findings.map((r) => (
-                          <li key={r.id} className="text-[11.5px] leading-[1.4] break-words text-ink">
-                            <QaStatusBadge status={r.status} /> {r.message}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
+                  {typeCol && (
+                    <td className="px-2.5 py-2 text-[11px] text-sub" title={typeNote(p)}>
+                      {p.type}
+                    </td>
+                  )}
+                  {qaCol && (
+                    <td className="px-2.5 py-2 font-sans">
+                      {findings.length === 0 ? <span className="text-muted">—</span> : <Findings findings={findings} />}
+                    </td>
+                  )}
                 </tr>
               );
             })}
             {missing.map((m) => (
               <tr key={m.id} className="border-y border-dashed border-error bg-error-soft align-top">
                 <td className="px-2.5 py-2 break-all text-error">{m.target.kind === "parameter" ? m.target.name : targetText(m)}</td>
-                <td className="px-2.5 py-2 font-sans text-muted">not in the event</td>
-                <td className="px-2.5 py-2 text-muted">—</td>
-                <td className="px-2.5 py-2 font-sans text-[11.5px] break-words text-ink">
-                  <QaStatusBadge status={m.status} /> {m.message}
+                <td className="px-2.5 py-2 font-sans text-muted">
+                  not in the event
+                  {!qaCol && <Findings findings={[m]} className="mt-1.5" />}
                 </td>
+                {typeCol && <td className="px-2.5 py-2 text-muted">—</td>}
+                {qaCol && (
+                  <td className="px-2.5 py-2 font-sans">
+                    <Findings findings={[m]} />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -660,6 +688,18 @@ function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: Normal
         {event.platform === "android" ? "On Android parameters are listed in Bundle order, not the order the app set them." : ""}
       </p>
     </section>
+  );
+}
+
+function Findings({ findings, className = "" }: { findings: readonly QaResult[]; className?: string }) {
+  return (
+    <ul className={`flex flex-col gap-1 font-sans ${className}`}>
+      {findings.map((r) => (
+        <li key={r.id} className="text-[11.5px] leading-[1.4] break-words text-ink">
+          <QaStatusBadge status={r.status} /> {r.message}
+        </li>
+      ))}
+    </ul>
   );
 }
 

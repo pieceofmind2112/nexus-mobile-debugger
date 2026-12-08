@@ -6,7 +6,7 @@ import { AndroidPackageSchema, IosBundleIdSchema, type CaptureStatus, type Captu
 import { ApiError, type Api } from "../lib/api.ts";
 import type { Store } from "../lib/store.ts";
 import { clearVisible, pause, restoreCleared, resume, selectSession } from "../features/live-events/stream.ts";
-import { activeCaptureFor, selectedDevice, selectedPlatform, type AppState } from "./state.ts";
+import { activeCaptureFor, capped, selectedDevice, selectedPlatform, type AppState } from "./state.ts";
 
 /** What the app identifier is called on each platform. */
 export const appIdLabel = (p: Platform) => (p === "ios" ? "Bundle ID" : "App package");
@@ -251,7 +251,8 @@ export function createActions(deps: { store: Store<AppState>; api: Api; refresh:
     },
 
     pauseDisplay: () => set((s) => ({ ...s, stream: pause(s.stream) })),
-    resumeDisplay: () => set((s) => ({ ...s, stream: resume(s.stream) })),
+    // Milestone 11: the stream may have grown past the cap while frozen; trim it now.
+    resumeDisplay: () => set((s) => capped({ ...s, stream: resume(s.stream) })),
     clearVisible: () => set((s) => ({ ...s, stream: clearVisible(s.stream), selectedEventId: null })),
     restoreCleared: () => set((s) => ({ ...s, stream: restoreCleared(s.stream) })),
   };

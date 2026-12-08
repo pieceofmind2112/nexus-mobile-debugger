@@ -19,7 +19,7 @@ import type {
   StopReport,
 } from "@nexus-mobile/event-engine/protocol";
 import { ACTIVE_SESSION_STATUSES } from "@nexus-mobile/event-engine/protocol";
-import { applySnapshot, emptyStream, eventsCreated, eventsUpdated, selectSession, type StreamState } from "../features/live-events/stream.ts";
+import { applySnapshot, capStream, emptyStream, eventsCreated, eventsReplayed, eventsUpdated, selectSession, type StreamState } from "../features/live-events/stream.ts";
 
 export type Connection =
   | { kind: "connecting"; attempt: number }
@@ -181,7 +181,13 @@ export function applySync(
   next = { ...next, selectedDeviceId: defaultDevice(next) };
   next = withSession(next, r.sessionId);
   if (r.sessionId && r.page) next = { ...next, stream: applySnapshot(next.stream, r.sessionId, r.page.events, r.page.total) };
-  return next;
+  return capped(next);
+}
+
+/** Milestone 11: the Live stream keeps at most MAX_LIVE_EVENTS events, never dropping the selected one. */
+export function capped(s: AppState): AppState {
+  const stream = capStream(s.stream, s.selectedEventId);
+  return stream === s.stream ? s : { ...s, stream };
 }
 
 /**
@@ -218,7 +224,7 @@ export function applyMessage(s: AppState, m: AgentMessage): AppState {
         next = withSession({ ...s, selectedDeviceId: e.device.id }, e.sessionId);
       }
       const stream = m.type === "event.created" ? eventsCreated(next.stream, [e]) : eventsUpdated(next.stream, [e]);
-      return stream === next.stream ? next : { ...next, stream };
+      return stream === next.stream ? next : capped({ ...next, stream });
     }
     case "parser.warning":
       if (m.payload.sessionId !== s.stream.sessionId) return s;
@@ -243,15 +249,20 @@ export function applyMessage(s: AppState, m: AgentMessage): AppState {
  * Several messages at once (a frame's worth, or what was buffered during a
  * resync). Same result as applying them one by one, but consecutive events of
  * the displayed session are merged in one pass instead of one sort each.
+ *
+ * `afterSnapshot`: the messages were buffered while a REST snapshot was read
+ * and are applied right after it (Milestone 11): `event.created` goes through
+ * `eventsReplayed`, so an event the snapshot already counted is not counted twice.
  */
-export function applyMessages(s: AppState, ms: readonly AgentMessage[]): AppState {
+export function applyMessages(s: AppState, ms: readonly AgentMessage[], opts: { afterSnapshot?: boolean } = {}): AppState {
   let state = s;
   let run: NormalizedEvent[] = [];
   let runType: "event.created" | "event.updated" | null = null;
   const flush = () => {
     if (run.length > 0) {
-      const stream = runType === "event.created" ? eventsCreated(state.stream, run) : eventsUpdated(state.stream, run);
-      if (stream !== state.stream) state = { ...state, stream };
+      const created = opts.afterSnapshot ? eventsReplayed : eventsCreated;
+      const stream = runType === "event.created" ? created(state.stream, run) : eventsUpdated(state.stream, run);
+      if (stream !== state.stream) state = capped({ ...state, stream });
     }
     run = [];
     runType = null;
