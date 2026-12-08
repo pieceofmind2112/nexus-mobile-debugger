@@ -71,7 +71,11 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGHUP", () => void shutdown("SIGHUP"));
 // Last resort: never leave an orphaned `adb logcat` behind.
 process.on("exit", () => agent.killNow());
+// The logger never throws and never writes to a console that failed (see runtime/logger.ts),
+// so this handler cannot trigger itself. The cap keeps an exception that recurs on every
+// tick during shutdown from filling the log and rotating the history away.
+let uncaught = 0;
 process.on("uncaughtException", (e) => {
-  agent.logger.error("agent.uncaught_exception", { message: e.message, stack: e.stack ?? null });
+  if (++uncaught <= 5) agent.logger.error("agent.uncaught_exception", { message: e.message, stack: e.stack ?? null });
   void shutdown("uncaughtException", 1);
 });

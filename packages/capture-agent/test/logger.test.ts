@@ -2,8 +2,9 @@
 import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Writable } from "node:stream";
 import { describe, expect, test } from "vitest";
-import { createLogger, formatText, LOG_EVENTS, parseLogLevel } from "../src/runtime/logger.ts";
+import { createConsoleSink, createLogger, formatText, LOG_EVENTS, parseLogLevel } from "../src/runtime/logger.ts";
 
 const scratch = () => mkdtempSync(join(tmpdir(), "nexus-mobile-m6-log-"));
 const NOW = () => new Date("2026-12-03T21:09:01.123Z");
@@ -77,5 +78,60 @@ describe("application log", () => {
 
   test("text format quotes values with spaces", () => {
     expect(formatText({ ts: "t", level: "warn", code: "c", msg: "m", path: "/a b" })).toBe('t WARN  c  m  path="/a b"');
+  });
+
+  test("a console sink that throws is turned off; the file log keeps going and records console_lost once", () => {
+    const dir = scratch();
+    let calls = 0;
+    const log = createLogger({
+      dir, now: NOW,
+      write: () => {
+        calls++;
+        throw Object.assign(new Error("write EIO"), { code: "EIO" });
+      },
+    });
+    log.info("agent.stopping", { signal: "SIGHUP" });
+    log.warn("agent.lock_stale", { stalePid: 1 });
+    log.info("agent.stopped", { signal: "SIGHUP", captures: 0 });
+    expect(calls).toBe(1);
+    const codes = readFileSync(join(dir, "agent.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { code: string; errorCode?: string });
+    expect(codes.map((e) => e.code)).toEqual(["agent.stopping", "agent.console_lost", "agent.lock_stale", "agent.stopped"]);
+    expect(codes[1].errorCode).toBe("EIO");
+  });
+
+  test("a stream that fails with EIO or EPIPE (terminal gone) is never written again and raises no uncaught error", async () => {
+    const written: string[] = [];
+    let fail: string | null = null;
+    const stream = () =>
+      new Writable({
+        write(chunk: Buffer, _enc, cb) {
+          if (fail) return cb(Object.assign(new Error(`write ${fail}`), { code: fail }));
+          written.push(chunk.toString());
+          cb();
+        },
+      });
+    const out = stream();
+    const err = stream();
+    const sink = createConsoleSink(out, err);
+    sink.write("one", "info");
+    fail = "EIO";
+    // Without the sink's 'error' listeners this rejection would be an uncaught exception.
+    sink.write("two", "error");
+    await new Promise((r) => setImmediate(r));
+    expect(sink.lostCode).toBe("EIO");
+    fail = null;
+    sink.write("three", "info");
+    sink.write("four", "warn");
+    await new Promise((r) => setImmediate(r));
+    expect(written).toEqual(["one\n"]);
+    expect(out.listenerCount("error")).toBe(1);
+
+    const pipeErr = stream();
+    fail = "EPIPE";
+    const sink2 = createConsoleSink(pipeErr, pipeErr);
+    sink2.write("x", "warn");
+    await new Promise((r) => setImmediate(r));
+    expect(sink2.lostCode).toBe("EPIPE");
+    expect(pipeErr.listenerCount("error")).toBe(1);
   });
 });
