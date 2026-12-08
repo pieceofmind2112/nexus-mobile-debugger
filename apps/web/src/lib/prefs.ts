@@ -11,6 +11,57 @@ function devicePackages(v: unknown): Record<string, string> {
   return Object.fromEntries(ok.slice(-MAX_DEVICE_PACKAGES));
 }
 
+/**
+ * Milestone 14: the Inspector's Payload preferences. `payloadLayout` "auto"
+ * follows the width (payload-layout.ts); "side" / "stacked" is a choice the
+ * user made that differs from the width's default.
+ */
+export interface InspectorPrefs {
+  payloadLayout: "auto" | "side" | "stacked";
+  view: "json" | "table" | "tree";
+  /** JSON view: soft-wrap long lines. */
+  wrap: boolean;
+  /** Raw log lines: show the log prefix in full (false: collapsed to an ellipsis). */
+  showPrefix: boolean;
+}
+
+export const DEFAULT_INSPECTOR_PREFS: InspectorPrefs = { payloadLayout: "auto", view: "json", wrap: true, showPrefix: true };
+
+/** Reads stored Inspector preferences; anything missing or invalid falls back to the default, field by field. */
+export function parseInspectorPrefs(v: unknown): InspectorPrefs {
+  const d = DEFAULT_INSPECTOR_PREFS;
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return { ...d };
+  const p = v as Record<string, unknown>;
+  return {
+    payloadLayout: p.payloadLayout === "side" || p.payloadLayout === "stacked" || p.payloadLayout === "auto" ? p.payloadLayout : d.payloadLayout,
+    view: p.view === "json" || p.view === "table" || p.view === "tree" ? p.view : d.view,
+    wrap: typeof p.wrap === "boolean" ? p.wrap : d.wrap,
+    showPrefix: typeof p.showPrefix === "boolean" ? p.showPrefix : d.showPrefix,
+  };
+}
+
+function readStored(): Record<string, unknown> {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
+    return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function loadInspectorPrefs(): InspectorPrefs {
+  return parseInspectorPrefs(readStored().inspector);
+}
+
+/** Saves the Inspector preferences, keeping every other stored preference. */
+export function saveInspectorPrefs(p: InspectorPrefs) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...readStored(), inspector: parseInspectorPrefs(p) }));
+  } catch {
+    // Storage unavailable: preferences are a convenience only.
+  }
+}
+
 export interface Prefs {
   packageName?: string;
   deviceId?: string | null;
@@ -40,7 +91,10 @@ export function loadPrefs(): Prefs {
 
 export function savePrefs(p: Prefs) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(p.packageByDevice ? { ...p, packageByDevice: devicePackages(p.packageByDevice) } : p));
+    // The Inspector's preferences are saved on their own (saveInspectorPrefs): keep them.
+    const inspector = readStored().inspector;
+    const next = p.packageByDevice ? { ...p, packageByDevice: devicePackages(p.packageByDevice) } : { ...p };
+    localStorage.setItem(KEY, JSON.stringify(inspector === undefined ? next : { ...next, inspector }));
   } catch {
     // Storage unavailable: preferences are a convenience only.
   }

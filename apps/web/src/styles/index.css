@@ -333,6 +333,13 @@ body {
   scrollbar-color: #44536a transparent;
 }
 
+/* Milestone 14: wrap at word boundaries; a word is split only when it is longer than the whole line. */
+.nx-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

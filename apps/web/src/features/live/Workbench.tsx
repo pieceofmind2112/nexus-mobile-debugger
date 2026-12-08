@@ -1,9 +1,10 @@
 /**
- * The Live debugger workbench (Milestone 7): event stream, inspector and Needs
- * attention. Three columns at ≥1440 px; stream + inspector with a toggleable
- * Needs attention panel from 1024 px; one column with tabs below that.
+ * The Live debugger workbench (Milestone 7, two columns from Milestone 14):
+ * from 1024 px the event stream and the inspector, with Needs attention as a
+ * second tab of the stream card; below 1024 px one column with Stream /
+ * Inspector / Needs attention tabs.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { CaptureStatusInfo, NormalizedEvent, QaResult } from "@nexus-mobile/event-engine/protocol";
 import { useActions, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
@@ -19,32 +20,25 @@ import { displayedIds, MAX_LIVE_EVENTS, pendingWhilePaused } from "../live-event
 import { VirtualList } from "../live-events/VirtualList.tsx";
 import { EventIcon } from "./EventIcon.tsx";
 import { needsAttention, worstFinding, type AttentionItem } from "./model.ts";
+import { ATTENTION_TAB_ID, attentionBadge, narrowTabStore, stepSelection, streamTabStore, WORKBENCH_PANEL_ID, type NarrowTab, type StreamTab } from "./tabs.ts";
 import { SavedMark } from "../saved/SavedViews.tsx";
 
 /** Filters outlive the page component, so leaving Live and coming back keeps them. */
 const filterStore = createStore<StreamFilters>(noFilters);
-/** 1024–1439 px: whether the Needs attention panel is shown. */
-const attentionOpenStore = createStore(false);
-/** Below 1024 px: which panel the tabs show. */
-type NarrowTab = "stream" | "inspector" | "attention";
-const narrowTabStore = createStore<NarrowTab>("stream");
 
 const ROW_HEIGHT = 44;
 const COLS = "grid-cols-[minmax(82px,.6fr)_minmax(0,2.2fr)_minmax(58px,.6fr)_18px]";
 
-type Layout = "wide" | "medium" | "narrow";
+type Layout = "wide" | "narrow";
+const WIDE = "(min-width: 1024px)";
 function useLayout(): Layout {
-  const q = (m: string) => typeof window !== "undefined" && window.matchMedia(m).matches;
-  const read = (): Layout => (q("(min-width: 1440px)") ? "wide" : q("(min-width: 1024px)") ? "medium" : "narrow");
   return useSyncExternalStore(
     (cb) => {
-      const ms = [window.matchMedia("(min-width: 1440px)"), window.matchMedia("(min-width: 1024px)")];
-      for (const m of ms) m.addEventListener("change", cb);
-      return () => {
-        for (const m of ms) m.removeEventListener("change", cb);
-      };
+      const m = window.matchMedia(WIDE);
+      m.addEventListener("change", cb);
+      return () => m.removeEventListener("change", cb);
     },
-    read,
+    () => (typeof window !== "undefined" && window.matchMedia(WIDE).matches ? "wide" : "narrow"),
   );
 }
 
@@ -60,7 +54,6 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
   const stream = useApp((s) => s.stream);
   const selectedEventId = useApp((s) => s.selectedEventId);
   const layout = useLayout();
-  const attentionOpen = useSyncExternalStore(attentionOpenStore.subscribe, attentionOpenStore.get);
   const narrowTab = useSyncExternalStore(narrowTabStore.subscribe, narrowTabStore.get);
 
   const shown = useMemo(() => displayedIds(stream), [stream]);
@@ -89,41 +82,18 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
         ? { state: "error", message: rules.message }
         : { state: "loading" };
 
-  const streamCard = (
-    <StreamCard
-      active={active}
-      app={app}
-      qa={qa}
-      rules={rules}
-      onSelect={select}
-      attentionToggle={
-        layout === "medium" ? (
-          <Button
-            kind={attentionOpen ? "primary" : "default"}
-            icon="warning"
-            aria-pressed={attentionOpen}
-            onClick={() => attentionOpenStore.set(!attentionOpen)}
-            title="Show or hide events with QA findings"
-          >
-            Needs attention
-            <span className={`rounded px-1.5 font-mono text-[11px] ${attentionOpen ? "bg-white/20" : "bg-soft text-sub"}`}>{attention.length}</span>
-          </Button>
-        ) : null
-      }
-    />
-  );
   const inspectorCard = (
     <section aria-label="Event inspector" className="min-w-0 rounded-xl border border-line bg-surface shadow-card min-[1024px]:sticky min-[1024px]:top-4 min-[1024px]:max-h-[calc(100vh-88px)] min-[1024px]:overflow-y-auto nx-scroll">
       <Inspector eventId={selected ? selected.id : null} liveEvent={selected} qa={selectedQa} onSelectEvent={select} searchQuery={search} />
     </section>
   );
-  const attentionCard = <AttentionCard items={attention} selectedId={selectedEventId} onSelect={select} grid={layout === "medium"} />;
 
   if (layout === "narrow") {
+    const badge = attentionBadge(attention);
     const tabs: Array<{ id: NarrowTab; label: string; badge?: number }> = [
       { id: "stream", label: "Stream" },
       { id: "inspector", label: "Inspector" },
-      { id: "attention", label: "Needs attention", badge: attention.length },
+      { id: "attention", label: "Needs attention", badge: badge.count },
     ];
     return (
       <div>
@@ -131,9 +101,11 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
           {tabs.map((t) => (
             <button
               key={t.id}
+              id={t.id === "attention" ? ATTENTION_TAB_ID : undefined}
               type="button"
               role="tab"
               aria-selected={narrowTab === t.id}
+              aria-controls={WORKBENCH_PANEL_ID}
               onClick={() => narrowTabStore.set(t.id)}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold ${narrowTab === t.id ? "bg-surface text-accent-ink shadow-card" : "text-sub hover:text-ink"}`}
             >
@@ -142,26 +114,25 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
             </button>
           ))}
         </div>
-        <div role="tabpanel">{narrowTab === "stream" ? streamCard : narrowTab === "inspector" ? inspectorCard : attentionCard}</div>
-      </div>
-    );
-  }
-  if (layout === "medium") {
-    return (
-      <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-[minmax(330px,1fr)_minmax(390px,1.25fr)] items-start gap-4">
-          {streamCard}
-          {inspectorCard}
+        <div id={WORKBENCH_PANEL_ID} role="tabpanel">
+          {narrowTab === "stream" ? (
+            <StreamCard active={active} app={app} qa={qa} rules={rules} onSelect={select} attention={attention} tabs={false} />
+          ) : narrowTab === "inspector" ? (
+            inspectorCard
+          ) : (
+            <Card title="Needs attention" icon="warning" count={attention.length} bodyClassName="">
+              <AttentionList items={attention} selectedId={selectedEventId} onSelect={select} className="max-h-[600px]" />
+            </Card>
+          )}
         </div>
-        {attentionOpen && attentionCard}
       </div>
     );
   }
+  // Milestone 14: two columns from 1024 px; the inspector gets about 63% at 1440 px.
   return (
-    <div className="grid grid-cols-[minmax(340px,1fr)_minmax(430px,1.4fr)_minmax(270px,.8fr)] items-start gap-4">
-      {streamCard}
+    <div className="grid grid-cols-[minmax(340px,1fr)_minmax(560px,1.8fr)] items-start gap-4">
+      <StreamCard active={active} app={app} qa={qa} rules={rules} onSelect={select} attention={attention} tabs />
       {inspectorCard}
-      {attentionCard}
     </div>
   );
 }
@@ -172,8 +143,9 @@ function StreamCard({
   qa,
   rules,
   onSelect,
-  attentionToggle,
-}: WorkbenchProps & { onSelect: (id: string) => void; attentionToggle: ReactNode }) {
+  attention,
+  tabs,
+}: WorkbenchProps & { onSelect: (id: string) => void; attention: AttentionItem[]; tabs: boolean }) {
   const actions = useActions();
   const stream = useApp((s) => s.stream);
   const selectedEventId = useApp((s) => s.selectedEventId);
@@ -186,14 +158,26 @@ function StreamCard({
   const ids = useMemo(() => filterIds(shown, stream.byId, filters, qa), [shown, stream.byId, filters, qa]);
   const pending = useMemo(() => pendingWhilePaused(stream), [stream]);
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+  const storedTab = useSyncExternalStore(streamTabStore.subscribe, streamTabStore.get);
+  const tab: StreamTab = tabs ? storedTab : "stream";
 
   // ⌘K / Ctrl-K and "/" focus search; "p" freezes or unfreezes the view (when not typing).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The search belongs to the Stream tab: from Needs attention these open the Stream tab first.
+      const focusSearch = (selectAll: boolean) => {
+        const go = () => {
+          searchRef.current?.focus();
+          if (selectAll) searchRef.current?.select();
+        };
+        if (streamTabStore.get() === "attention" && tabs) {
+          streamTabStore.set("stream");
+          requestAnimationFrame(go);
+        } else go();
+      };
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        searchRef.current?.focus();
-        searchRef.current?.select();
+        focusSearch(true);
         return;
       }
       const t = e.target as HTMLElement | null;
@@ -201,7 +185,7 @@ function StreamCard({
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "/") {
         e.preventDefault();
-        searchRef.current?.focus();
+        focusSearch(false);
       } else if (e.key === "p") {
         if (stream.paused) actions.resumeDisplay();
         else actions.pauseDisplay();
@@ -209,7 +193,7 @@ function StreamCard({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [actions, stream.paused]);
+  }, [actions, stream.paused, tabs]);
 
   const renderRow = useCallback(
     (id: string, isSelected: boolean) => {
@@ -222,112 +206,184 @@ function StreamCard({
 
   const status = footerStatus(active, connection.kind === "live");
 
+  const freeze = stream.paused ? (
+    <Button kind="primary" icon="play" onClick={actions.resumeDisplay} title="Unfreeze the view (p)">
+      Unfreeze{pending > 0 ? ` (${pending} new)` : ""}
+    </Button>
+  ) : (
+    <Button kind="ghost" icon="pause" onClick={actions.pauseDisplay} title="Freeze the view; capture keeps running (p)">
+      Freeze view
+    </Button>
+  );
+
   return (
-    <Card
-      title="Event stream"
-      icon="stream"
-      count={ids.length}
-      bodyClassName=""
-      actions={
-        <>
-          {attentionToggle}
-          {stream.paused ? (
-            <Button kind="primary" icon="play" onClick={actions.resumeDisplay} title="Unfreeze the view (p)">
-              Unfreeze{pending > 0 ? ` (${pending} new)` : ""}
-            </Button>
+    <section aria-label="Event stream" className="min-w-0 rounded-xl border border-line bg-surface shadow-card">
+      <header className="flex min-h-[52px] items-center justify-between gap-2 border-b border-line px-4">
+        <div className="flex min-w-0 items-center gap-2.5 self-stretch">
+          <span className="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] bg-accent-soft text-accent-ink" aria-hidden>
+            <Icon name={tab === "attention" ? "warning" : "stream"} size={16} />
+          </span>
+          {tabs ? (
+            <StreamTabs tab={tab} streamCount={ids.length} attention={attention} />
           ) : (
-            <Button kind="ghost" icon="pause" onClick={actions.pauseDisplay} title="Freeze the view; capture keeps running (p)">
-              Freeze view
-            </Button>
+            <>
+              <h2 className="truncate text-[16px] font-semibold tracking-[-0.4px] text-ink">Event stream</h2>
+              <span className="rounded-[5px] bg-soft px-1.5 py-1 font-mono text-[12px] leading-none font-semibold text-sub">{ids.length}</span>
+            </>
           )}
-        </>
-      }
-    >
-      <div className="flex flex-wrap gap-2 px-4 pt-3 pb-2">
-        <label className="flex min-w-[180px] flex-1 items-center gap-2 rounded-md border border-line-strong bg-control px-2.5 text-muted focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus">
-          <Icon name="search" size={16} />
-          <input
-            ref={searchRef}
-            value={filters.search}
-            onChange={(e) => setFilters({ search: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setFilters({ search: "" });
-                e.currentTarget.blur();
-              }
-            }}
-            placeholder="Search events, parameters, values, findings"
-            aria-label="Search events, parameters, values, findings"
-            spellCheck={false}
-            className="w-full min-w-0 border-0 bg-transparent py-0 text-[13px] leading-9 text-ink outline-none placeholder:text-muted focus-visible:outline-none"
-          />
-          <Kbd>{mac ? "⌘K" : "Ctrl K"}</Kbd>
-        </label>
-        <FiltersMenu filters={filters} setFilters={setFilters} />
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 text-[11.5px] text-muted">
-        <span className="inline-flex items-center gap-1" title="The stream is always sorted by device time, newest first">
-          <Icon name="order" size={13} /> Newest first
-        </span>
-        {app &&
-          (rules.state === "ok" ? (
-            <a href={href.rules(app)} className="hover:text-accent-ink hover:underline" title="QA rules applied to this stream">
-              {rules.stored ? `QA rules rev ${rules.revision}` : "Default QA rules (duplicate heuristic only)"}
-              {" · "}
-              <span className={qaTotals.fail ? "font-medium text-error" : ""}>{qaTotals.fail} failed</span>
-              {" · "}
-              <span className={qaTotals.warning ? "font-medium text-warn" : ""}>{qaTotals.warning} possible duplicate</span>
-            </a>
-          ) : rules.state === "error" ? (
-            <span className="text-error">QA rules could not be read: {rules.message}</span>
-          ) : (
-            <span>reading QA rules…</span>
-          ))}
-        <span className="ml-auto flex items-center gap-2">
-          <Button kind="ghost" onClick={actions.clearVisible} disabled={shown.length === 0} title="Hide the events listed now. Nothing is deleted.">
-            Clear visible
-          </Button>
-          {stream.hidden.size > 0 && (
-            <Button kind="ghost" onClick={actions.restoreCleared}>
-              Show {stream.hidden.size} cleared
-            </Button>
-          )}
-        </span>
-      </div>
-      {stream.notLoaded > 0 && stream.sessionId && (
-        <p className="border-t border-line bg-soft px-4 py-1.5 text-[11.5px] text-sub">
-          {stream.notLoaded.toLocaleString("en-US")} older events of this session are stored but not loaded here
-          {stream.byId.size >= MAX_LIVE_EVENTS ? ` (this page keeps the newest ${MAX_LIVE_EVENTS.toLocaleString("en-US")})` : ""}; QA findings here cover the loaded ones.{" "}
-          <a href={href.session(stream.sessionId)} className="text-accent-ink hover:underline">
-            Open the full session in the timeline →
-          </a>
-        </p>
-      )}
-      <div className={`grid ${COLS} min-h-8 items-center gap-2.5 border-y border-line bg-soft px-4 text-[10px] font-bold tracking-[1.2px] text-muted uppercase`}>
-        <span title="Device clock, as logged">Time</span>
-        <span>Event name</span>
-        <span>Source</span>
-        <span className="sr-only">QA status</span>
-      </div>
-      <div className="flex h-[clamp(325px,50vh,620px)] flex-col">
-        {ids.length === 0 ? (
-          <EmptyState hasSession={!!stream.sessionId} anyShown={shown.length > 0} cleared={stream.hidden.size > 0} live={connection.kind === "live"} capturing={!!active} />
+        </div>
+        {tab === "stream" && <div className="flex flex-none items-center gap-2 py-2">{freeze}</div>}
+      </header>
+      <div id={tabs ? WORKBENCH_PANEL_ID : undefined} role={tabs ? "tabpanel" : undefined} aria-labelledby={tabs ? `${STREAM_TAB_IDS[tab]}` : undefined}>
+        {tab === "attention" ? (
+          <>
+            <p className="border-b border-line px-4 py-2.5 text-[12px] text-muted">Events with QA findings, newest first. Choose one to inspect it; ↑ ↓ move through the list.</p>
+            <div className="flex h-[clamp(325px,50vh,620px)] flex-col">
+              <AttentionList items={attention} selectedId={selectedEventId} onSelect={onSelect} className="min-h-0 flex-1" />
+            </div>
+          </>
         ) : (
-          <VirtualList ids={ids} rowHeight={ROW_HEIGHT} selectedId={selectedEventId} onSelect={onSelect} renderRow={renderRow} label="Captured events, newest first" />
+          <>
+            <div className="flex flex-wrap gap-2 px-4 pt-3 pb-2">
+              <label className="flex min-w-[180px] flex-1 items-center gap-2 rounded-md border border-line-strong bg-control px-2.5 text-muted focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus">
+                <Icon name="search" size={16} />
+                <input
+                  ref={searchRef}
+                  value={filters.search}
+                  onChange={(e) => setFilters({ search: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      setFilters({ search: "" });
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  placeholder="Search events, parameters, values, findings"
+                  aria-label="Search events, parameters, values, findings"
+                  spellCheck={false}
+                  className="w-full min-w-0 border-0 bg-transparent py-0 text-[13px] leading-9 text-ink outline-none placeholder:text-muted focus-visible:outline-none"
+                />
+                <Kbd>{mac ? "⌘K" : "Ctrl K"}</Kbd>
+              </label>
+              <FiltersMenu filters={filters} setFilters={setFilters} />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 text-[11.5px] text-muted">
+              <span className="inline-flex items-center gap-1" title="The stream is always sorted by device time, newest first">
+                <Icon name="order" size={13} /> Newest first
+              </span>
+              {app &&
+                (rules.state === "ok" ? (
+                  <a href={href.rules(app)} className="hover:text-accent-ink hover:underline" title="QA rules applied to this stream">
+                    {rules.stored ? `QA rules rev ${rules.revision}` : "Default QA rules (duplicate heuristic only)"}
+                    {" · "}
+                    <span className={qaTotals.fail ? "font-medium text-error" : ""}>{qaTotals.fail} failed</span>
+                    {" · "}
+                    <span className={qaTotals.warning ? "font-medium text-warn" : ""}>{qaTotals.warning} possible duplicate</span>
+                  </a>
+                ) : rules.state === "error" ? (
+                  <span className="text-error">QA rules could not be read: {rules.message}</span>
+                ) : (
+                  <span>reading QA rules…</span>
+                ))}
+              <span className="ml-auto flex items-center gap-2">
+                <Button kind="ghost" onClick={actions.clearVisible} disabled={shown.length === 0} title="Hide the events listed now. Nothing is deleted.">
+                  Clear visible
+                </Button>
+                {stream.hidden.size > 0 && (
+                  <Button kind="ghost" onClick={actions.restoreCleared}>
+                    Show {stream.hidden.size} cleared
+                  </Button>
+                )}
+              </span>
+            </div>
+            {stream.notLoaded > 0 && stream.sessionId && (
+              <p className="border-t border-line bg-soft px-4 py-1.5 text-[11.5px] text-sub">
+                {stream.notLoaded.toLocaleString("en-US")} older events of this session are stored but not loaded here
+                {stream.byId.size >= MAX_LIVE_EVENTS ? ` (this page keeps the newest ${MAX_LIVE_EVENTS.toLocaleString("en-US")})` : ""}; QA findings here cover the loaded ones.{" "}
+                <a href={href.session(stream.sessionId)} className="text-accent-ink hover:underline">
+                  Open the full session in the timeline →
+                </a>
+              </p>
+            )}
+            <div className={`grid ${COLS} min-h-8 items-center gap-2.5 border-y border-line bg-soft px-4 text-[10px] font-bold tracking-[1.2px] text-muted uppercase`}>
+              <span title="Device clock, as logged">Time</span>
+              <span>Event name</span>
+              <span>Source</span>
+              <span className="sr-only">QA status</span>
+            </div>
+            <div className="flex h-[clamp(325px,50vh,620px)] flex-col">
+              {ids.length === 0 ? (
+                <EmptyState hasSession={!!stream.sessionId} anyShown={shown.length > 0} cleared={stream.hidden.size > 0} live={connection.kind === "live"} capturing={!!active} />
+              ) : (
+                <VirtualList ids={ids} rowHeight={ROW_HEIGHT} selectedId={selectedEventId} onSelect={onSelect} renderRow={renderRow} label="Captured events, newest first" />
+              )}
+            </div>
+          </>
         )}
       </div>
       <div className="flex min-h-[34px] items-center justify-between gap-2 border-t border-line px-4 py-1.5 text-[12px] text-muted">
-        <span>
-          {ids.length !== shown.length ? `${ids.length} of ${shown.length}` : ids.length} event{ids.length === 1 ? "" : "s"}
-          {stream.hidden.size > 0 ? ` · ${stream.hidden.size} cleared from view` : ""}
-          {stream.paused ? ` · view frozen${pending > 0 ? `, ${pending} new waiting` : ""}` : ""}
-        </span>
+        {tab === "attention" ? (
+          <span>
+            {attention.length} event{attention.length === 1 ? "" : "s"} with QA findings
+          </span>
+        ) : (
+          <span>
+            {ids.length !== shown.length ? `${ids.length} of ${shown.length}` : ids.length} event{ids.length === 1 ? "" : "s"}
+            {stream.hidden.size > 0 ? ` · ${stream.hidden.size} cleared from view` : ""}
+            {stream.paused ? ` · view frozen${pending > 0 ? `, ${pending} new waiting` : ""}` : ""}
+          </span>
+        )}
         <span className={`flex items-center gap-1.5 ${status.cls}`} role="status">
           <span className={`h-1.5 w-1.5 rounded-full bg-current ${status.pulse ? "animate-pulse" : ""}`} aria-hidden />
           {status.label}
         </span>
       </div>
-    </Card>
+    </section>
+  );
+}
+
+const STREAM_TAB_IDS: Record<StreamTab, string> = { stream: "nx-live-stream-tab", attention: ATTENTION_TAB_ID };
+
+/** Milestone 14: Stream | Needs attention (n), in the stream card's header. The count is highlighted by the worst finding. */
+function StreamTabs({ tab, streamCount, attention }: { tab: StreamTab; streamCount: number; attention: readonly AttentionItem[] }) {
+  const badge = attentionBadge(attention);
+  const order: StreamTab[] = ["stream", "attention"];
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const next = order[(order.indexOf(tab) + 1) % order.length];
+    streamTabStore.set(next);
+    document.getElementById(STREAM_TAB_IDS[next])?.focus();
+  };
+  const tone = badge.tone === "error" ? "bg-error-soft text-error" : badge.tone === "warn" ? "bg-warn-soft text-warn" : "bg-soft text-sub";
+  const item = (id: StreamTab, label: string, count: number, countClass: string, note?: string) => (
+    <button
+      key={id}
+      id={STREAM_TAB_IDS[id]}
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
+      aria-controls={WORKBENCH_PANEL_ID}
+      tabIndex={tab === id ? 0 : -1}
+      onClick={() => streamTabStore.set(id)}
+      className={`relative flex items-center gap-2 text-[15px] font-semibold tracking-[-0.3px] whitespace-nowrap ${tab === id ? "text-ink" : "text-muted hover:text-ink"}`}
+    >
+      {label}
+      <span className={`rounded-[5px] px-1.5 py-1 font-mono text-[12px] leading-none font-semibold ${countClass}`}>{count}</span>
+      {note && <span className="sr-only">({note})</span>}
+      {tab === id && <span className="absolute inset-x-0 -bottom-px h-0.5 bg-accent" aria-hidden />}
+    </button>
+  );
+  return (
+    <div role="tablist" aria-label="Event stream" onKeyDown={onKeyDown} className="flex min-w-0 items-stretch gap-4 self-stretch">
+      {item("stream", "Stream", streamCount, "bg-soft text-sub")}
+      {item(
+        "attention",
+        "Needs attention",
+        badge.count,
+        tone,
+        badge.tone === "error" ? "includes rule failures" : badge.tone === "warn" ? "possible duplicates" : undefined,
+      )}
+    </div>
   );
 }
 
@@ -457,50 +513,63 @@ function RadioGroup({ legend, value, options, onChange }: { legend: string; valu
   );
 }
 
-function AttentionCard({ items, selectedId, onSelect, grid }: { items: AttentionItem[]; selectedId: string | null; onSelect: (id: string) => void; grid: boolean }) {
+/** The Needs attention list (Milestone 7's content): newest first; choose one to inspect it. ↑ ↓ Home End move the selection. */
+function AttentionList({ items, selectedId, onSelect, className = "" }: { items: AttentionItem[]; selectedId: string | null; onSelect: (id: string) => void; className?: string }) {
+  const ref = useRef<HTMLUListElement>(null);
+  if (items.length === 0) {
+    return (
+      <div className={`grid min-h-[160px] place-content-center justify-items-center gap-2 p-5 text-center text-[13px] text-muted ${className}`}>
+        <Icon name="check" size={24} className="text-ok" />
+        <b className="text-[14px] text-ink">No QA findings</b>
+        <span>No loaded event has a rule failure or a possible duplicate.</span>
+      </div>
+    );
+  }
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLUListElement>) => {
+    const id = stepSelection(
+      items.map((x) => x.event.id),
+      selectedId,
+      e.key,
+    );
+    if (id === null) return;
+    e.preventDefault();
+    onSelect(id);
+    ref.current?.querySelector<HTMLButtonElement>(`[data-attention-id="${CSS.escape(id)}"]`)?.focus();
+  };
   return (
-    <Card title="Needs attention" icon="warning" count={items.length} bodyClassName="">
-      <p className="border-b border-line px-4 py-2.5 text-[12px] text-muted">Events with QA findings, newest first. Choose one to inspect it.</p>
-      {items.length === 0 ? (
-        <div className="grid min-h-[160px] place-content-center justify-items-center gap-2 p-5 text-center text-[13px] text-muted">
-          <Icon name="check" size={24} className="text-ok" />
-          <b className="text-[14px] text-ink">No QA findings</b>
-          <span>No loaded event has a rule failure or a possible duplicate.</span>
-        </div>
-      ) : (
-        <ul className={`nx-scroll overflow-auto ${grid ? "grid max-h-[330px] grid-cols-3" : "max-h-[600px]"}`}>
-          {items.map((it) => (
-            <li key={it.event.id} className={grid ? "border-r border-line" : ""}>
-              <button
-                type="button"
-                aria-current={selectedId === it.event.id ? "true" : undefined}
-                onClick={() => onSelect(it.event.id)}
-                className={`block w-full border-b border-line px-4 py-3 text-left ${selectedId === it.event.id ? "bg-selected" : "hover:bg-hover"}`}
-              >
-                <span className="flex items-baseline justify-between gap-2">
-                  <b className="font-mono text-[13px] font-semibold break-all text-ink">{it.event.eventName}</b>
-                  <time className="font-mono text-[11px] text-muted">{deviceTime(it.event)}</time>
+    <ul ref={ref} aria-label="Events with QA findings, newest first" onKeyDown={onKeyDown} className={`nx-scroll overflow-auto overscroll-contain ${className}`}>
+      {items.map((it) => (
+        <li key={it.event.id}>
+          <button
+            type="button"
+            data-attention-id={it.event.id}
+            aria-current={selectedId === it.event.id ? "true" : undefined}
+            onClick={() => onSelect(it.event.id)}
+            className={`relative block w-full border-b border-line px-4 py-3 text-left ${selectedId === it.event.id ? "bg-selected" : "hover:bg-hover"}`}
+          >
+            {selectedId === it.event.id && <span className="absolute inset-y-0 left-0 w-[3px] bg-accent" aria-hidden />}
+            <span className="flex items-baseline justify-between gap-2">
+              <b className="font-mono text-[13px] font-semibold break-all text-ink">{it.event.eventName}</b>
+              <time className="font-mono text-[11px] text-muted">{deviceTime(it.event)}</time>
+            </span>
+            <span className="mt-1 mb-1.5 flex items-center gap-1.5 text-[11px] text-muted">
+              <SourceBadge />
+              {it.worst === "fail" ? <Badge tone="error">rule failure</Badge> : <Badge tone="warn">possible duplicate</Badge>}
+            </span>
+            {it.issues.map((x) => (
+              <span key={x.id} className={`mt-1.5 flex items-start gap-1.5 font-mono text-[11px] ${x.status === "fail" ? "text-error" : "text-warn"}`}>
+                <Icon name={x.status === "fail" ? "error" : "warning"} size={13} className="mt-px" />
+                <span className="min-w-0">
+                  <span className="sr-only">{x.status === "fail" ? "Rule failure: " : "Possible duplicate: "}</span>
+                  <span className="break-all">{x.path}</span>
+                  <small className="mt-0.5 block font-sans text-[12px] leading-[1.4] break-words text-ink">{x.message}</small>
                 </span>
-                <span className="mt-1 mb-1.5 flex items-center gap-1.5 text-[11px] text-muted">
-                  <SourceBadge />
-                  {it.worst === "fail" ? <Badge tone="error">rule failure</Badge> : <Badge tone="warn">possible duplicate</Badge>}
-                </span>
-                {it.issues.map((x) => (
-                  <span key={x.id} className={`mt-1.5 flex items-start gap-1.5 font-mono text-[11px] ${x.status === "fail" ? "text-error" : "text-warn"}`}>
-                    <Icon name={x.status === "fail" ? "error" : "warning"} size={13} className="mt-px" />
-                    <span className="min-w-0">
-                      <span className="sr-only">{x.status === "fail" ? "Rule failure: " : "Possible duplicate: "}</span>
-                      <span className="break-all">{x.path}</span>
-                      <small className="mt-0.5 block font-sans text-[12px] leading-[1.4] break-words text-ink">{x.message}</small>
-                    </span>
-                  </span>
-                ))}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
+              </span>
+            ))}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

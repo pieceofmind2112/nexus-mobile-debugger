@@ -5,6 +5,7 @@
  * position is adjusted so the rows they are looking at do not move.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { stepSelection } from "../live/tabs.ts";
 
 interface Props {
   ids: readonly string[];
@@ -70,11 +71,10 @@ export function VirtualList({ ids, rowHeight, selectedId, onSelect, renderRow, l
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
-    if (ids.length === 0) return;
-    const cur = selectedId ? ids.indexOf(selectedId) : -1;
-    const next =
-      e.key === "Home" ? 0 : e.key === "End" ? ids.length - 1 : e.key === "ArrowDown" ? Math.min(ids.length - 1, cur + 1) : Math.max(0, cur < 0 ? 0 : cur - 1);
-    onSelect(ids[next]);
+    const id = stepSelection(ids, selectedId, e.key);
+    if (id === null) return;
+    const next = ids.indexOf(id);
+    onSelect(id);
     const el = ref.current;
     if (el) {
       const top = next * rowHeight;

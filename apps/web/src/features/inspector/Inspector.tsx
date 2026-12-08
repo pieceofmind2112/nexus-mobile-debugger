@@ -3,13 +3,14 @@
  * lines from the agent. Every captured value renders as text; `rawValue` is
  * always on screen; types stay as stated (or "unknown").
  */
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { EvidenceLine, JsonValue, NormalizedEvent, QaResult } from "@nexus-mobile/event-engine/protocol";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { CopyButton } from "../../components/CopyButton.tsx";
 import { Icon, type IconName } from "../../components/icons.tsx";
 import { Badge, Button, Kbd, Segmented, SectionLabel, SourceBadge } from "../../components/ui.tsx";
+import { loadInspectorPrefs, saveInspectorPrefs, type InspectorPrefs } from "../../lib/prefs.ts";
 import { createStore } from "../../lib/store.ts";
 import { ExportDialog } from "../export/ExportDialog.tsx";
 import { deviceTime } from "../live-events/format.ts";
@@ -18,22 +19,23 @@ import { checkLabel, failingItemRows, resultsForParam, targetText } from "../qa/
 import { QaSection, QaStatusBadge, type EventQaState } from "../qa/QaViews.tsx";
 import { EventIcon } from "../live/EventIcon.tsx";
 import { worstFinding } from "../live/model.ts";
-import { annotateEventJson, missingParameters, tokenizeJsonLine, type TokenKind } from "./codeview.ts";
+import { annotateEventJson, foldAll, foldKey, foldRanges, lineIndent, missingParameters, paramFoldKey, protectedLines, tokenizeJsonLine, visibleRows, type TokenKind } from "./codeview.ts";
+import { defaultPayloadLayout, effectivePayloadLayout, prefAfterChoice, type PayloadLayout } from "./payload-layout.ts";
 import { tableLayout } from "./table-layout.ts";
 import {
   ATTRIBUTION_NOTES,
   iosFacts,
   confidenceTone,
   eventJson,
-  highlightRanges,
   itemsView,
   orderedEvidence,
   paramRows,
   rawChecks,
+  rawLineParts,
+  rawLinesText,
   ROLE_NOTES,
   searchMarks,
   roleLabel,
-  segments,
   typeNote,
   type ItemsView,
   type ParamRow,
@@ -48,10 +50,27 @@ const VIEWS: Array<{ value: View; label: string; title: string; icon: IconName }
   { value: "table", label: "Table", title: "Parameter, exact logged value, stored type, QA finding", icon: "table" },
   { value: "tree", label: "Tree", title: "The normalized event as an expandable tree", icon: "list" },
 ];
+const LAYOUTS: Array<{ value: PayloadLayout; label: string; title: string; icon: IconName }> = [
+  { value: "side", label: "Side by side", title: "Raw log lines beside the normalized event", icon: "columns" },
+  { value: "stacked", label: "Stacked", title: "Raw log lines above the normalized event", icon: "rows" },
+];
 type Tab = "payload" | "metadata";
-/** The chosen view and tab stick while moving between events. */
-const viewStore = createStore<View>("json");
+/** The tab sticks while moving between events. */
 const tabStore = createStore<Tab>("payload");
+/**
+ * Milestone 14: the Payload layout, normalized view, JSON wrap and raw prefix
+ * choices are kept across reloads in the UI preferences (lib/prefs.ts).
+ */
+const prefsStore = createStore<InspectorPrefs>(loadInspectorPrefs());
+prefsStore.subscribe(() => saveInspectorPrefs(prefsStore.get()));
+const setPrefs = (patch: Partial<InspectorPrefs>) => prefsStore.set((p) => ({ ...p, ...patch }));
+
+/** Click-to-scroll between the raw block and the normalized side (Milestone 14), for one event and view (`key`). */
+type Reveal = { side: "raw" | "normalized"; index: number; seq: number; key: string };
+const NO_FOLDS: ReadonlySet<string> = new Set();
+type FoldSetter = (f: (keys: ReadonlySet<string>) => ReadonlySet<string>) => void;
+/** The payload boxes are never shorter than this. */
+const MIN_PAYLOAD_PX = 240;
 
 type Detail = { id: string } & ({ state: "error"; message: string } | { state: "ok"; event: NormalizedEvent; evidence: EvidenceLine[] });
 
@@ -153,8 +172,36 @@ function InspectorBody(props: { event: NormalizedEvent; evidence: EvidenceLine[]
   const agentQa = useAgentQa(e, props.qa !== undefined);
   const qa = props.qa ?? agentQa;
   const qaResults: QaResult[] = qa.state === "ok" ? qa.results : [];
-  const view = useSyncExternalStore(viewStore.subscribe, viewStore.get);
+  const prefs = useSyncExternalStore(prefsStore.subscribe, prefsStore.get);
+  const view = prefs.view;
   const tab = useSyncExternalStore(tabStore.subscribe, tabStore.get);
+  const [payloadEl, setPayloadEl] = useState<HTMLDivElement | null>(null);
+  const payloadWidth = useElementWidth(payloadEl);
+  const defaultLayout = defaultPayloadLayout(view, payloadWidth);
+  const layout = effectivePayloadLayout(prefs.payloadLayout, view, payloadWidth);
+  const boxHeight = useFreeHeight(payloadEl, layout === "stacked");
+  // JSON folds belong to one event: another event starts with everything open.
+  const [fold, setFold] = useState<{ id: string; keys: ReadonlySet<string> }>({ id: e.id, keys: NO_FOLDS });
+  const folded = fold.id === e.id ? fold.keys : NO_FOLDS;
+  const setFolded: FoldSetter = useCallback((f) => setFold((x) => ({ id: e.id, keys: f(x.id === e.id ? x.keys : NO_FOLDS) })), [e.id]);
+  const revealKey = `${e.id}|${view}`;
+  const [revealState, setReveal] = useState<Reveal | null>(null);
+  // A click-to-scroll request belongs to the event and view it was made in.
+  const reveal = revealState && revealState.key === revealKey ? revealState : null;
+  const jump = useCallback(
+    (side: Reveal["side"], index: number) => {
+      // The target parameter is never left folded.
+      if (side === "normalized")
+        setFolded((keys) => {
+          if (!keys.has(paramFoldKey(index))) return keys;
+          const n = new Set(keys);
+          n.delete(paramFoldKey(index));
+          return n;
+        });
+      setReveal((r) => ({ side, index, seq: (r?.seq ?? 0) + 1, key: revealKey }));
+    },
+    [revealKey, setFolded],
+  );
   const rows = useMemo(() => paramRows(e), [e]);
   const items = useMemo(() => itemsView(e), [e]);
   const checks = useMemo(() => (evidence ? rawChecks(e, evidence) : e.parameters.map((): RawCheck => "not_checked")), [e, evidence]);
@@ -217,21 +264,54 @@ function InspectorBody(props: { event: NormalizedEvent; evidence: EvidenceLine[]
         )}
         {tab === "payload" ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <SectionLabel>Raw ⇄ normalized</SectionLabel>
-              <Segmented label="Normalized view" value={view} options={VIEWS} onChange={(v) => viewStore.set(v)} />
+              <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                <Segmented
+                  label="Payload layout"
+                  value={layout}
+                  options={LAYOUTS.map((o) => ({ ...o, title: o.value === defaultLayout ? `${o.title} (the default at this width)` : o.title }))}
+                  onChange={(v) => setPrefs({ payloadLayout: prefAfterChoice(v, defaultLayout) })}
+                />
+                <Segmented label="Normalized view" value={view} options={VIEWS} onChange={(v) => setPrefs({ view: v })} />
+              </span>
             </div>
-            {/* Milestone 11: the Table view goes side by side only when each side gets a four-column table (table-layout.ts). */}
-            <div className={`grid grid-cols-1 gap-3 ${view === "table" ? "@[68rem]:grid-cols-2" : "@[34rem]:grid-cols-2"}`}>
-              <RawSide event={e} evidence={evidence} focus={focusParam} onFocus={setFocusParam} />
+            {/* Milestone 14: side by side or stacked (raw above), chosen by the toggle or by the width (payload-layout.ts). */}
+            <div ref={setPayloadEl} data-payload-layout={layout} className={`grid items-start gap-3 ${layout === "side" ? "grid-cols-2" : "grid-cols-1"}`}>
+              <RawBlock
+                event={e}
+                evidence={evidence}
+                focus={focusParam}
+                onFocus={setFocusParam}
+                onJump={jump}
+                reveal={reveal?.side === "raw" ? reveal : null}
+                maxHeight={layout === "side" ? boxHeight : null}
+                showPrefix={prefs.showPrefix}
+              />
               <div className="min-w-0">
                 <SectionLabel className="mb-1.5">Normalized (stored event)</SectionLabel>
-                {view === "json" && <CodeView event={e} qa={qaResults} focus={focusParam} onFocus={setFocusParam} hits={hits} />}
-                {view === "table" && <ParamTable rows={rows} checks={checks} event={e} qa={qaResults} focus={focusParam} onFocus={setFocusParam} hits={hits} />}
+                {view === "json" && (
+                  <CodeView
+                    event={e}
+                    qa={qaResults}
+                    focus={focusParam}
+                    onFocus={setFocusParam}
+                    hits={hits}
+                    wrap={prefs.wrap}
+                    maxHeight={boxHeight}
+                    onJump={jump}
+                    reveal={reveal?.side === "normalized" ? reveal : null}
+                    folded={folded}
+                    setFolded={setFolded}
+                  />
+                )}
+                {view === "table" && (
+                  <ParamTable rows={rows} checks={checks} event={e} qa={qaResults} focus={focusParam} onFocus={setFocusParam} hits={hits} maxHeight={boxHeight} onJump={jump} reveal={reveal?.side === "normalized" ? reveal : null} />
+                )}
                 {view === "tree" && (
-                  <div className="rounded-lg border border-line p-2">
+                  <ResetScroll eventId={e.id} className="nx-scroll overflow-auto rounded-lg border border-line p-2" style={{ maxHeight: boxHeight }}>
                     <JsonTree value={e as unknown as JsonValue} rootLabel="event" initialDepth={2} />
-                  </div>
+                  </ResetScroll>
                 )}
               </div>
             </div>
@@ -376,46 +456,234 @@ function Metadata({ event: e }: { event: NormalizedEvent }) {
   );
 }
 
-function RawSide({ event: e, evidence, focus, onFocus }: { event: NormalizedEvent; evidence: EvidenceLine[] | null; focus: number | null; onFocus: (i: number | null) => void }) {
+/** Gutter markers of the evidence roles (with the role's note as the title), and the legend under the block. */
+const ROLE_MARKS: Record<string, string> = { event: "●", context: "○", typed_source: "◆", sdk_debug: "▲", sdk_logged: "■" };
+const roleMark = (role: string) => ROLE_MARKS[role] ?? "·";
+
+/**
+ * Milestone 14: the raw log lines as one monospace block, one row per raw
+ * record (record number and role marker in the gutter), wrapped at word
+ * boundaries. On the event line the log prefix is muted (or collapsed) and the
+ * event name is semibold; the text itself is never changed.
+ */
+function RawBlock(props: {
+  event: NormalizedEvent;
+  evidence: EvidenceLine[] | null;
+  focus: number | null;
+  onFocus: (i: number | null) => void;
+  onJump: (side: Reveal["side"], index: number) => void;
+  reveal: Reveal | null;
+  /** Side by side: the shared max height (the block scrolls on its own). Stacked: null (not capped). */
+  maxHeight: number | null;
+  showPrefix: boolean;
+}) {
+  const { event: e, evidence, focus, onFocus, onJump, reveal, maxHeight, showPrefix } = props;
+  const scroller = useRef<HTMLOListElement>(null);
+  useScrollReset(scroller, e.id);
+  const lines = useMemo(() => (evidence ? orderedEvidence(evidence) : []), [evidence]);
+  const rendered = useMemo(() => lines.map((l) => ({ l, ...rawLineParts(l.rawText, e, l.role === "event") })), [lines, e]);
+  const hasPrefix = rendered.some((r) => r.prefixEnd !== null);
+  const gutterCh = Math.max(4, ...lines.map((l) => String(l.rawRecordId).length + 1)) + 2;
+  const roles = [...new Set(lines.map((l) => l.role))];
+
+  useRevealed(scroller, reveal, (i) => `[data-param-raw="${i}"]`);
+
   return (
     <div className="min-w-0">
-        <SectionLabel className="mb-1.5">Raw log lines</SectionLabel>
-        {!evidence ? (
-          <p className="text-muted">Loading raw lines…</p>
-        ) : (
-          <ol className="flex flex-col gap-1.5">
-            {orderedEvidence(evidence).map((l) => (
-              <li key={`${l.rawRecordId}-${l.role}`} className="rounded-lg border border-line bg-soft p-1.5">
-                <div className="mb-0.5 flex items-center gap-1.5 text-[10.5px] text-muted">
-                  <Badge tone={l.role === "event" ? "info" : "neutral"} title={ROLE_NOTES[l.role] ?? "Role recorded by the agent"}>
-                    {roleLabel(l.role)}
-                  </Badge>
-                  <span className="font-mono">#{l.rawRecordId}</span>
-                </div>
-                <p className="font-mono text-[11.5px] break-all whitespace-pre-wrap text-ink">
-                  {l.role === "event"
-                    ? segments(l.rawText, highlightRanges(l.rawText, e)).map((s, i) =>
-                        s.paramIndex === null ? (
-                          <span key={i}>{s.text}</span>
+      <SectionLabel className="mb-1.5">Raw log lines</SectionLabel>
+      {!evidence ? (
+        <p className="text-muted">Loading raw lines…</p>
+      ) : lines.length === 0 ? (
+        <p className="text-warn">The agent has no raw lines linked to this event.</p>
+      ) : (
+        <>
+          <div data-raw-block className="flex flex-col overflow-hidden rounded-lg border border-line bg-soft" style={maxHeight !== null ? { maxHeight } : undefined}>
+            <div className="flex min-h-[34px] flex-none items-center justify-between gap-2 border-b border-line px-2.5 py-1">
+              <span className="font-mono text-[11.5px] text-muted">
+                {lines.length} raw line{lines.length === 1 ? "" : "s"}
+              </span>
+              <span className="flex items-center gap-1">
+                {hasPrefix && (
+                  <button
+                    type="button"
+                    aria-pressed={!showPrefix}
+                    onClick={() => setPrefs({ showPrefix: !showPrefix })}
+                    title={showPrefix ? "Collapse the log prefix (date, process, SDK version, tag) to an ellipsis" : "Show the whole log prefix"}
+                    className="rounded px-1 text-[11px] text-muted hover:bg-hover hover:text-ink"
+                  >
+                    {showPrefix ? "Hide prefix" : "Show full prefix"}
+                  </button>
+                )}
+                <CopyButton text={() => rawLinesText(evidence)} label="Copy raw lines" title="The lines exactly as logged, one per line, in log order" />
+              </span>
+            </div>
+            <ol ref={scroller} aria-label="Raw log lines" className="nx-scroll min-h-0 flex-1 overflow-auto py-1.5 font-mono text-[11.5px] leading-[1.55]">
+              {rendered.map(({ l, parts }) => {
+                const own = l.role === "event";
+                return (
+                  <li key={`${l.rawRecordId}-${l.role}`} className="flex gap-2 px-2.5 py-[3px]">
+                    <span className="flex flex-none justify-between gap-1 text-right text-muted select-none" style={{ width: `${gutterCh}ch` }}>
+                      <span className={own ? "text-accent-ink" : ""} title={`${roleLabel(l.role)}: ${ROLE_NOTES[l.role] ?? "Role recorded by the agent"}`}>
+                        {roleMark(l.role)}
+                        <span className="sr-only"> {roleLabel(l.role)}</span>
+                      </span>
+                      <span className="opacity-80">#{l.rawRecordId}</span>
+                    </span>
+                    <span data-raw-text className={`nx-wrap min-w-0 flex-1 ${own ? "text-ink" : "text-muted"}`}>
+                      {parts.map((part, i) =>
+                        part.kind === "prefix" ? (
+                          showPrefix ? (
+                            <span key={i} className="text-muted">
+                              {part.text}
+                            </span>
+                          ) : (
+                            <Fragment key={i}>
+                              <span className="cursor-help text-muted select-none" title={part.text} aria-hidden>
+                                …
+                              </span>
+                              {/* Kept in the text (copying a selection still gives the whole line), but takes no room. */}
+                              <span className="inline-block w-0 overflow-hidden align-bottom whitespace-nowrap">{part.text}</span>
+                            </Fragment>
+                          )
+                        ) : part.kind === "name" ? (
+                          <span key={i} className="font-semibold">
+                            {part.text}
+                          </span>
+                        ) : part.paramIndex === null ? (
+                          <span key={i}>{part.text}</span>
                         ) : (
                           <mark
                             key={i}
-                            onMouseEnter={() => onFocus(s.paramIndex)}
+                            data-param-raw={part.paramIndex}
+                            tabIndex={-1}
+                            title="Show this parameter in the normalized view"
+                            onMouseEnter={() => onFocus(part.paramIndex)}
                             onMouseLeave={() => onFocus(null)}
-                            className={`rounded-sm ${focus === s.paramIndex ? "bg-accent text-on-accent" : "bg-accent-soft text-ink"}`}
+                            onClick={() => onJump("normalized", part.paramIndex!)}
+                            className={`cursor-pointer rounded-sm focus:outline-2 focus:outline-focus ${focus === part.paramIndex ? "bg-accent text-on-accent" : "bg-accent-soft text-ink"}`}
                           >
-                            {s.text}
+                            {part.text}
                           </mark>
                         ),
-                      )
-                    : l.rawText}
-                </p>
-              </li>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted">
+            {roles.map((r) => (
+              <span key={r} title={ROLE_NOTES[r] ?? "Role recorded by the agent"}>
+                <span className={`font-mono ${r === "event" ? "text-accent-ink" : ""}`} aria-hidden>
+                  {roleMark(r)}
+                </span>{" "}
+                {roleLabel(r)}
+              </span>
             ))}
-          </ol>
-        )}
-      </div>
+          </p>
+        </>
+      )}
+    </div>
   );
+}
+
+/** Content width of an element, kept current with a ResizeObserver (0 before the first layout). Works when the element changes. */
+function useElementWidth(el: HTMLElement | null): number {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!el) return;
+    // Fires once on observe (before the first paint), then on every size change.
+    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return width;
+}
+
+/** The nearest scrolling ancestor (the Live inspector panel, a side panel), or null for the page. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if (oy === "auto" || oy === "scroll") return p;
+  }
+  return null;
+}
+
+/** Room for the section label above each box and the panel's bottom padding. */
+const PAYLOAD_BOX_RESERVE_PX = 22 + 18;
+
+/**
+ * Milestone 14: the payload boxes' max height, at least MIN_PAYLOAD_PX.
+ * Side by side: the free height of the panel the Inspector is in (its visible
+ * height, up to its max-height) below the payload's top, so both boxes fit
+ * without scrolling the panel. Stacked: the normalized box sits under the
+ * uncapped raw block, so the panel scrolls to it anyway; it gets the panel's
+ * visible height (less room for a label and the panel's padding).
+ */
+function useFreeHeight(el: HTMLElement | null, stacked: boolean): number {
+  const [h, setH] = useState(MIN_PAYLOAD_PX);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const scroller = scrollParent(el);
+    const measure = () => {
+      let visible: number;
+      let offset: number;
+      if (scroller) {
+        const max = parseFloat(getComputedStyle(scroller).maxHeight);
+        visible = Number.isFinite(max) ? max : scroller.clientHeight;
+        offset = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      } else {
+        visible = window.innerHeight;
+        offset = el.getBoundingClientRect().top + window.scrollY;
+      }
+      setH(Math.max(MIN_PAYLOAD_PX, Math.floor(visible - (stacked ? PAYLOAD_BOX_RESERVE_PX : offset) - PAYLOAD_BOX_RESERVE_PX)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(scroller ?? document.documentElement);
+    // Anything above the payload (header, warnings, search note) changes its offset.
+    if (el.parentElement) ro.observe(el.parentElement);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [el, stacked]);
+  return h;
+}
+
+/** Milestone 14: a box starts at the top when another event is selected, and keeps its position when the same event is updated. */
+function useScrollReset(ref: RefObject<HTMLElement | null>, eventId: string) {
+  useLayoutEffect(() => {
+    if (ref.current) {
+      ref.current.scrollTop = 0;
+      ref.current.scrollLeft = 0;
+    }
+  }, [ref, eventId]);
+}
+
+function ResetScroll({ eventId, className, style, children }: { eventId: string; className: string; style: CSSProperties; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useScrollReset(ref, eventId);
+  return (
+    <div ref={ref} className={className} style={style}>
+      {children}
+    </div>
+  );
+}
+
+/** Scrolls a click-to-scroll target into view inside `box` and focuses it, once per request. */
+function useRevealed(box: RefObject<HTMLElement | null>, reveal: Reveal | null, selector: (index: number) => string, ready = true) {
+  const done = useRef(0);
+  useEffect(() => {
+    if (!reveal || !ready || done.current === reveal.seq) return;
+    const el = box.current?.querySelector<HTMLElement>(selector(reveal.index));
+    if (!el) return;
+    done.current = reveal.seq;
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    el.focus({ preventScroll: true });
+  });
 }
 
 /**
@@ -436,7 +704,7 @@ function SearchHits({ names, shown }: { names: readonly string[]; shown: boolean
           className="font-semibold text-accent-ink underline underline-offset-2"
           onClick={() => {
             tabStore.set("payload");
-            viewStore.set("table");
+            setPrefs({ view: "table" });
           }}
         >
           Show in Table
@@ -448,66 +716,171 @@ function SearchHits({ names, shown }: { names: readonly string[]; shown: boolean
 
 const TOKEN_CLASS: Record<TokenKind, string> = { key: "text-code-key", str: "text-code-str", num: "text-code-num", lit: "text-code-lit", punct: "" };
 
+const FOLD_BORDER = { fail: "border-[#ef7c8b] bg-[#f96b7d19]", warning: "border-[#e2ae58] bg-[#ffba4917]", hit: "border-[#3de6c3] bg-[#3de6c31f]" } as const;
+
 /**
  * The stored event JSON with line numbers, in a dark code box (both themes).
  * Markers come only from QA findings that name a parameter; required failures
  * for a parameter the event lacks show as dashed rows that are not part of the JSON.
+ *
+ * Milestone 14: long lines wrap (hanging indent, no line number on continuation
+ * rows) unless Wrap is off; parameter objects and the device, app, timestamps
+ * and capture objects fold from the gutter. Both only change what is shown.
  */
-function CodeView({ event: e, qa, focus, onFocus, hits }: { event: NormalizedEvent; qa: readonly QaResult[]; focus: number | null; onFocus: (i: number | null) => void; hits: ReadonlySet<number> }) {
+function CodeView(props: {
+  event: NormalizedEvent;
+  qa: readonly QaResult[];
+  focus: number | null;
+  onFocus: (i: number | null) => void;
+  hits: ReadonlySet<number>;
+  wrap: boolean;
+  maxHeight: number;
+  onJump: (side: Reveal["side"], index: number) => void;
+  reveal: Reveal | null;
+  folded: ReadonlySet<string>;
+  setFolded: FoldSetter;
+}) {
+  const { event: e, qa, focus, onFocus, hits, wrap, maxHeight, onJump, reveal, folded, setFolded } = props;
   const json = useMemo(() => eventJson(e), [e]);
   const a = useMemo(() => annotateEventJson(json, qa), [json, qa]);
+  const ranges = useMemo(() => foldRanges(a.lines), [a.lines]);
+  const toggle = (key: string) =>
+    setFolded((s) => {
+      const n = new Set(s);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
+  const rows = useMemo(() => visibleRows(a.lines, ranges, folded), [a.lines, ranges, folded]);
+  const box = useRef<HTMLDivElement>(null);
+  useScrollReset(box, e.id);
+  useRevealed(box, reveal, (i) => `[data-param-norm="${i}"]`);
+
   const missingRows = a.missing.map((m) => (
-    <div key={m.id} className="flex min-w-max border-y border-dashed border-[#bb6979] bg-[#f96b7d14]">
-      <span className="w-9 flex-none pr-3 text-right text-code-dim select-none" aria-hidden>
+    <div key={m.id} className={`flex border-y border-dashed border-[#bb6979] bg-[#f96b7d14] ${wrap ? "" : "min-w-max"}`}>
+      <span className="w-12 flex-none pr-3 text-right text-code-dim select-none" aria-hidden>
         ·
       </span>
-      <span className="pr-3 whitespace-pre text-code-error">
+      <span className={`pr-3 text-code-error ${wrap ? "nx-wrap min-w-0 flex-1" : "whitespace-pre"}`}>
         {"      "}missing: {m.target.kind === "parameter" ? m.target.name : targetText(m)}
         <span className="pl-4 font-sans text-[11px]">{m.message}</span>
       </span>
     </div>
   ));
+  const anyFolded = folded.size > 0;
+  const textClass = wrap ? "nx-wrap min-w-0 flex-1 pr-3" : "whitespace-pre pr-3";
+  const indent = (t: string): CSSProperties | undefined => {
+    if (!wrap) return undefined;
+    const n = lineIndent(t);
+    return n ? { paddingLeft: `${n}ch`, textIndent: `-${n}ch` } : undefined;
+  };
+  const tokens = (t: string) =>
+    tokenizeJsonLine(t).map((tok, i) => (
+      <span key={i} className={TOKEN_CLASS[tok.kind]}>
+        {tok.text}
+      </span>
+    ));
+
   return (
-    <div data-theme="dark" className="overflow-hidden rounded-lg border border-[#19243b] bg-code-bg text-code-ink">
-      <div className="flex min-h-[34px] items-center justify-between gap-2 border-b border-code-line bg-code-top px-3 py-1">
+    <div data-theme="dark" className="flex flex-col overflow-hidden rounded-lg border border-[#19243b] bg-code-bg text-code-ink" style={{ maxHeight }}>
+      <div className="flex min-h-[34px] flex-none items-center justify-between gap-2 border-b border-code-line bg-code-top px-3 py-1">
         <span className="flex items-center gap-1.5 font-mono text-[12px] text-code-ink">
           <Icon name="file" size={13} className="text-code-dim" /> event.json
         </span>
-        <CopyButton text={() => json} label="Copy" title="Copy the event JSON (same as Copy JSON)" className="text-code-ink hover:bg-[#34415a] hover:text-white" />
+        <span className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-pressed={wrap}
+            onClick={() => setPrefs({ wrap: !wrap })}
+            title={wrap ? "Long lines wrap. Turn off to scroll sideways instead." : "Long lines scroll sideways. Turn on to wrap them."}
+            className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-[#34415a] hover:text-white ${wrap ? "text-code-ink" : "text-code-dim"}`}
+          >
+            <Icon name="wrap" size={12} /> Wrap {wrap ? "on" : "off"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFolded(() => (anyFolded ? new Set() : foldAll(ranges, protectedLines(a.lines, hits))))}
+            title={anyFolded ? "Open every folded object" : "Fold every parameter and the device, app, timestamps and capture objects, except those with a QA finding or a search match"}
+            className="rounded px-1.5 py-0.5 text-[11px] text-code-ink hover:bg-[#34415a] hover:text-white"
+          >
+            {anyFolded ? "Unfold all" : "Fold all"}
+          </button>
+          <CopyButton text={() => json} label="Copy" title="Copy the event JSON (same as Copy JSON)" className="text-code-ink hover:bg-[#34415a] hover:text-white" />
+        </span>
       </div>
-      <div className="nx-code-scroll max-h-[clamp(240px,40vh,460px)] overflow-auto py-2.5 font-mono text-[12px] leading-[1.8]" role="region" aria-label="Event JSON" tabIndex={0}>
-        {a.lines.map((l) => {
+      <div ref={box} className="nx-code-scroll min-h-0 flex-1 overflow-auto py-2.5 font-mono text-[12px] leading-[1.8]" role="region" aria-label="Event JSON" tabIndex={0}>
+        {rows.map(({ line: l, range, folded: isFolded, hidden }) => {
+          const shown = isFolded ? [l, ...hidden] : [l];
           const f = l.findings;
-          const sev = f.length === 0 ? null : f[0].status === "fail" ? "fail" : "warning";
-          const hit = l.paramIndex !== null && hits.has(l.paramIndex);
+          const hiddenFindings = isFolded ? hidden.flatMap((h) => h.findings) : [];
+          const allFindings = [...f, ...hiddenFindings];
+          const sev = allFindings.length === 0 ? null : allFindings.some((r) => r.status === "fail") ? "fail" : "warning";
+          const hit = shown.some((x) => x.paramIndex !== null && hits.has(x.paramIndex));
+          const p = l.paramIndex;
+          const closing = isFolded ? hidden[hidden.length - 1].text.trim() : "";
+          const missingHere = a.missingAfter !== null && shown.some((x) => x.no === a.missingAfter);
           return (
             <div key={l.no} data-search-match={hit || undefined}>
               <div
-                onMouseEnter={l.paramIndex !== null ? () => onFocus(l.paramIndex) : undefined}
-                onMouseLeave={l.paramIndex !== null ? () => onFocus(null) : undefined}
-                className={`flex min-w-max border-l-2 ${sev === "fail" ? "border-[#ef7c8b] bg-[#f96b7d19]" : sev === "warning" ? "border-[#e2ae58] bg-[#ffba4917]" : hit ? "border-[#3de6c3] bg-[#3de6c31f]" : l.paramIndex !== null && focus === l.paramIndex ? "border-transparent bg-[#3de6c314]" : "border-transparent"}`}
+                data-param-norm={p ?? undefined}
+                tabIndex={p !== null ? -1 : undefined}
+                title={p !== null ? "Show this parameter in the raw log lines" : undefined}
+                onMouseEnter={p !== null ? () => onFocus(p) : undefined}
+                onMouseLeave={p !== null ? () => onFocus(null) : undefined}
+                onClick={p !== null ? () => onJump("raw", p) : undefined}
+                className={`flex border-l-2 focus:outline-1 focus:-outline-offset-1 focus:outline-[#3de6c3] ${wrap ? "" : "min-w-max"} ${p !== null ? "cursor-pointer" : ""} ${sev ? FOLD_BORDER[sev] : hit ? FOLD_BORDER.hit : p !== null && focus === p ? "border-transparent bg-[#3de6c314]" : "border-transparent"}`}
               >
-                <span className="w-9 flex-none pr-3 text-right text-code-dim select-none" aria-hidden>
-                  {l.no}
+                <span className="flex w-12 flex-none items-start justify-end gap-0.5 pr-3 text-code-dim select-none">
+                  {range && (
+                    <button
+                      type="button"
+                      aria-expanded={!isFolded}
+                      aria-label={`${isFolded ? "Unfold" : "Fold"} ${range.paramIndex !== null ? `parameter ${range.label}` : range.label} (${range.end - range.start + 1} lines)`}
+                      title={isFolded ? "Unfold" : "Fold"}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        toggle(foldKey(range));
+                      }}
+                      className="w-3 leading-[inherit] text-code-dim hover:text-white"
+                    >
+                      {isFolded ? "▸" : "▾"}
+                    </button>
+                  )}
+                  <span aria-hidden>{l.no}</span>
                 </span>
-                <span className="pr-3 whitespace-pre">
-                  {tokenizeJsonLine(l.text).map((t, i) => (
-                    <span key={i} className={TOKEN_CLASS[t.kind]}>
-                      {t.text}
-                    </span>
-                  ))}
+                <span data-code-text className={textClass} style={indent(l.text)}>
+                  {tokens(l.text)}
+                  {isFolded && (
+                    <button
+                      type="button"
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        toggle(foldKey(range!));
+                      }}
+                      className="text-code-dim hover:text-white"
+                      title="Unfold"
+                    >
+                      {" … "}
+                      {tokens(closing)}
+                      <span className="pl-2 font-sans text-[11px] italic">
+                        {range!.paramIndex !== null ? `${range!.label} · ` : ""}
+                        {hidden.length} lines folded
+                      </span>
+                    </button>
+                  )}
                 </span>
               </div>
-              {f.map((r) => (
-                <div key={r.id} className={`flex items-start gap-1.5 py-0.5 pr-3 pl-[54px] font-sans text-[11.5px] leading-[1.4] ${r.status === "fail" ? "text-code-error" : "text-code-warn"}`}>
-                  <Icon name={r.status === "fail" ? "error" : "warning"} size={12} className="mt-0.5" />
-                  <span>
-                    <span className="sr-only">{r.status === "fail" ? "Rule failure: " : "Possible duplicate: "}</span>
-                    {checkLabel(r)} · {r.message}
-                  </span>
-                </div>
-              ))}
-              {a.missingAfter === l.no && missingRows}
+              {!isFolded &&
+                f.map((r) => (
+                  <div key={r.id} className={`flex items-start gap-1.5 py-0.5 pr-3 pl-[66px] font-sans text-[11.5px] leading-[1.4] ${r.status === "fail" ? "text-code-error" : "text-code-warn"}`}>
+                    <Icon name={r.status === "fail" ? "error" : "warning"} size={12} className="mt-0.5" />
+                    <span>
+                      <span className="sr-only">{r.status === "fail" ? "Rule failure: " : "Possible duplicate: "}</span>
+                      {checkLabel(r)} · {r.message}
+                    </span>
+                  </div>
+                ))}
+              {missingHere && missingRows}
             </div>
           );
         })}
@@ -572,10 +945,23 @@ function useWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
-function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: NormalizedEvent; qa: readonly QaResult[]; focus: number | null; onFocus: (i: number | null) => void; hits: ReadonlySet<number> }) {
-  const { rows, checks, event, qa, focus, onFocus, hits } = props;
+function ParamTable(props: {
+  rows: ParamRow[];
+  checks: RawCheck[];
+  event: NormalizedEvent;
+  qa: readonly QaResult[];
+  focus: number | null;
+  onFocus: (i: number | null) => void;
+  hits: ReadonlySet<number>;
+  maxHeight: number;
+  onJump: (side: Reveal["side"], index: number) => void;
+  reveal: Reveal | null;
+}) {
+  const { rows, checks, event, qa, focus, onFocus, hits, maxHeight, onJump, reveal } = props;
   const missing = useMemo(() => missingParameters(qa), [qa]);
   const [box, width] = useWidth<HTMLDivElement>();
+  useScrollReset(box, event.id);
+  useRevealed(box, reveal, (i) => `[data-param-norm="${i}"]`);
   // Milestone 11: columns follow the table's own width so Raw value keeps ≥ 16 characters (table-layout.ts).
   const layout = tableLayout(width);
   const typeCol = layout.typePx !== null;
@@ -584,7 +970,7 @@ function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: Normal
   const headers = [typeCol ? "Parameter" : "Parameter · type", qaCol ? "Raw value" : "Raw value · QA finding", ...(typeCol ? ["Stored type"] : []), ...(qaCol ? ["QA finding"] : [])];
   return (
     <section aria-label="Parameters" data-table-tier={layout.tier}>
-      <div ref={box} className="nx-scroll max-h-[466px] overflow-auto rounded-lg border border-line">
+      <div ref={box} className="nx-scroll overflow-auto rounded-lg border border-line" style={{ maxHeight }}>
         <table className="w-full table-fixed border-collapse text-left font-mono text-[12px] leading-[1.5]">
           <colgroup>
             <col style={{ width: `${layout.paramPct}%` }} />
@@ -610,11 +996,20 @@ function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: Normal
                 <tr
                   key={p.index}
                   data-search-match={hit || undefined}
+                  data-param-norm={p.index}
+                  tabIndex={-1}
+                  title="Show this parameter in the raw log lines"
                   onMouseEnter={() => onFocus(p.index)}
                   onMouseLeave={() => onFocus(null)}
-                  className={`group border-t border-line align-top ${sev === "fail" ? "bg-error-soft" : sev === "warning" ? "bg-warn-soft" : hit || focus === p.index ? "bg-accent-soft" : ""}`}
+                  onClick={(ev) => {
+                    // Selecting text in a cell is not a click on the row.
+                    if (!window.getSelection()?.isCollapsed) return;
+                    if ((ev.target as HTMLElement).closest("button, a")) return;
+                    onJump("raw", p.index);
+                  }}
+                  className={`group cursor-pointer border-t border-line align-top focus:outline-2 focus:-outline-offset-2 focus:outline-focus ${sev === "fail" ? "bg-error-soft" : sev === "warning" ? "bg-warn-soft" : hit || focus === p.index ? "bg-accent-soft" : ""}`}
                 >
-                  <td className={`px-2.5 py-2 break-all text-ink ${hit ? "shadow-[inset_3px_0_0_var(--color-accent)]" : ""}`}>
+                  <td className={`nx-wrap px-2.5 py-2 text-ink ${hit ? "shadow-[inset_3px_0_0_var(--color-accent)]" : ""}`}>
                     {p.name}
                     {hit && (
                       <span className="ml-1.5 inline-block font-sans align-middle">
@@ -639,11 +1034,11 @@ function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: Normal
                   </td>
                   <td className="px-2.5 py-2">
                     <div className="flex items-start gap-1">
-                      <span className="min-w-0 flex-1 break-all whitespace-pre-wrap text-ink">{p.rawValue === "" ? <span className="font-sans text-muted">(empty)</span> : p.rawValue}</span>
+                      <span className="nx-wrap min-w-0 flex-1 text-ink">{p.rawValue === "" ? <span className="font-sans text-muted">(empty)</span> : p.rawValue}</span>
                       <CopyButton text={() => p.rawValue} title="Copy the exact logged value" className="opacity-0 group-hover:opacity-100 focus:opacity-100" />
                     </div>
                     {p.typedValueJson !== null && (p.differsFromRaw || p.nested) && (
-                      <div className="mt-0.5 text-[11px] break-all text-sub" title="Typed value from a typed source (JSON)">
+                      <div className="nx-wrap mt-0.5 text-[11px] text-sub" title="Typed value from a typed source (JSON)">
                         typed: {p.nested ? `${p.type} (see Tree)` : p.typedValueJson}
                       </div>
                     )}
@@ -671,7 +1066,7 @@ function ParamTable(props: { rows: ParamRow[]; checks: RawCheck[]; event: Normal
             })}
             {missing.map((m) => (
               <tr key={m.id} className="border-y border-dashed border-error bg-error-soft align-top">
-                <td className="px-2.5 py-2 break-all text-error">{m.target.kind === "parameter" ? m.target.name : targetText(m)}</td>
+                <td className="nx-wrap px-2.5 py-2 text-error">{m.target.kind === "parameter" ? m.target.name : targetText(m)}</td>
                 <td className="px-2.5 py-2 font-sans text-muted">
                   not in the event
                   {!qaCol && <Findings findings={[m]} className="mt-1.5" />}

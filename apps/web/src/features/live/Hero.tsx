@@ -13,6 +13,7 @@ import { useStore } from "../../lib/store.ts";
 import { readiness } from "../devices/readiness.ts";
 import { activityBuckets, captureDuration, formatDuration, type ActivityBucket } from "./model.ts";
 import { CapturePill } from "./status.tsx";
+import { ATTENTION_TAB_ID, openNeedsAttention, WORKBENCH_PANEL_ID } from "./tabs.ts";
 
 const DASH = "—";
 
@@ -110,7 +111,17 @@ export function Hero({
       {capturing || session ? (
         <div className="flex items-center justify-between gap-4 self-stretch border-x border-hero-line px-[clamp(17px,2.4vw,44px)] py-3">
           <Metric label="Events" value={String(active ? active.counts.events : events.total)} title="Events stored in this session" />
-          <Metric label="Need attention" value={String(needAttention)} title="Loaded events with at least one QA finding (a rule failure or a possible duplicate)" attention={needAttention > 0} />
+          <Metric
+            label="Need attention"
+            value={String(needAttention)}
+            title="Loaded events with at least one QA finding (a rule failure or a possible duplicate). Opens the Needs attention list."
+            attention={needAttention > 0}
+            controls={WORKBENCH_PANEL_ID}
+            onClick={() => {
+              openNeedsAttention(!window.matchMedia("(min-width: 1024px)").matches);
+              requestAnimationFrame(() => document.getElementById(ATTENTION_TAB_ID)?.focus());
+            }}
+          />
           <Metric
             label="Duration"
             value={duration ? formatDuration(duration.activeMs) : DASH}
@@ -139,13 +150,23 @@ export function Hero({
   );
 }
 
-function Metric({ label, value, title, attention = false }: { label: string; value: string; title: string; attention?: boolean }) {
-  return (
-    <div title={title}>
-      <div className="text-[12px] font-medium text-hero-sub">{label}</div>
+function Metric(props: { label: string; value: string; title: string; attention?: boolean; onClick?: () => void; controls?: string }) {
+  const { label, value, title, attention = false, onClick, controls } = props;
+  const body = (
+    <>
+      <span className="block text-[12px] font-medium text-hero-sub">{label}</span>
       <strong className={`mt-1 block font-mono text-[clamp(22px,2vw,32px)] leading-[1.25] font-medium tracking-[-1.4px] tabular-nums ${attention ? "text-error" : ""}`}>{value}</strong>
-    </div>
+    </>
   );
+  // Milestone 14: Need attention opens the stream card's Needs attention tab; it looks the same apart from a hover state.
+  if (onClick) {
+    return (
+      <button type="button" title={title} aria-controls={controls} onClick={onClick} className="-m-2 cursor-pointer rounded-lg p-2 text-left text-hero-ink hover:bg-white/[0.07]">
+        {body}
+      </button>
+    );
+  }
+  return <div title={title}>{body}</div>;
 }
 
 /** Readiness at a glance when not capturing: what is done, and the first thing still in the way. */

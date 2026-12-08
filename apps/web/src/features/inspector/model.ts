@@ -212,12 +212,15 @@ export function rawChecks(e: NormalizedEvent, evidence: readonly EvidenceLine[])
   return e.parameters.map((p) => (lines.some((l) => l.includes(paramNeedle(e, p))) ? "found" : "not_found"));
 }
 
-/** Where the parameters sit in an event line, for highlighting: [start, end) ranges of `key=value`. */
-export function highlightRanges(line: string, e: NormalizedEvent): Array<{ start: number; end: number; paramIndex: number }> {
+/**
+ * Where the parameters sit in an event line, for highlighting: [start, end) ranges of `key=value`.
+ * `from` (Milestone 14): search only from there, so text in the log prefix is never taken for a parameter.
+ */
+export function highlightRanges(line: string, e: NormalizedEvent, from = 0): Array<{ start: number; end: number; paramIndex: number }> {
   const out: Array<{ start: number; end: number; paramIndex: number }> = [];
   e.parameters.forEach((p, paramIndex) => {
     const needle = paramNeedle(e, p);
-    const start = line.indexOf(needle);
+    const start = line.indexOf(needle, from);
     if (start >= 0) out.push({ start, end: start + needle.length, paramIndex });
   });
   out.sort((a, b) => a.start - b.start);
@@ -236,6 +239,91 @@ export function segments(line: string, ranges: ReadonlyArray<{ start: number; en
   }
   if (at < line.length) out.push({ text: line.slice(at), paramIndex: null });
   return out;
+}
+
+// --- raw log block (Milestone 14) ----------------------------------------------
+
+/** iOS: the I-ACS023051 record's text before the values. */
+const IOS_EVENT_MARK = "Logging event: origin, name, params:";
+/** Android: after the logcat header and the tag (`V FA-SVC  : ` threadtime, `V/FA-SVC  ( 3712): ` time). */
+const ANDROID_EVENT_MARK = "Logging event:";
+
+/**
+ * Where the log prefix of an event line ends: after `Logging event: origin,
+ * name, params:` (iOS) or after the tag and `Logging event:` (Android). Null
+ * when the line has no recognisable prefix: it is then shown in full, as before.
+ * A text search only; nothing is parsed and the line is never changed.
+ */
+export function logPrefixEnd(line: string): number | null {
+  const ios = line.indexOf(IOS_EVENT_MARK);
+  if (ios > 0) return ios + IOS_EVENT_MARK.length;
+  const android = line.indexOf(ANDROID_EVENT_MARK);
+  // The tag separator must come right before it: `FA-SVC  : Logging event:` or `( 3712): Logging event:`.
+  if (android > 0 && /:\s+$/.test(line.slice(0, android))) return android + ANDROID_EVENT_MARK.length;
+  return null;
+}
+
+/** [start, end) of the event name in an event line, after the prefix: `name=<event>` (Android) or `, <event>,` (iOS). */
+export function eventNameRange(line: string, eventName: string, from: number): { start: number; end: number } | null {
+  if (!eventName) return null;
+  const android = line.indexOf(`name=${eventName}`, from);
+  if (android >= 0) {
+    const after = line[android + 5 + eventName.length];
+    if (after === undefined || after === "(" || after === ",") return { start: android + 5, end: android + 5 + eventName.length };
+  }
+  // iOS: `params: app, screen_view (_vs), {` (or `, name,` when there is no short name).
+  for (let i = line.indexOf(`, ${eventName}`, from); i >= 0; i = line.indexOf(`, ${eventName}`, i + 1)) {
+    const rest = line.slice(i + 2 + eventName.length, i + 4 + eventName.length);
+    if (rest.startsWith(",") || rest === " (") return { start: i + 2, end: i + 2 + eventName.length };
+  }
+  return null;
+}
+
+export type RawPartKind = "prefix" | "name" | "text";
+export interface RawPart {
+  text: string;
+  kind: RawPartKind;
+  /** The parameter this text is (`name=value`), for the hover and click pairing. */
+  paramIndex: number | null;
+}
+
+/**
+ * An event line cut into its log prefix (muted), the event name (semibold),
+ * the parameters' `name=value` texts and the text between. Joining the parts
+ * gives the line back exactly. Other lines (context, upload batch…) are one
+ * plain part.
+ */
+export function rawLineParts(line: string, e: NormalizedEvent, isEventLine: boolean): { parts: RawPart[]; prefixEnd: number | null } {
+  if (!isEventLine) return { parts: line ? [{ text: line, kind: "text", paramIndex: null }] : [], prefixEnd: null };
+  const prefixEnd = logPrefixEnd(line);
+  const from = prefixEnd ?? 0;
+  const ranges = highlightRanges(line, e, from);
+  let name = prefixEnd === null ? null : eventNameRange(line, e.eventName, from);
+  if (name && ranges.some((r) => r.start < name!.end && name!.start < r.end)) name = null;
+  const marks: Array<{ start: number; end: number; kind: RawPartKind; paramIndex: number | null }> = [
+    ...(prefixEnd !== null ? [{ start: 0, end: prefixEnd, kind: "prefix" as const, paramIndex: null }] : []),
+    ...(name ? [{ ...name, kind: "name" as const, paramIndex: null }] : []),
+    ...ranges.map((r) => ({ start: r.start, end: r.end, kind: "text" as const, paramIndex: r.paramIndex })),
+  ].sort((a, b) => a.start - b.start);
+  const parts: RawPart[] = [];
+  let at = 0;
+  for (const m of marks) {
+    if (m.start > at) parts.push({ text: line.slice(at, m.start), kind: "text", paramIndex: null });
+    parts.push({ text: line.slice(m.start, m.end), kind: m.kind, paramIndex: m.paramIndex });
+    at = m.end;
+  }
+  if (at < line.length) parts.push({ text: line.slice(at), kind: "text", paramIndex: null });
+  return { parts, prefixEnd };
+}
+
+/** "Copy raw lines": the lines exactly as logged, one per line, in log order (a record linked twice is copied once). */
+export function rawLinesText(lines: readonly EvidenceLine[]): string {
+  const byRecord = new Map<number, EvidenceLine>();
+  for (const l of lines) if (!byRecord.has(l.rawRecordId)) byRecord.set(l.rawRecordId, l);
+  return [...byRecord.values()]
+    .sort((a, b) => a.rawRecordId - b.rawRecordId)
+    .map((l) => l.rawText)
+    .join("\n");
 }
 
 /** The event as stored, for "Copy event JSON" and the JSON view. */
