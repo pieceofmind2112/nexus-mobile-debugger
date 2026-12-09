@@ -22,7 +22,7 @@ The prototype is a **visual and interaction reference only**. All of its data is
 | G6 | PDF validation report | LATER | — |
 | G7 | Pause capture | DONE (M7, iOS checked in M10) | Nothing from the paused window is stored |
 | G8 | Navigation | DONE (M7, M12) | No Sequences or Catalog tab |
-| G9 | Light and dark themes | DONE (M7, M10) | Default light until Nexus Studio sets it |
+| G9 | Light and dark themes | DONE (M7, M10) | Default light until Nexus Studio sets it; Windows 98 added (not in the prototype) |
 | G10 | Inter font and icons | DONE (M7) | Fine for now; Nexus Studio may replace it |
 | G11 | CSP | DONE (M7, M10) | No change beyond one hashed inline script |
 | G12 | Hero card | DONE (M7, M15) | — |
@@ -126,6 +126,8 @@ These points still hold when it comes back:
 The prototype's light and dark themes come from semantic tokens in `apps/web/src/styles/index.css`, with light as the default. A saved dark theme applies before the first paint (Milestone 10).
 
 The light theme's info blue is `#3567ab`, not the planned `#3d6fb6`, which failed WCAG AA on its soft background (`docs/roadmap.md`).
+
+A third theme, **Windows 98**, with nine Appearance schemes, was added after Milestone 16. It is not in the prototype; it repaints the same tokens (`docs/roadmap.md`, *Done after Milestone 16*).
 
 **Nexus Studio:** the default theme follows the Nexus Studio setting once integrated.
 

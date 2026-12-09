@@ -201,7 +201,7 @@ describe("§3 audit: request checks", () => {
 /** The UI's real index.html (source; the build copies its inline script byte for byte). */
 const WEB_INDEX = readFileSync(fileURLToPath(new URL("../../../apps/web/index.html", import.meta.url)), "utf8");
 /** Milestone 10: the SHA-256 of the theme script in apps/web/index.html. Changing the script changes this pin. */
-const THEME_SCRIPT_HASH = "'sha256-GxJREWDSjirRs+z9XOyeGzgt0M8e972WhpaNT3u6hfw='";
+const THEME_SCRIPT_HASH = "'sha256-v/G5YySrKVMF/29L8YrT9VjPpmOzLLSgLSVAKS0bMho='";
 const cspWith = (scriptSrc: string, port: string | undefined) =>
   `default-src 'self'; ${scriptSrc}; style-src 'self'; img-src 'self' data:; ` +
   `connect-src 'self' ws://127.0.0.1:${port} ws://localhost:${port}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
@@ -256,7 +256,7 @@ describe("§3 audit: the served index page", () => {
     const dist = distWith(WEB_INDEX);
     const { app } = setup(dist);
     const before = (await app.inject({ method: "GET", url: "/", headers: { host: HOST } })).headers["content-security-policy"];
-    const changed = WEB_INDEX.replace('p.theme==="dark"', 'p.theme==="dark"&&1');
+    const changed = WEB_INDEX.replace('p.theme==="win98"))', 'p.theme==="win98"&&1))');
     expect(changed).not.toBe(WEB_INDEX);
     writeFileSync(join(dist, "index.html"), changed);
     const after = (await app.inject({ method: "GET", url: "/", headers: { host: HOST } })).headers["content-security-policy"];

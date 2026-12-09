@@ -1,15 +1,16 @@
 /**
- * The Live debugger's hero card (dark in both themes). Shows only what the
+ * The Live debugger's hero card (dark in light and dark; a silver window under Windows 98). Shows only what the
  * agent knows; anything it does not know is an em dash.
  */
 import { useEffect, useMemo, useState } from "react";
 import { isIosDebugStatus, type CaptureStatusInfo, type ListedDevice, type PauseInterval, type SessionDetail } from "@nexus-mobile/event-engine/protocol";
-import { useActions, useApp, useRuntime } from "../../app/context.tsx";
+import { useActions, useApp, useRuntime, useTheme } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { isActive } from "../../app/state.ts";
 import { Icon } from "../../components/icons.tsx";
 import { Badge, Button, StatusPill } from "../../components/ui.tsx";
 import { useStore } from "../../lib/store.ts";
+import { fixedSurfaceTheme } from "../../lib/theme.ts";
 import { readiness } from "../devices/readiness.ts";
 import { activityBuckets, captureDuration, formatDuration, heroIdentity, type ActivityBucket } from "./model.ts";
 import { CapturePill } from "./status.tsx";
@@ -64,10 +65,11 @@ export function Hero({
   const state = active?.state ?? session?.status ?? ended?.state ?? null;
   // Milestone 15: the identity belongs to the shown session; the selected device is named below it when they differ.
   const { model, os, platform, selectedOther } = heroIdentity(device, active, session);
+  const [{ theme }] = useTheme();
 
   return (
     <section
-      data-theme="dark"
+      data-theme={fixedSurfaceTheme(theme)}
       aria-label="Current capture"
       className="nx-hero relative isolate mb-5 grid min-h-[150px] grid-cols-[minmax(300px,1.17fr)_minmax(300px,1fr)_minmax(200px,.85fr)] items-center overflow-hidden rounded-[13px] border border-hero-line text-hero-ink shadow-card max-[1100px]:grid-cols-[minmax(270px,1.1fr)_minmax(240px,1fr)] max-[1100px]:[&>*:nth-child(3)]:col-span-2 max-[1100px]:[&>*:nth-child(3)]:border-t max-[1100px]:[&>*:nth-child(3)]:py-3"
     >

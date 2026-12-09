@@ -1,6 +1,6 @@
 /** UI preferences kept between visits. Never captured data, never the token. */
 import { PREFS_KEY } from "./storage-keys.ts";
-import { parseTheme, type Theme } from "./theme.ts";
+import { parseTheme, parseWin98Scheme, type Theme, type Win98Scheme } from "./theme.ts";
 
 const KEY = PREFS_KEY;
 export const MAX_DEVICE_PACKAGES = 20;
@@ -73,12 +73,14 @@ export interface Prefs {
   packageByDevice?: Record<string, string>;
   /** Milestone 7. Missing or unknown: light. */
   theme?: Theme;
+  /** The Windows 98 theme's Appearance scheme. Missing or unknown: "standard". */
+  win98Scheme?: Win98Scheme;
 }
 
 export function loadPrefs(): Prefs {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
-    if (typeof v !== "object" || v === null) return { theme: parseTheme(undefined) };
+    if (typeof v !== "object" || v === null) return { theme: parseTheme(undefined), win98Scheme: parseWin98Scheme(undefined) };
     const p = v as Record<string, unknown>;
     return {
       packageName: typeof p.packageName === "string" ? p.packageName : undefined,
@@ -86,9 +88,10 @@ export function loadPrefs(): Prefs {
       recentPackages: Array.isArray(p.recentPackages) ? p.recentPackages.filter((x): x is string => typeof x === "string").slice(0, 10) : [],
       packageByDevice: devicePackages(p.packageByDevice),
       theme: parseTheme(p.theme),
+      win98Scheme: parseWin98Scheme(p.win98Scheme),
     };
   } catch {
-    return { theme: parseTheme(undefined) };
+    return { theme: parseTheme(undefined), win98Scheme: parseWin98Scheme(undefined) };
   }
 }
 

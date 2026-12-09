@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Filled with the per-launch agent token by the agent (built UI) or the Vite dev plugin. -->
     <meta name="nexus-mobile-agent-token" content="" />
-    <!-- Applies a saved dark theme before the first paint. The only inline script: the agent allows it by its SHA-256 in the CSP. -->
-    <script>try{var p=JSON.parse(localStorage.getItem("nexus-mobile.prefs.v1"));if(p&&p.theme==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+    <!-- Applies a saved dark or Windows 98 theme (and its scheme) before the first paint. The only inline script: the agent allows it by its SHA-256 in the CSP. -->
+    <script>try{var p=JSON.parse(localStorage.getItem("nexus-mobile.prefs.v1")),d=document.documentElement.dataset;if(p&&(p.theme==="dark"||p.theme==="win98"))d.theme=p.theme;if(p&&p.theme==="win98"&&typeof p.win98Scheme==="string"&&/^(eggplant|rose|storm|teal|maple|desert|lilac|blackred)$/.test(p.win98Scheme))d.win98Scheme=p.win98Scheme}catch(e){}</script>
     <title>Nexus Mobile</title>
   </head>
   <body>

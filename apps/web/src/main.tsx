@@ -9,15 +9,15 @@ import { AgentClient, wsUrlFor } from "./app/sync.ts";
 import { createApi } from "./lib/api.ts";
 import { loadPrefs, savePrefs } from "./lib/prefs.ts";
 import { createStore } from "./lib/store.ts";
-import { applyTheme, createThemeStore, DEFAULT_THEME } from "./lib/theme.ts";
+import { applyTheme, createThemeStore, DEFAULT_THEME, DEFAULT_WIN98_SCHEME } from "./lib/theme.ts";
 import { fetchAgentToken, readAgentToken } from "./lib/token.ts";
 import "./styles/index.css";
 
 const prefs = loadPrefs();
 // Before the first render. The inline script in index.html has already set a
-// stored dark theme before the first paint (Milestone 10); this applies the
-// same stored value again, so the two always agree.
-const theme = createThemeStore(prefs.theme ?? DEFAULT_THEME);
+// stored dark or Windows 98 theme before the first paint (Milestone 10); this
+// applies the same stored values again, so the two always agree.
+const theme = createThemeStore({ theme: prefs.theme ?? DEFAULT_THEME, win98Scheme: prefs.win98Scheme ?? DEFAULT_WIN98_SCHEME });
 applyTheme(document.documentElement, theme.get());
 // Replaced (in memory only) when the agent restarts with a new token.
 let token = readAgentToken();
@@ -42,7 +42,8 @@ const persist = () => {
   if (key === saved) return;
   saved = key;
   recent = nextRecent;
-  savePrefs({ packageName: s.packageName, deviceId: s.selectedDeviceId, recentPackages: recent, packageByDevice: s.packageByDevice, theme: theme.get() });
+  const { theme: t, win98Scheme } = theme.get();
+  savePrefs({ packageName: s.packageName, deviceId: s.selectedDeviceId, recentPackages: recent, packageByDevice: s.packageByDevice, theme: t, win98Scheme });
 };
 store.subscribe(persist);
 theme.subscribe(() => {

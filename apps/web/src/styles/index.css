@@ -12,11 +12,13 @@
  *   and never borrow the accent. Every status is also carried by text or an
  *   icon, never by colour alone.
  *
- * Themes: <html data-theme="light|dark">. Light is the CSS default, so the page
- * is light until main.tsx sets the stored preference (before React renders;
- * no inline script, because of the CSP). The masthead, the hero card and the
- * code view are dark in both themes: they carry data-theme="dark" themselves,
- * so badges and focus rings inside them use the dark values.
+ * Themes: <html data-theme="light|dark|win98">. Light is the CSS default, so
+ * the page is light until the theme script in index.html or main.tsx sets the
+ * stored preference. The masthead, the hero card and the code view are dark
+ * in light and dark: they carry data-theme="dark" themselves, so badges and
+ * focus rings inside them use the dark values. Under Windows 98 (the section
+ * at the end of this file) the masthead and the hero card carry
+ * data-theme="win98" instead; the code view stays dark.
  */
 
 @font-face {
@@ -134,12 +136,17 @@
   --nx-shadow-pop: 0 10px 40px #00000066;
 }
 
-/* Fixed dark surfaces, the same in both themes. */
+/* Fixed dark surfaces, the same in light and dark. */
 :root {
+  --nx-font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
   --nx-mast: #0e1428;
   --nx-mast-ink: #b4bccf;
+  --nx-mast-strong: #ffffff;
   --nx-mast-line: #2c3448;
   --nx-mast-accent: #3de6c3;
+  --nx-mast-chip: #172839;
+  --nx-mast-chip-ink: #d5ebe7;
 
   --nx-hero-from: #102435;
   --nx-hero-via: #121b31;
@@ -219,8 +226,11 @@
 
   --color-mast: var(--nx-mast);
   --color-mast-ink: var(--nx-mast-ink);
+  --color-mast-strong: var(--nx-mast-strong);
   --color-mast-line: var(--nx-mast-line);
   --color-mast-accent: var(--nx-mast-accent);
+  --color-mast-chip: var(--nx-mast-chip);
+  --color-mast-chip-ink: var(--nx-mast-chip-ink);
 
   --color-hero-line: var(--nx-hero-line);
   --color-hero-ink: var(--nx-hero-ink);
@@ -241,7 +251,7 @@
   --color-code-error: var(--nx-code-error);
   --color-code-warn: var(--nx-code-warn);
 
-  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: var(--nx-font-sans);
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
   --shadow-card: var(--nx-shadow);
@@ -257,7 +267,7 @@ body,
 body {
   background: var(--nx-bg);
   color: var(--nx-ink);
-  font-family: var(--font-sans);
+  font-family: var(--nx-font-sans);
   font-size: 13px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
@@ -338,6 +348,300 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: normal;
+}
+
+/*
+ * Windows 98 theme (after server-side-simplified's docs/win98-theme-porting-guide.md).
+ *
+ * <html data-theme="win98">: the same --nx-* tokens, repainted silver on the
+ * teal desktop, plus structural rules (square corners, bevels, the system
+ * font, chunky scrollbars) that apply only under it. The Appearance scheme is
+ * a second axis, <html data-win98-scheme>, read only under data-theme="win98";
+ * "standard" has no rule of its own.
+ *
+ * Bevel hooks: cards and popovers (.shadow-card, .shadow-pop) and bordered
+ * buttons get the raised edge; inputs, selects and text areas are sunken.
+ * Plain .border is not a hook: tables and dividers use it too.
+ */
+[data-theme="win98"] {
+  color-scheme: light;
+  --nx-font-sans: "MS Sans Serif", "Microsoft Sans Serif", Tahoma, Geneva, Verdana, sans-serif;
+
+  /* Appearance scheme: title bars, the accent and selection. */
+  --w98-c1: #000080;
+  --w98-c2: #1084d0;
+  --w98-c-text: #ffffff;
+  /* Accent text on silver; equals c1 unless c1 is too light for AA. */
+  --w98-c-ink: var(--w98-c1);
+  --w98-desktop: #008080;
+  --w98-desktop-ink: #ffffff;
+
+  /* Bevel colours: highlight, light, shadow, dark shadow. */
+  --w98-hi: #ffffff;
+  --w98-light: #dfdfdf;
+  --w98-shadow: #808080;
+  --w98-dark: #0a0a0a;
+  --w98-face: #c0c0c0;
+  /* Disabled text and its etched highlight. */
+  --w98-gray-text: #808080;
+  --w98-etch: #ffffff;
+
+  --nx-bg: var(--w98-desktop);
+  --nx-surface: var(--w98-face);
+  --nx-soft: #d4d0c8;
+  --nx-control: #ffffff;
+  --nx-hover: #d4d0c8;
+  --nx-selected: color-mix(in srgb, var(--w98-c2) 28%, #ffffff);
+  --nx-line: #808080;
+  --nx-line-strong: #404040;
+  --nx-ink: #000000;
+  --nx-sub: #202020;
+  --nx-muted: #404040;
+
+  --nx-accent: var(--w98-c1);
+  --nx-accent-hover: var(--w98-c2);
+  --nx-accent-ink: var(--w98-c-ink);
+  --nx-accent-soft: color-mix(in srgb, var(--w98-c2) 22%, #ffffff);
+  --nx-on-accent: var(--w98-c-text);
+  --nx-focus: #000000;
+
+  --nx-error: #a00000;
+  --nx-error-soft: #ffd8d8;
+  --nx-error-line: #a00000;
+  --nx-warn: #6b3e00;
+  --nx-warn-soft: #ffeab0;
+  --nx-warn-line: #a05a00;
+  --nx-ok: #005000;
+  --nx-ok-soft: #cdeccd;
+  --nx-ok-line: #006000;
+  --nx-info: #000080;
+  --nx-info-soft: #d4dcf4;
+  --nx-info-line: #000080;
+  --nx-slate: #303030;
+  --nx-slate-soft: #dfdfdf;
+  --nx-slate-line: #808080;
+
+  --nx-shadow: none;
+  --nx-shadow-pop: none;
+
+  /* Masthead: a title bar in the scheme's colours. */
+  --nx-mast: var(--w98-c1);
+  --nx-mast-ink: var(--w98-c-text);
+  --nx-mast-strong: var(--w98-c-text);
+  --nx-mast-line: var(--w98-dark);
+  --nx-mast-accent: var(--w98-c-text);
+  --nx-mast-chip: var(--w98-face);
+  --nx-mast-chip-ink: #000000;
+
+  /* Hero card: a silver window. */
+  --nx-hero-line: #808080;
+  --nx-hero-ink: #000000;
+  --nx-hero-sub: #202020;
+  --nx-hero-muted: #404040;
+  --nx-hero-bar: var(--w98-c1);
+  --nx-hero-pause: #a05a00;
+
+  /* Code view: an MS-DOS Prompt window (it keeps data-theme="dark"). */
+  --nx-code-bg: #000000;
+  --nx-code-top: #000000;
+  --nx-code-line: #555555;
+  --nx-code-ink: #c0c0c0;
+  --nx-code-dim: #9a9a9a;
+  --nx-code-key: #55ffff;
+  --nx-code-str: #55ff55;
+  --nx-code-num: #ffff55;
+  --nx-code-lit: #ff77ff;
+  --nx-code-error: #ff6b6b;
+  --nx-code-warn: #ffff55;
+}
+
+/* Dark surfaces inside the theme (the code view; Black & Red everywhere): dark bevels. */
+[data-theme="win98"] [data-theme="dark"],
+[data-theme="win98"][data-win98-scheme="blackred"] {
+  --w98-hi: #6a6a6a;
+  --w98-light: #3a3a3a;
+  --w98-shadow: #141414;
+  --w98-dark: #000000;
+}
+
+[data-theme="win98"] body {
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+[data-theme="win98"] body,
+[data-theme="win98"] * {
+  letter-spacing: normal;
+}
+[data-theme="win98"] *,
+[data-theme="win98"] *::before,
+[data-theme="win98"] *::after {
+  border-radius: 0 !important;
+}
+
+/* Raised: windows, popovers, bordered buttons (not ghost buttons, whose border
+   is transparent) and links drawn as buttons. */
+[data-theme="win98"] :is(.shadow-card, .shadow-pop, button.border:not(.border-transparent), a.border:is(.bg-control, .bg-accent)) {
+  border-style: solid;
+  border-color: var(--w98-light) var(--w98-dark) var(--w98-dark) var(--w98-light);
+  box-shadow:
+    inset 1px 1px 0 var(--w98-hi),
+    inset -1px -1px 0 var(--w98-shadow);
+}
+/* Plain buttons are button-face silver, not white. */
+[data-theme="win98"] button.border:is(.bg-control, .bg-surface, :not([class*="bg-"])),
+[data-theme="win98"] a.border.bg-control {
+  background-color: var(--w98-face);
+}
+[data-theme="win98"] :is(button, a).border.bg-control:hover:not(:disabled) {
+  background-color: var(--nx-hover);
+}
+/* Pressed: a button held down, a toggle that is on, the chosen option of a segmented control. */
+[data-theme="win98"] button.border:not(.border-transparent):active:not(:disabled),
+[data-theme="win98"] a.border:is(.bg-control, .bg-accent):active,
+[data-theme="win98"] button.border:not(.border-transparent)[aria-pressed="true"],
+[data-theme="win98"] [role="radiogroup"] > button[role="radio"][aria-checked="true"] {
+  border: 1px solid;
+  border-color: var(--w98-dark) var(--w98-hi) var(--w98-hi) var(--w98-dark);
+  box-shadow:
+    inset 1px 1px 0 var(--w98-shadow),
+    inset -1px -1px 0 var(--w98-light);
+}
+/* Disabled: greyed, etched text instead of a faded colour. */
+[data-theme="win98"] button.border:disabled {
+  opacity: 1;
+  background-color: var(--w98-face);
+  background-image: none;
+  color: var(--w98-gray-text);
+  text-shadow: 1px 1px 0 var(--w98-etch);
+}
+
+/* Sunken: anything typed or chosen into. */
+[data-theme="win98"] :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+  border: 1px solid;
+  border-color: var(--w98-shadow) var(--w98-hi) var(--w98-hi) var(--w98-shadow);
+  box-shadow:
+    inset 1px 1px 0 var(--w98-dark),
+    inset -1px -1px 0 var(--w98-light);
+}
+
+/* Masthead: the title bar. The gradient holds c1 under the wordmark and the
+   nav (text on c2 fails AA in most schemes); the controls at the right end
+   carry their own background. Primary buttons stay solid c1 for the same reason. */
+[data-theme="win98"] .nx-mast {
+  background-image: linear-gradient(90deg, var(--w98-c1) 0 45%, var(--w98-c2));
+}
+
+/* Hero card: flat silver instead of the dark gradient. */
+[data-theme="win98"] .nx-hero {
+  background: var(--w98-face);
+}
+
+/* Page titles sit on the desktop, like icon labels. */
+[data-theme="win98"] :is(.nx-page-text, .nx-page-text *) {
+  color: var(--w98-desktop-ink);
+}
+
+[data-theme="win98"] :focus-visible {
+  outline: 1px dotted currentColor;
+  outline-offset: -3px;
+}
+
+/* Chunky scrollbars. Chromium ignores ::-webkit-scrollbar wherever
+   scrollbar-width or scrollbar-color is set, so the thin panel scrollbars
+   go back to auto here. Firefox keeps its own scrollbar. */
+[data-theme="win98"] :is(.nx-scroll, .nx-code-scroll) {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+[data-theme="win98"] ::-webkit-scrollbar {
+  width: 16px;
+  height: 16px;
+}
+[data-theme="win98"] ::-webkit-scrollbar-track {
+  background: repeating-conic-gradient(var(--w98-face) 0 25%, var(--w98-hi) 0 50%) 0 0 / 2px 2px;
+}
+[data-theme="win98"] ::-webkit-scrollbar-thumb,
+[data-theme="win98"] ::-webkit-scrollbar-button:single-button {
+  background-color: var(--w98-face);
+  border: 1px solid;
+  border-color: var(--w98-light) var(--w98-dark) var(--w98-dark) var(--w98-light);
+  box-shadow:
+    inset 1px 1px 0 var(--w98-hi),
+    inset -1px -1px 0 var(--w98-shadow);
+}
+[data-theme="win98"] ::-webkit-scrollbar-button:single-button {
+  height: 16px;
+  width: 16px;
+}
+[data-theme="win98"] ::-webkit-scrollbar-corner {
+  background: var(--w98-face);
+}
+
+/* Appearance schemes. */
+[data-theme="win98"][data-win98-scheme="eggplant"] { --w98-c1: #400040; --w98-c2: #a000a0; --w98-desktop: #4a7068; }
+[data-theme="win98"][data-win98-scheme="rose"]     { --w98-c1: #900050; --w98-c2: #e0559b; --w98-desktop: #806070; }
+[data-theme="win98"][data-win98-scheme="storm"]    { --w98-c1: #4e4e6e; --w98-c2: #9797b8; --w98-c-ink: #3c3c5a; --w98-desktop: #404060; }
+[data-theme="win98"][data-win98-scheme="teal"]     { --w98-c1: #205050; --w98-c2: #38a0a0; --w98-desktop: #005050; }
+[data-theme="win98"][data-win98-scheme="maple"]    { --w98-c1: #7a3b12; --w98-c2: #c67c33; --w98-desktop: #604020; }
+[data-theme="win98"][data-win98-scheme="desert"]   { --w98-c1: #8b5a2b; --w98-c2: #d8b078; --w98-c-ink: #5c3a16; --w98-desktop: #a08860; --w98-desktop-ink: #000000; }
+[data-theme="win98"][data-win98-scheme="lilac"]    { --w98-c1: #4b3d7a; --w98-c2: #9a8aca; --w98-desktop: #504878; }
+
+/* Black & Red repaints the chrome dark: black desktop, red title bars, white text. */
+[data-theme="win98"][data-win98-scheme="blackred"] {
+  color-scheme: dark;
+  --w98-c1: #5a0000;
+  --w98-c2: #c81a1a;
+  --w98-c-ink: #ff8f8f;
+  --w98-desktop: #000000;
+  --w98-face: #1c1c1c;
+  --w98-gray-text: #7a7a7a;
+  --w98-etch: #000000;
+
+  --nx-soft: #262626;
+  --nx-control: #000000;
+  --nx-hover: #2c2c2c;
+  --nx-selected: #4a1010;
+  --nx-line: #666666;
+  --nx-line-strong: #8a8a8a;
+  --nx-ink: #ffffff;
+  --nx-sub: #dcdcdc;
+  --nx-muted: #b8b8b8;
+  --nx-accent-soft: #3a0e0e;
+  --nx-focus: #ffffff;
+
+  --nx-error: #ff9d9d;
+  --nx-error-soft: #3a1414;
+  --nx-error-line: #a04040;
+  --nx-warn: #fbd26b;
+  --nx-warn-soft: #33290d;
+  --nx-warn-line: #8a6d20;
+  --nx-ok: #7be08f;
+  --nx-ok-soft: #12301a;
+  --nx-ok-line: #2f6b3d;
+  --nx-info: #a9c4ff;
+  --nx-info-soft: #18223a;
+  --nx-info-line: #3d5488;
+  --nx-slate: #c8c8c8;
+  --nx-slate-soft: #2a2a2a;
+  --nx-slate-line: #666666;
+
+  --nx-cat-shop-bg: #2a2547;
+  --nx-cat-shop: #c4b2fa;
+  --nx-cat-screen-bg: #1f2d48;
+  --nx-cat-screen: #9cc0f2;
+  --nx-cat-touch-bg: #3a3022;
+  --nx-cat-touch: #f1c983;
+  --nx-cat-life-bg: #183a37;
+  --nx-cat-life: #7fdcc9;
+  --nx-cat-other-bg: #2a2a2a;
+  --nx-cat-other: #c8c8c8;
+
+  --nx-mast-chip-ink: #ffffff;
+  --nx-hero-ink: #ffffff;
+  --nx-hero-sub: #dcdcdc;
+  --nx-hero-muted: #b8b8b8;
+  --nx-hero-bar: #ff6b6b;
+  --nx-hero-pause: #fbd26b;
 }
 
 @media (prefers-reduced-motion: reduce) {

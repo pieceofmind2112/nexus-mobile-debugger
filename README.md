@@ -146,7 +146,7 @@ The token reaches the page only through `index.html`. It never appears in a URL,
 
 ### Using it
 
-The masthead has four pages: **Live debugger** (the start page), **Sessions**, **Rules** and **Settings**, plus the theme toggle and the agent connection pill.
+The masthead has four pages: **Live debugger** (the start page), **Sessions**, **Rules** and **Settings**, plus the theme picker and the agent connection pill.
 
 1. **Change device.** On the Live debugger, open **Change device…** (or go to `#/devices`, which opens the Live debugger with the drawer open). It opens by itself once when no device is connected. Select the phone and enter the package name (Android, e.g. `com.chickfila.play`) or bundle ID (iPhone, e.g. `com.tactic.cfaplaypilot`). Each device shows its platform; iPhones also show trust and Developer Mode.
    * Readiness shows six separate states: detected, authorized, app selected, debug mode, log stream active, events parsed.
@@ -173,8 +173,9 @@ Banners report an agent restart with a new token, action failures, the last stop
 
 ### Theme and design
 
-* **Light** (default) and **dark** themes. The toggle is in the masthead; the choice is kept in the browser's `localStorage` (`nexus-mobile.prefs.v1`, with the other UI preferences; never the token). The masthead, the hero card and the code view are dark in both themes.
-* A saved dark theme applies **before the first paint** (Milestone 10). A one-line inline script in `apps/web/index.html`, ahead of the stylesheet, reads `nexus-mobile.prefs.v1` from `localStorage` and sets `<html data-theme="dark">` only if the stored `theme` is exactly `"dark"`; anything else, bad JSON or storage that is unavailable leaves the page light. It reads and writes nothing else. The agent allows that one script by its SHA-256 in the CSP (see *Security model*). `main.tsx` still applies the same stored value before React renders, so the two never disagree. The Vite dev server sets no CSP, and the script runs there unchanged.
+* **Light** (default), **dark** and **Windows 98** themes. The picker is in the masthead; the choice is kept in the browser's `localStorage` (`nexus-mobile.prefs.v1`, with the other UI preferences; never the token). In light and dark, the masthead, the hero card and the code view are dark.
+* **Windows 98** repaints the same colour tokens: a teal desktop, silver windows with raised 3D bevels, sunken inputs, square corners, the system's MS Sans Serif or Tahoma, and chunky scrollbars in Chromium browsers (Firefox keeps its own). The masthead is a title bar, the hero card a silver window and the code view an MS-DOS Prompt window. While it is on, a second list picks one of the nine Appearance schemes (Windows Standard, Eggplant, Rose, Storm, Teal, Maple, Desert, Lilac, Black & Red), kept as `win98Scheme` in the same preferences and applied as `<html data-win98-scheme>`. The text colours meet WCAG AA in every scheme (`apps/web/test/win98-theme.test.ts`).
+* A saved dark or Windows 98 theme applies **before the first paint** (Milestone 10). A one-line inline script in `apps/web/index.html`, ahead of the stylesheet, reads `nexus-mobile.prefs.v1` from `localStorage` and sets `<html data-theme>` only if the stored `theme` is exactly `"dark"` or `"win98"`, and under `"win98"` sets `data-win98-scheme` only to a known scheme other than the default; anything else, bad JSON or storage that is unavailable leaves the page light. It reads and writes nothing else. The agent allows that one script by its SHA-256 in the CSP (see *Security model*). `main.tsx` still applies the same stored value before React renders, so the two never disagree. The Vite dev server sets no CSP, and the script runs there unchanged.
 * **Colour rule** (replaces the *neutral only, colour reserved for status* rule of spec §12): the design's teal accent marks navigation, selection, focus and primary actions. Status colours (green ok, amber warning, red error, blue info, slate) are used only for status, and never take the accent; the accent never means a status. Every status also has an icon or text, so nothing depends on colour alone. Text and controls meet WCAG AA contrast in both themes, and keyboard focus is always visible.
 * **Font:** Inter (variable, Latin subset, 56 KB woff2) is bundled with the UI and served by the agent: no font CDN. Its licence, the SIL Open Font License 1.1, is in `apps/web/src/assets/fonts/OFL.txt`. Code and raw log lines use the system monospace font.
 * Icons are inline SVG.
@@ -645,7 +646,7 @@ On a clean stop (Ctrl-C, `nexus-mobile stop`, SIGTERM, logout with the login ite
   * captures: `capture.state`, `capture.stopped`, `capture.status_notify_failed`, `ios.app_launched`;
   * deletion and retention: `sessions.deleted`, `data.deleted_all`, `retention.run`, `retention.failed`, `settings.updated`;
   * saved events and runs: `saved.event_changed` (`saved`: true or false), `saved.run_changed` (`action`: `created`, `renamed`, `baseline_set`, `baseline_cleared`, `deleted`);
-  * security: `security.request_refused` (at most 20 a minute), `security.inline_script_unexpected` (once per agent: the served `index.html` does not hold exactly one inline script, so the page gets no script hash and the dark theme may flash).
+  * security: `security.request_refused` (at most 20 a minute), `security.inline_script_unexpected` (once per agent: the served `index.html` does not hold exactly one inline script, so the page gets no script hash and a saved dark or Windows 98 theme may flash).
 * **What it never contains:**
   * the API token: it is scrubbed from every string;
   * a captured parameter value, a raw device log line or a request body: each code has a fixed list of fields, and any other field is dropped.
