@@ -1,10 +1,12 @@
-import { useId, useMemo, useState } from "react";
-import type { ListedDevice } from "@nexus-mobile/event-engine/protocol";
+import { useId, useMemo, useRef, useState } from "react";
+import type { ListedDevice, Platform } from "@nexus-mobile/event-engine/protocol";
 import { appIdLabel, packageNameError } from "../../app/actions.ts";
 import { CaptureBadge } from "../live/status.tsx";
 import { useActions, useApp, useRuntime } from "../../app/context.tsx";
 import { activeCaptureFor, endedCaptureFor } from "../../app/state.ts";
 import { Badge, Button, CommandLine, inputClass, Panel } from "../../components/ui.tsx";
+import { Icon } from "../../components/icons.tsx";
+import { appSuggestions } from "./app-suggestions.ts";
 import { useStore } from "../../lib/store.ts";
 import { AckDialog, DebugModePanel, IosDebugFacts, observedBadge } from "./DebugModePanel.tsx";
 import { readiness, type Problem, type StepState } from "./readiness.ts";
@@ -128,6 +130,140 @@ function IosDeviceFacts({ d }: { d: ListedDevice }) {
   );
 }
 
+/**
+ * The Bundle ID / App package field with its recent-apps dropdown. Not a
+ * native <datalist>: that filters by the field's value, and the field always
+ * holds the last app, so it hid every other recent app.
+ */
+function AppIdField({
+  id,
+  value,
+  disabled,
+  invalid,
+  recent,
+  platform,
+  onChange,
+  onBlur,
+}: {
+  id: string;
+  value: string;
+  disabled: boolean;
+  invalid: boolean;
+  recent: string[];
+  platform: Platform;
+  onChange: (v: string) => void;
+  onBlur: () => void;
+}) {
+  const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  // null: show every recent app; a string: the user is typing, show matches only.
+  const [query, setQuery] = useState<string | null>(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const options = appSuggestions(recent, platform, query);
+  const shown = open && !disabled && options.length > 0;
+  const hasAny = appSuggestions(recent, platform, null).length > 0;
+
+  const openAll = () => {
+    setQuery(null);
+    setActiveIndex(-1);
+    setOpen(true);
+  };
+  const close = () => {
+    setOpen(false);
+    setActiveIndex(-1);
+  };
+  const choose = (p: string) => {
+    onChange(p);
+    close();
+  };
+
+  return (
+    <div className="relative">
+      <input
+        ref={inputRef}
+        id={id}
+        role="combobox"
+        aria-expanded={shown}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={shown && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
+        value={value}
+        disabled={disabled}
+        spellCheck={false}
+        autoComplete="off"
+        placeholder="com.example.app"
+        onChange={(e) => {
+          onChange(e.target.value);
+          setQuery(e.target.value);
+          setActiveIndex(-1);
+          setOpen(true);
+        }}
+        onBlur={() => {
+          close();
+          onBlur();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            if (!shown) {
+              openAll();
+              return;
+            }
+            const n = options.length;
+            setActiveIndex((i) => (e.key === "ArrowDown" ? (i + 1) % n : i <= 0 ? n - 1 : i - 1));
+          } else if (e.key === "Enter" && shown && activeIndex >= 0 && activeIndex < options.length) {
+            // Picks the highlighted app instead of submitting the form.
+            e.preventDefault();
+            choose(options[activeIndex]!);
+          } else if (e.key === "Escape" && shown) {
+            e.preventDefault();
+            close();
+          }
+        }}
+        aria-invalid={invalid}
+        className={`${inputClass} w-full pr-8 font-mono`}
+      />
+      {hasAny && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Show recent apps"
+          disabled={disabled}
+          // Keeps the focus in the field, so its blur does not close the list first.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            if (shown) close();
+            else openAll();
+            inputRef.current?.focus();
+          }}
+          className="absolute top-0 right-0 flex h-full w-8 items-center justify-center text-muted hover:text-ink disabled:opacity-45"
+        >
+          <Icon name="chevronDown" size={14} />
+        </button>
+      )}
+      {shown && (
+        <ul id={listId} role="listbox" aria-label="Recent apps" className="absolute top-full right-0 left-0 z-20 mt-1 max-h-60 overflow-y-auto rounded-md border border-line bg-surface py-1 shadow-pop nx-scroll">
+          {options.map((p, i) => (
+            <li
+              key={p}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === activeIndex}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActiveIndex(i)}
+              onClick={() => choose(p)}
+              className={`cursor-pointer px-2.5 py-1.5 font-mono text-[13px] ${i === activeIndex ? "bg-hover" : ""} ${p === value.trim() ? "text-accent-ink" : "text-ink"}`}
+            >
+              {p}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function CapturePanel({ recentPackages }: { recentPackages: () => string[] }) {
   const actions = useActions();
   const deviceId = useApp((s) => s.selectedDeviceId);
@@ -141,7 +277,6 @@ function CapturePanel({ recentPackages }: { recentPackages: () => string[] }) {
   const connection = useApp((s) => s.connection);
   const [touched, setTouched] = useState(false);
   const inputId = useId();
-  const listId = useId();
   const iosMode = useApp((s) => s.iosMode);
   const [confirmLaunch, setConfirmLaunch] = useState(false);
   const device = devices?.devices.find((d) => d.id === deviceId);
@@ -150,7 +285,6 @@ function CapturePanel({ recentPackages }: { recentPackages: () => string[] }) {
   const active = activeCaptureFor(capture, deviceId);
   const pkgError = packageNameError(packageName, platform);
   const canStart = !!device && device.state === "connected" && !pkgError && !active && !busy && connection.kind === "live";
-  const recent = useMemo(() => recentPackages(), [recentPackages]);
   const submit = () => {
     if (!canStart) return;
     if (ios && iosMode === "launch_debug") setConfirmLaunch(true);
@@ -171,24 +305,17 @@ function CapturePanel({ recentPackages }: { recentPackages: () => string[] }) {
           <label htmlFor={inputId} className="text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">
             {appIdLabel(platform)}
           </label>
-          <input
+          <AppIdField
             id={inputId}
-            list={listId}
             value={active?.packageName ?? packageName}
             disabled={!!active}
-            spellCheck={false}
-            autoComplete="off"
-            placeholder="com.example.app"
-            onChange={(e) => actions.setPackageName(e.target.value)}
+            invalid={touched && !!pkgError}
+            // Read on every render (not memoised): the list grows when a capture starts, while the drawer is open.
+            recent={recentPackages()}
+            platform={platform}
+            onChange={actions.setPackageName}
             onBlur={() => setTouched(true)}
-            aria-invalid={touched && !!pkgError}
-            className={`${inputClass} font-mono`}
           />
-          <datalist id={listId}>
-            {recent.map((p) => (
-              <option key={p} value={p} />
-            ))}
-          </datalist>
           {touched && pkgError && !active && <span className="text-[12px] text-error">{pkgError}</span>}
         </div>
         {ios ? (
