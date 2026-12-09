@@ -13,6 +13,11 @@
  *     event unpaired). Above `MAX_ALIGNMENT_CELLS` (baseline × run events)
  *     a names-only diff (Myers) is used instead (`alignment.method:
  *     "names_only"`).
+ *   - Moved events (Milestone 16, sequence mode only): after the alignment,
+ *     a missing and an added event of the same name are paired as one
+ *     *moved* pair when they share enough non-volatile parameter values
+ *     (equal × 2 ≥ the union of names), or when each side has exactly one
+ *     unpaired event of that name. See `pairMoved`.
  *   - `occurrence` (Milestone 12): the 1st `screen_view` of the run with the
  *     1st of the baseline, and so on.
  * - Parameters of a pair are matched by name and compared on `rawValue` and
@@ -61,6 +66,7 @@ export type MatchMode = z.infer<typeof MatchModeSchema>;
 export const DIFF_KINDS = [
   "missing_event",
   "added_event",
+  "moved_event",
   "missing_parameter",
   "added_parameter",
   "changed_value",
@@ -74,6 +80,7 @@ export type DiffKind = z.infer<typeof DiffKindSchema>;
 export const DIFF_KIND_LABELS: Record<DiffKind, string> = {
   missing_event: "Missing event",
   added_event: "Added event",
+  moved_event: "Moved event",
   missing_parameter: "Missing parameter",
   added_parameter: "Added parameter",
   changed_value: "Changed value",
@@ -97,7 +104,7 @@ export const RunDifferenceSchema = z.object({
   runEventId: z.string().nullable(),
   /** The parameter name as logged, for parameter differences. */
   parameter: z.string().nullable(),
-  /** Text as stored (raw values are not coerced); null when that side has nothing. */
+  /** Text as stored (raw values are not coerced); null when that side has nothing. A moved event: each side's key (`watch_progress #2`). */
   before: z.string().nullable(),
   after: z.string().nullable(),
   volatile: z.boolean(),
@@ -119,6 +126,10 @@ export const AlignedRowSchema = z.object({
   runOffsetMs: z.number().nullable(),
   /** How many listed differences this row has with the current options. */
   differences: z.number().int().min(0),
+  /** Milestone 16: a moved pair, at the run event's position. */
+  moved: z.boolean(),
+  /** For a moved pair: the position the baseline event would have had (the row after its nearest earlier baseline event that is not moved). Null otherwise. */
+  movedFrom: z.number().int().min(0).nullable(),
 });
 export type AlignedRow = z.infer<typeof AlignedRowSchema>;
 
@@ -132,6 +143,8 @@ export const RunComparisonSchema = z.object({
   baselineEvents: z.number().int(),
   runEvents: z.number().int(),
   matchedEvents: z.number().int(),
+  /** Milestone 16: pairs of a missing and an added event paired as moved (not counted in `matchedEvents`). */
+  movedEvents: z.number().int(),
   /** Value or type changes of volatile parameters that were not reported (volatile: ignore). */
   volatileSkipped: z.number().int(),
   /** Listed changed values that follow the app version. */
@@ -232,8 +245,8 @@ function paramsByName(e: NormalizedEvent): Map<string, Parameter> {
 
 // --- alignment ------------------------------------------------------------------------
 
-/** One alignment row by index into the baseline (`b`) and run (`r`) sequences. */
-type Row = { b: number | null; r: number | null };
+/** One alignment row by index into the baseline (`b`) and run (`r`) sequences; `moved`: a moved pair (Milestone 16). */
+type Row = { b: number | null; r: number | null; moved?: boolean };
 
 /**
  * Builds the rows from increasing pairs: between two pairs, the events only
@@ -451,6 +464,103 @@ function alignByOccurrence(B: readonly Keyed[], R: readonly Keyed[]): Row[] {
   return rows.map(({ b, r }) => ({ b, r }));
 }
 
+// --- moved events (Milestone 16) -------------------------------------------------------
+
+/**
+ * Pairs the events the alignment left unpaired: a baseline event and a run
+ * event with the same name are one *moved* pair when
+ * - equal × 2 ≥ the union of their non-volatile parameter names (union not
+ *   empty), where equal is a parameter with the same name and `rawValue` on
+ *   both sides; or
+ * - that name has exactly one unpaired event on each side (a unique leftover
+ *   is the same event, moved).
+ * Pairs are chosen greedily, no event twice: most equal parameters, then the
+ * smallest |offset difference|, then the baseline's order, then the run's.
+ *
+ * A moved pair takes the run event's row; the baseline event's own row goes.
+ */
+function pairMoved(rows: readonly Row[], B: readonly Keyed[], R: readonly Keyed[], vol: (p: Parameter) => boolean): Row[] {
+  const lonelyB = new Map<string, number[]>();
+  const lonelyR = new Map<string, number[]>();
+  for (const row of rows) {
+    if (row.r === null && row.b !== null) addTo(lonelyB, B[row.b].event.eventName, row.b);
+    else if (row.b === null && row.r !== null) addTo(lonelyR, R[row.r].event.eventName, row.r);
+  }
+  type Candidate = { b: number; r: number; equal: number; gap: number };
+  const candidates: Candidate[] = [];
+  for (const [name, bs] of lonelyB) {
+    const rs = lonelyR.get(name);
+    if (!rs) continue;
+    const unique = bs.length === 1 && rs.length === 1;
+    const pb = bs.map((i) => nonVolatile(B[i].event, vol));
+    const pr = rs.map((j) => nonVolatile(R[j].event, vol));
+    for (const [x, i] of bs.entries()) {
+      for (const [y, j] of rs.entries()) {
+        const { equal, union } = overlap(pb[x], pr[y]);
+        if (unique || (union > 0 && equal * 2 >= union)) candidates.push({ b: i, r: j, equal, gap: Math.abs(B[i].offset - R[j].offset) });
+      }
+    }
+  }
+  if (candidates.length === 0) return [...rows];
+  candidates.sort((x, y) => y.equal - x.equal || x.gap - y.gap || x.b - y.b || x.r - y.r);
+  const partnerOfRun = new Map<number, number>();
+  const usedB = new Set<number>();
+  for (const c of candidates) {
+    if (usedB.has(c.b) || partnerOfRun.has(c.r)) continue;
+    usedB.add(c.b);
+    partnerOfRun.set(c.r, c.b);
+  }
+  const out: Row[] = [];
+  for (const row of rows) {
+    if (row.r === null && row.b !== null && usedB.has(row.b)) continue;
+    const partner = row.b === null && row.r !== null ? partnerOfRun.get(row.r) : undefined;
+    out.push(partner === undefined ? row : { b: partner, r: row.r, moved: true });
+  }
+  return out;
+}
+
+function addTo(m: Map<string, number[]>, key: string, v: number) {
+  const list = m.get(key);
+  if (list) list.push(v);
+  else m.set(key, [v]);
+}
+
+/** An event's non-volatile parameters by name: name → rawValue. */
+function nonVolatile(e: NormalizedEvent, vol: (p: Parameter) => boolean): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const [name, p] of paramsByName(e)) if (!vol(p)) m.set(name, p.rawValue);
+  return m;
+}
+
+/** Equal: same name and same `rawValue` text on both sides. Union: names on either side. */
+function overlap(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): { equal: number; union: number } {
+  let equal = 0;
+  let shared = 0;
+  for (const [name, v] of a) {
+    if (!b.has(name)) continue;
+    shared++;
+    if (b.get(name) === v) equal++;
+  }
+  return { equal, union: a.size + b.size - shared };
+}
+
+/**
+ * Where each moved pair's baseline event would have been: the row after its
+ * nearest earlier baseline event that is not itself moved (0 when there is none).
+ */
+function movedFromPositions(rows: readonly Row[]): Array<number | null> {
+  const rowOfB = new Map<number, number>();
+  for (const [position, row] of rows.entries()) if (row.b !== null && !row.moved) rowOfB.set(row.b, position);
+  return rows.map((row) => {
+    if (!row.moved || row.b === null) return null;
+    for (let k = row.b - 1; k >= 0; k--) {
+      const at = rowOfB.get(k);
+      if (at !== undefined) return at + 1;
+    }
+    return 0;
+  });
+}
+
 // --- comparison -----------------------------------------------------------------------
 
 const KIND_ORDER = new Map(DIFF_KINDS.map((k, i) => [k, i]));
@@ -479,14 +589,16 @@ export function compareRuns(baseline: ComparedRun, run: ComparedRun, opts: Compa
   else {
     const pairs = alignBySequence(B, R, vol, opts.maxCells ?? MAX_ALIGNMENT_CELLS);
     method = pairs ? "sequence" : "names_only";
-    rows = rowsFromPairs(pairs ?? alignByNames(B, R), B, R);
+    rows = pairMoved(rowsFromPairs(pairs ?? alignByNames(B, R), B, R), B, R, vol);
   }
+  const movedFrom = movedFromPositions(rows);
 
   const beforeFindings = byEvent(baseline.findings);
   const afterFindings = byEvent(run.findings);
   const diffs: Array<RunDifference & { offset: number }> = [];
   const perRow = Array.from({ length: rows.length }, () => 0);
   let matched = 0;
+  let moved = 0;
   let volatileSkipped = 0;
   let versionLinked = 0;
 
@@ -518,7 +630,10 @@ export function compareRuns(baseline: ComparedRun, run: ComparedRun, opts: Compa
       push({ kind: "missing_event", parameter: null, before: b.event.eventName, after: null, volatile: false });
       continue;
     }
-    matched++;
+    if (row.moved) {
+      moved++;
+      push({ kind: "moved_event", parameter: null, before: b.key, after: a.key, volatile: false });
+    } else matched++;
     const pb = paramsByName(b.event);
     const pa = paramsByName(a.event);
     for (const [name, p] of pb) {
@@ -566,6 +681,7 @@ export function compareRuns(baseline: ComparedRun, run: ComparedRun, opts: Compa
     baselineEvents: B.length,
     runEvents: R.length,
     matchedEvents: matched,
+    movedEvents: moved,
     volatileSkipped,
     versionLinked,
     counts,
@@ -583,6 +699,8 @@ export function compareRuns(baseline: ComparedRun, run: ComparedRun, opts: Compa
         baselineOffsetMs: b?.offset ?? null,
         runOffsetMs: a?.offset ?? null,
         differences: perRow[position],
+        moved: row.moved === true,
+        movedFrom: movedFrom[position],
       };
     }),
     versions: { baseline: vb, run: vr, differ: versionField !== null || codeField !== null },
