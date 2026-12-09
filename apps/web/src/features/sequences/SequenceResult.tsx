@@ -1,7 +1,8 @@
 /**
  * Milestone 17: a sequence test's result. Used on the Sequences page (every
- * attempt) and on the Live tab (the latest attempt, compact). Event names and
- * values render as text only.
+ * attempt) and on the Live tab (the latest attempt, compact). Milestone 19 adds
+ * near misses under a missing or waiting step. Event names and values render
+ * as text only.
  */
 import { useState, type ReactNode } from "react";
 import {
@@ -12,11 +13,15 @@ import {
   stepTitle,
   type AttemptStatus,
   type EventMark,
+  type NearMisses,
   type NormalizedEvent,
   type Sequence,
   type SequenceAttempt,
+  type SequenceStep,
+  type SequenceTestResult,
   type StepStatus,
 } from "@nexus-mobile/event-engine/protocol";
+import { nearMissLines, shown } from "./model.ts";
 import { Icon, type IconName } from "../../components/icons.tsx";
 import { Badge, type Tone } from "../../components/ui.tsx";
 import { deviceTime } from "../live-events/format.ts";
@@ -41,6 +46,75 @@ function EventRef({ id, target, children, className = "" }: { id: string; target
     <button type="button" onClick={() => target.onSelect(id)} className={`text-left text-accent-ink hover:underline ${className}`}>
       {children}
     </button>
+  );
+}
+
+/** Logged text as logged: monospace, not escaped; empty text is said. */
+function Logged({ value }: { value: string }) {
+  return value === "" ? <span className="text-muted italic">{shown(value)}</span> : <span className="font-mono break-all text-ink">{value}</span>;
+}
+
+/**
+ * Milestone 19: events with the step's name that failed a condition, each a
+ * link to the event with one line per failed condition.
+ */
+export function NearMissList({ misses, step, events, target }: { misses: NearMisses; step: SequenceStep | undefined; events: ReadonlyMap<string, NormalizedEvent>; target: EventTarget }) {
+  const more = misses.total - misses.events.length;
+  return (
+    <div className="mt-1.5 rounded-[7px] border border-line bg-soft px-2.5 py-1.5" aria-label="Near misses">
+      <p className="text-[11px] font-bold tracking-[0.6px] text-sub uppercase">Near misses ({misses.total})</p>
+      <ul className="flex flex-col gap-1 text-[12px]">
+        {misses.events.map((m) => {
+          const e = events.get(m.eventId);
+          return (
+            <li key={m.eventId}>
+              <EventRef id={m.eventId} target={target} className="font-mono">
+                {e ? deviceTime(e) : m.eventId}
+              </EventRef>{" "}
+              <span className="font-mono text-sub">{m.eventName}</span>
+              <ul className="ml-3">
+                {nearMissLines(step, m.failed).map((l, i) => (
+                  <li key={i} className="break-words text-sub">
+                    <span className="font-mono text-ink">{l.parameter}</span>: {l.reason}
+                    {l.logged !== null && (
+                      <>
+                        {" · logged "}
+                        <Logged value={l.logged} />
+                      </>
+                    )}
+                    {l.compared && (
+                      <>
+                        {` · step ${l.compared.step} logged `}
+                        <Logged value={l.compared.value} />
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+      {more > 0 && <p className="text-[11.5px] text-muted">and {more} more</p>}
+    </div>
+  );
+}
+
+/** Without an attempt: the near misses of each step that never matched. Nothing when there are none. */
+export function NoAttemptNearMisses({ result, sequence, events, target }: { result: SequenceTestResult; sequence: Sequence; events: ReadonlyMap<string, NormalizedEvent>; target: EventTarget }) {
+  const rows = (result.stepNearMisses ?? []).flatMap((m, k) => (m ? [{ k, m }] : []));
+  if (rows.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      {rows.map(({ k, m }) => (
+        <div key={k}>
+          <p className="font-mono text-[12.5px] font-semibold text-ink">
+            Step {k + 1} · {sequence.steps[k] ? stepTitle(sequence.steps[k]) : ""}
+          </p>
+          <NearMissList misses={m} step={sequence.steps[k]} events={events} target={target} />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -85,6 +159,7 @@ export function StepList({
                   {s.status === "out_of_order" && " · logged after a later step"}
                 </p>
               )}
+              {s.nearMisses && <NearMissList misses={s.nearMisses} step={step} events={events} target={target} />}
             </div>
             <Badge tone={STEP_TONE[s.status]}>{STEP_STATUS_LABELS[s.status]}</Badge>
           </li>

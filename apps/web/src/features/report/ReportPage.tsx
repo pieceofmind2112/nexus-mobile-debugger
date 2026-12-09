@@ -268,7 +268,7 @@ export function ReportPage({ sessionId, sequenceId, against }: { sessionId: stri
                 <RedactionFields
                   choice={choice}
                   onChange={setChoice}
-                  description="Replaces identifiers in the report's header, its comparison values and its appendix with same-shaped placeholders. Event names, findings and sequence names are kept. Not anonymisation: read the report before sharing it."
+                  description="Replaces identifiers in the report's header, its comparison values, its sequence near misses and its appendix with same-shaped placeholders. Event names, findings and sequence names are kept. Not anonymisation: read the report before sharing it."
                   noRuleText="No rule is ticked: the report shows identifiers as logged."
                 />
                 {rules.length === 0 && (

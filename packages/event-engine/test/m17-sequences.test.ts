@@ -82,7 +82,7 @@ describe("format", () => {
   });
 
   test("round trip gives the same JSON", () => {
-    const s = seq([{ eventName: "screen_view", label: "Home", conditions: [{ parameter: "ga_screen", equals: "Home", ignoreCase: true }, { parameter: "item_id" }] }, "add_to_cart"], {
+    const s = seq([{ eventName: "screen_view", label: "Home", conditions: [{ parameter: "ga_screen", check: "equals", value: "Home", ignoreCase: true }, { parameter: "item_id", check: "present" }] }, "add_to_cart"], {
       description: "d",
     });
     const c = checkSequence(JSON.parse(JSON.stringify(s)));
@@ -96,7 +96,7 @@ describe("format", () => {
     expect(checkSequence([]).ok).toBe(false);
     expect(checkSequence({ ...newSequence(PKG), extra: 1 })).toMatchObject({ ok: false, code: "invalid_sequence" });
     expect(checkSequence({ ...newSequence(PKG), format: "nexus-mobile.rules" })).toMatchObject({ ok: false, code: "not_a_sequence" });
-    expect(checkSequence({ ...newSequence(PKG), formatVersion: 2 })).toMatchObject({ ok: false, code: "unsupported_version" });
+    expect(checkSequence({ ...newSequence(PKG), formatVersion: 3 })).toMatchObject({ ok: false, code: "unsupported_version" });
     expect(checkSequence({ ...newSequence(PKG), steps: [] })).toMatchObject({ ok: false, code: "invalid_sequence" });
     expect(checkSequence({ ...newSequence(PKG), steps: Array.from({ length: 51 }, () => ({ eventName: "a" })) }).ok).toBe(false);
     expect(checkSequence({ ...newSequence(PKG), name: "   " }).ok).toBe(false);
@@ -104,20 +104,22 @@ describe("format", () => {
   });
 
   test("refuses a duplicate condition parameter, a duplicate ignored name, and ignoreCase without equals", () => {
-    const dupCond = checkSequence(seq([{ eventName: "a", conditions: [{ parameter: "x" }, { parameter: "x", equals: "1" }] }]));
+    // Milestone 19: the condition rules below are version 1's, still applied to a version 1 file.
+    const v1 = (steps: unknown[]) => ({ ...newSequence(PKG, "test"), formatVersion: 1, steps });
+    const dupCond = checkSequence(v1([{ eventName: "a", conditions: [{ parameter: "x" }, { parameter: "x", equals: "1" }] }]));
     expect(dupCond.ok === false && dupCond.issues[0]).toMatch(/^Step 1, condition 2, parameter: /);
     const dupIgnore = checkSequence(seq(["a"], { ignoredEvents: ["x", "x"] }));
     expect(dupIgnore.ok === false && dupIgnore.issues[0]).toMatch(/^Ignored event 2: /);
-    const ic = checkSequence(seq([{ eventName: "a", conditions: [{ parameter: "x", ignoreCase: true }] }]));
+    const ic = checkSequence(v1([{ eventName: "a", conditions: [{ parameter: "x", ignoreCase: true }] }]));
     expect(ic.ok === false && ic.issues[0]).toMatch(/^Step 1, condition 1, ignore case: /);
-    const empty = checkSequence(seq(["a", { eventName: "b", conditions: [{ parameter: "" }] }, ""]));
+    const empty = checkSequence(seq(["a", { eventName: "b", conditions: [{ parameter: "", check: "present" }] }, ""]));
     expect(empty.ok === false && empty.issues).toEqual(["Step 2, condition 1, parameter: is empty", "Step 3, event name: is empty"]);
     expect(issuePlace([])).toBe("File");
     expect(issuePlace(["name"])).toBe("Name");
   });
 
   test("condition text and the export file name", () => {
-    expect(conditionText({ eventName: "a", conditions: [{ parameter: "ga_screen", equals: "Home" }, { parameter: "id" }, { parameter: "x", equals: "Y", ignoreCase: true }] })).toBe(
+    expect(conditionText({ eventName: "a", conditions: [{ parameter: "ga_screen", check: "equals", value: "Home" }, { parameter: "id", check: "present" }, { parameter: "x", check: "equals", value: "Y", ignoreCase: true }] })).toBe(
       'ga_screen = "Home", id present, x = "Y" (any case)',
     );
     expect(sequenceFileName({ appIdentifier: PKG, name: "Featured → watch / A" })).toBe("com.chickfila.play-Featured-watch-A.sequence.json");
@@ -135,17 +137,17 @@ describe("matching", () => {
   });
 
   test("present and equals, by parameter name or short name", () => {
-    expect(stepMatches(sv, { eventName: "screen_view", conditions: [{ parameter: "ga_screen" }] })).toBe(true);
-    expect(stepMatches(sv, { eventName: "screen_view", conditions: [{ parameter: "_sn", equals: "menu_featured" }] })).toBe(true);
-    expect(stepMatches(sv, { eventName: "screen_view", conditions: [{ parameter: "ga_screen", equals: "MENU_FEATURED" }] })).toBe(false);
-    expect(stepMatches(sv, { eventName: "screen_view", conditions: [{ parameter: "ga_screen", equals: "MENU_FEATURED", ignoreCase: true }] })).toBe(true);
-    expect(stepMatches(sv, { eventName: "screen_view", conditions: [{ parameter: "item_id" }] })).toBe(false);
+    expect(stepMatches(sv, { eventName: "screen_view", conditions: [{ parameter: "ga_screen", check: "present" }] })).toBe(true);
+    expect(stepMatches(sv, { eventName: "screen_view", conditions: [{ parameter: "_sn", check: "equals", value: "menu_featured" }] })).toBe(true);
+    expect(stepMatches(sv, { eventName: "screen_view", conditions: [{ parameter: "ga_screen", check: "equals", value: "MENU_FEATURED" }] })).toBe(false);
+    expect(stepMatches(sv, { eventName: "screen_view", conditions: [{ parameter: "ga_screen", check: "equals", value: "MENU_FEATURED", ignoreCase: true }] })).toBe(true);
+    expect(stepMatches(sv, { eventName: "screen_view", conditions: [{ parameter: "item_id", check: "present" }] })).toBe(false);
   });
 
   test("no coercion: 1 and 1.0 differ", () => {
     const e = ev("x", 0, { value: "1.0" });
-    expect(stepMatches(e, { eventName: "x", conditions: [{ parameter: "value", equals: "1" }] })).toBe(false);
-    expect(stepMatches(e, { eventName: "x", conditions: [{ parameter: "value", equals: "1.0" }] })).toBe(true);
+    expect(stepMatches(e, { eventName: "x", conditions: [{ parameter: "value", check: "equals", value: "1" }] })).toBe(false);
+    expect(stepMatches(e, { eventName: "x", conditions: [{ parameter: "value", check: "equals", value: "1.0" }] })).toBe(true);
   });
 });
 
@@ -233,8 +235,8 @@ describe("walking", () => {
   test("conditions tell repeated screen_views apart", () => {
     const events = [ev("screen_view", 0, { ga_screen: "home" }), ev("screen_view", 10, { ga_screen: "cart" }), ev("screen_view", 20, { ga_screen: "checkout" })];
     const s = seq([
-      { eventName: "screen_view", conditions: [{ parameter: "ga_screen", equals: "home" }] },
-      { eventName: "screen_view", conditions: [{ parameter: "ga_screen", equals: "checkout" }] },
+      { eventName: "screen_view", conditions: [{ parameter: "ga_screen", check: "equals", value: "home" }] },
+      { eventName: "screen_view", conditions: [{ parameter: "ga_screen", check: "equals", value: "checkout" }] },
     ]);
     const r = evaluateSequence(events, s);
     expect(marks(r)).toEqual(["screen_view:step", "screen_view:unexpected", "screen_view:step"]);
@@ -271,9 +273,9 @@ describe("the S21 journey (real events)", () => {
   const journey = (strict: boolean) =>
     seq(
       [
-        { eventName: "screen_view", label: "Featured", conditions: [{ parameter: "ga_screen", equals: "menu_featured" }] },
-        { eventName: "element_click", conditions: [{ parameter: "name", equals: "cowz_world" }] },
-        { eventName: "screen_view", label: "Cowz World start-up", conditions: [{ parameter: "ga_screen", equals: "cowz_world_start_up" }] },
+        { eventName: "screen_view", label: "Featured", conditions: [{ parameter: "ga_screen", check: "equals", value: "menu_featured" }] },
+        { eventName: "element_click", conditions: [{ parameter: "name", check: "equals", value: "cowz_world" }] },
+        { eventName: "screen_view", label: "Cowz World start-up", conditions: [{ parameter: "ga_screen", check: "equals", value: "cowz_world_start_up" }] },
         "cowz_world_start",
         "cowz_world_character_select",
         "cowz_world_fast_travel",

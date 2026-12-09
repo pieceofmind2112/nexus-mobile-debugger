@@ -84,14 +84,15 @@ describe("builder edits", () => {
 
   test("conditions: present, equals with ignore case, back to present, removed", () => {
     let s = addCondition(base, 0);
-    expect(s.steps[0].conditions).toEqual([{ parameter: "" }]);
+    // Milestone 19: conditions have a `check` (format version 2).
+    expect(s.steps[0].conditions).toEqual([{ parameter: "", check: "present" }]);
     s = updateCondition(s, 0, 0, { parameter: "ga_screen" });
-    s = updateCondition(s, 0, 0, { mode: "equals", equals: "Home" });
-    expect(s.steps[0].conditions).toEqual([{ parameter: "ga_screen", equals: "Home" }]);
+    s = updateCondition(s, 0, 0, { check: "equals", value: "Home" });
+    expect(s.steps[0].conditions).toEqual([{ parameter: "ga_screen", check: "equals", value: "Home" }]);
     s = updateCondition(s, 0, 0, { ignoreCase: true });
-    expect(s.steps[0].conditions).toEqual([{ parameter: "ga_screen", equals: "Home", ignoreCase: true }]);
+    expect(s.steps[0].conditions).toEqual([{ parameter: "ga_screen", check: "equals", value: "Home", ignoreCase: true }]);
     expect(checkDraft(s).ok).toBe(true);
-    expect(updateCondition(s, 0, 0, { mode: "present" }).steps[0].conditions).toEqual([{ parameter: "ga_screen" }]);
+    expect(updateCondition(s, 0, 0, { check: "present" }).steps[0].conditions).toEqual([{ parameter: "ga_screen", check: "present" }]);
     expect(removeCondition(s, 0, 0).steps[0]).toEqual({ eventName: "screen_view" });
   });
 

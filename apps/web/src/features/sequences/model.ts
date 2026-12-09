@@ -1,13 +1,18 @@
 /**
- * Sequences page and Live tab (Milestone 17): the builder's edits, the
- * capture list, the Live tab's label. Pure, so it is tested without a page.
+ * Sequences page and Live tab (Milestone 17; checks of Milestone 19): the
+ * builder's edits, the capture list, the Live tab's label. Pure, so it is
+ * tested without a page.
  */
 import {
   ACTIVE_SESSION_STATUSES,
   checkSequence,
   DEFAULT_IGNORED_EVENTS,
+  hasCrossStep,
   type SavedRunWithSession,
   type Sequence,
+  type ConditionCheck,
+  type NearMissCondition,
+  type NumberOp,
   type SequenceCheck,
   type SequenceCondition,
   type SequenceStep,
@@ -21,15 +26,42 @@ import { formatLocal } from "../sessions/history.ts";
 
 export const addStep = (s: Sequence, eventName = ""): Sequence => ({ ...s, steps: [...s.steps, { eventName }] });
 
-export const removeStep = (s: Sequence, i: number): Sequence => (s.steps.length <= 1 ? s : { ...s, steps: s.steps.filter((_, k) => k !== i) });
+/** Rewrites every *same as step* reference (1-based) through `map`. */
+function renumber(steps: readonly SequenceStep[], map: (n: number) => number): SequenceStep[] {
+  return steps.map((st) =>
+    st.conditions?.some((c) => c.check === "same_as_step")
+      ? { ...st, conditions: st.conditions.map((c) => (c.check === "same_as_step" ? { ...c, step: map(c.step) } : c)) }
+      : st,
+  );
+}
 
-/** Moves step `i` one place up (-1) or down (+1); out of range does nothing. */
+/** The steps (1-based) with a condition comparing with step `i` (0-based). */
+export const referencedBy = (s: Sequence, i: number): number[] =>
+  s.steps.flatMap((st, k) => ((st.conditions ?? []).some((c) => c.check === "same_as_step" && c.step === i + 1) ? [k + 1] : []));
+
+/**
+ * Removes step `i`. Not done for the last step, nor for a step another step
+ * compares with (`referencedBy`); references to later steps follow them.
+ */
+export function removeStep(s: Sequence, i: number): Sequence {
+  if (s.steps.length <= 1 || referencedBy(s, i).length > 0) return s;
+  const steps = s.steps.filter((_, k) => k !== i);
+  return { ...s, steps: renumber(steps, (n) => (n > i + 1 ? n - 1 : n)) };
+}
+
+/**
+ * Moves step `i` one place up (-1) or down (+1); out of range does nothing.
+ * *Same as step* references follow the steps they name (a reference that
+ * ends up on a later step is then refused by the validation).
+ */
 export function moveStep(s: Sequence, i: number, dir: -1 | 1): Sequence {
   const j = i + dir;
   if (i < 0 || j < 0 || i >= s.steps.length || j >= s.steps.length) return s;
   const steps = [...s.steps];
   [steps[i], steps[j]] = [steps[j], steps[i]];
-  return { ...s, steps };
+  const a = i + 1;
+  const b = j + 1;
+  return { ...s, steps: renumber(steps, (n) => (n === a ? b : n === b ? a : n)) };
 }
 
 /** Changes a step's fields; an empty label is removed rather than kept as "". */
@@ -46,7 +78,7 @@ export function updateStep(s: Sequence, i: number, patch: Partial<Pick<SequenceS
 }
 
 export function addCondition(s: Sequence, i: number): Sequence {
-  return { ...s, steps: s.steps.map((st, k) => (k === i ? { ...st, conditions: [...(st.conditions ?? []), { parameter: "" }] } : st)) };
+  return { ...s, steps: s.steps.map((st, k) => (k === i ? { ...st, conditions: [...(st.conditions ?? []), { parameter: "", check: "present" as const }] } : st)) };
 }
 
 export function removeCondition(s: Sequence, i: number, c: number): Sequence {
@@ -62,14 +94,26 @@ export function removeCondition(s: Sequence, i: number, c: number): Sequence {
 }
 
 /**
- * A condition's editable shape: `mode` "present" drops `equals` and
- * `ignoreCase`; "equals" keeps the value (empty text is a valid value).
+ * A change to a condition from the builder. A new `check` keeps what carries
+ * over: the text between *equals*, *does not equal*, *contains* and *matches
+ * pattern*, the first value of *is one of* (and back), the parameter, and
+ * *any case*. Fields the check does not use are dropped.
  */
 export interface ConditionEdit {
   parameter?: string;
-  mode?: "present" | "equals";
-  equals?: string;
+  check?: ConditionCheck;
+  /** equals, not_equals, contains, number (a single bound). */
+  value?: string;
+  values?: string[];
+  pattern?: string;
   ignoreCase?: boolean;
+  op?: NumberOp;
+  min?: string;
+  max?: string;
+  /** same_as_step: 1-based. */
+  step?: number;
+  /** same_as_step: empty means the same parameter name. */
+  stepParameter?: string;
 }
 
 export function updateCondition(s: Sequence, i: number, c: number, edit: ConditionEdit): Sequence {
@@ -83,14 +127,67 @@ export function updateCondition(s: Sequence, i: number, c: number, edit: Conditi
   };
 }
 
+/** The text a condition carries to another check. */
+function carriedText(c: SequenceCondition): string {
+  switch (c.check) {
+    case "equals":
+    case "not_equals":
+    case "contains":
+      return c.value;
+    case "pattern":
+      return c.pattern;
+    case "one_of":
+      return c.values[0] ?? "";
+    default:
+      return "";
+  }
+}
+
+const withCase = <T extends object>(base: T, ignoreCase: boolean | undefined): T & { ignoreCase?: true } => (ignoreCase ? { ...base, ignoreCase: true as const } : base);
+
 function editCondition(cond: SequenceCondition, edit: ConditionEdit): SequenceCondition {
   const parameter = edit.parameter ?? cond.parameter;
-  const mode = edit.mode ?? (cond.equals === undefined ? "present" : "equals");
-  if (mode === "present") return { parameter };
-  const equals = edit.equals ?? cond.equals ?? "";
-  const ignoreCase = edit.ignoreCase ?? cond.ignoreCase ?? false;
-  return ignoreCase ? { parameter, equals, ignoreCase: true } : { parameter, equals };
+  const check = edit.check ?? cond.check;
+  const same = check === cond.check;
+  const prevCase = "ignoreCase" in cond ? cond.ignoreCase : undefined;
+  const ignoreCase = edit.ignoreCase ?? prevCase;
+  const text = carriedText(cond);
+  switch (check) {
+    case "present":
+    case "absent":
+      return { parameter, check };
+    case "equals":
+    case "not_equals":
+    case "contains":
+      return withCase({ parameter, check, value: edit.value ?? text }, ignoreCase);
+    case "pattern":
+      return withCase({ parameter, check, pattern: edit.pattern ?? text }, ignoreCase);
+    case "one_of":
+      return withCase({ parameter, check, values: edit.values ?? (same && cond.check === "one_of" ? cond.values : text ? [text] : []) }, ignoreCase);
+    case "number": {
+      const prev = cond.check === "number" ? cond : null;
+      const op = edit.op ?? prev?.op ?? "gte";
+      if (op === "between") return { parameter, check, op, min: edit.min ?? prev?.min ?? prev?.value ?? "", max: edit.max ?? prev?.max ?? "" };
+      return { parameter, check, op, value: edit.value ?? prev?.value ?? prev?.min ?? "" };
+    }
+    case "same_as_step": {
+      const prev = cond.check === "same_as_step" ? cond : null;
+      const step = edit.step ?? prev?.step ?? 1;
+      const sp = edit.stepParameter !== undefined ? edit.stepParameter : prev?.stepParameter;
+      const base = sp ? { parameter, check, step, stepParameter: sp } : { parameter, check, step };
+      return withCase(base, ignoreCase);
+    }
+  }
 }
+
+/** The issues of condition `k` of step `i` (0-based), without their place: "pattern: invalid regular expression: …". */
+export function conditionIssues(issues: readonly string[], i: number, k: number): string[] {
+  const place = `Step ${i + 1}, condition ${k + 1}`;
+  return issues.flatMap((x) => (x.startsWith(`${place}, `) ? [x.slice(place.length + 2)] : x.startsWith(`${place}:`) ? [x.slice(place.length + 2)] : []));
+}
+
+/** The lines of the *is one of* box as values: one per line, empty lines dropped. */
+export const valuesFromLines = (text: string): string[] => text.split(/\r?\n/).filter((v) => v !== "");
 
 /** Adds a name to the ignore list (trimmed; empty or already listed does nothing). */
 export function addIgnored(s: Sequence, name: string): Sequence {
@@ -194,6 +291,35 @@ export function captureOptions(app: string, runs: readonly SavedRunWithSession[]
 
 // --- results ------------------------------------------------------------------------------
 
+/** A near miss's failed condition, ready to show: the parameter, why, the logged text, and the earlier step's text for *same as step*. */
+export interface NearMissLine {
+  parameter: string;
+  reason: string;
+  logged: string | null;
+  compared: { step: number; value: string } | null;
+}
+
+/**
+ * The lines of one near-miss event. `redact(name, value)` replaces a captured
+ * value (the report's redactor); by default values are shown as logged.
+ */
+export function nearMissLines(step: SequenceStep | undefined, failed: readonly NearMissCondition[], redact: (name: string, value: string) => string = (_n, v) => v): NearMissLine[] {
+  return failed.map((f) => {
+    const c = step?.conditions?.[f.condition];
+    const parameter = c?.parameter ?? `condition ${f.condition + 1}`;
+    const compared =
+      f.comparedValue !== undefined && c?.check === "same_as_step" ? { step: c.step, value: redact(c.stepParameter ?? c.parameter, f.comparedValue) } : null;
+    return { parameter, reason: f.reason, logged: f.loggedValue === null ? null : redact(parameter, f.loggedValue), compared };
+  });
+}
+
+/** A near-miss line as plain text: `item_id: does not equal step 1's item_id · logged xyz · step 1 logged abc`. */
+export const nearMissText = (l: NearMissLine) =>
+  `${l.parameter}: ${l.reason}${l.logged !== null ? ` · logged ${shown(l.logged)}` : ""}${l.compared ? ` · step ${l.compared.step} logged ${shown(l.compared.value)}` : ""}`;
+
+/** Logged text as shown in a line; empty text is said, not left blank. */
+export const shown = (v: string) => (v === "" ? "(empty)" : v);
+
 /** One line for a result: "3 attempts · 1 passed · 2 failed". */
 export function summaryText(r: SequenceTestResult): string {
   const s = r.summary;
@@ -212,9 +338,13 @@ export function liveTabLabel(r: SequenceTestResult | null, stepCount: number): {
   return { text: `${done}/${stepCount}`, tone: last.findings > 0 ? "error" : last.status === "passed" ? "ok" : null };
 }
 
-/** "Step 1 (screen_view) never appeared; step 2 appeared 3 times." for a result without an attempt. */
+/**
+ * "Step 1 (screen_view) never appeared; step 2 appeared 3 times." for a result
+ * without an attempt. A step with a condition on another step is counted
+ * without it, and says so.
+ */
 export function noAttemptText(steps: readonly SequenceStep[], counts: readonly number[]): string {
-  const title = (i: number) => `step ${i + 1} (${steps[i].label ?? steps[i].eventName})`;
+  const title = (i: number) => `step ${i + 1} (${steps[i].label ?? steps[i].eventName})${hasCrossStep(steps[i]) ? " (not counting comparisons with other steps)" : ""}`;
   const first = `${title(0).replace(/^s/, "S")} never appeared`;
   const others = counts
     .slice(1)

@@ -12,12 +12,14 @@
  */
 import {
   compareEventOrder,
+  conditionText,
   createRedactor,
   DIFF_KIND_LABELS,
   orderedRules,
   QA_STATUS_LABELS,
   redactParameterValue,
   STEP_STATUS_LABELS,
+  type NearMisses,
   type NormalizedEvent,
   type QaResult,
   type QaStatus,
@@ -31,7 +33,7 @@ import {
   type StoredSequence,
 } from "@nexus-mobile/event-engine/protocol";
 import { DIFF_TONE, keyText, versionBanner, versionText } from "../saved/model.ts";
-import { isCapturing, noAttemptText, summaryText } from "../sequences/model.ts";
+import { isCapturing, nearMissLines, nearMissText, noAttemptText, summaryText } from "../sequences/model.ts";
 import { osText } from "../sessions/summary.ts";
 import { captureDuration } from "../live/model.ts";
 import { fileSafe } from "../export/download.ts";
@@ -127,10 +129,18 @@ export interface SequenceBlock {
     index: number;
     status: "passed" | "failed" | "in_progress";
     statusLabel: string;
-    steps: Array<{ label: string; status: "matched" | "out_of_order" | "missing"; statusLabel: string; time: string | null }>;
+    steps: Array<{ label: string; status: "matched" | "out_of_order" | "missing"; statusLabel: string; time: string | null; nearMisses: ReportNearMisses | null }>;
     findings: string[];
   }>;
   noAttempt: string | null;
+  /** Milestone 19: with no attempt, the near misses of each step that never appeared. */
+  noAttemptMisses: Array<{ label: string; nearMisses: ReportNearMisses }>;
+}
+
+/** Milestone 19: a step's near misses as printed: at most 3 events, values redacted. */
+export interface ReportNearMisses {
+  total: number;
+  events: Array<{ time: string | null; eventName: string; lines: string[] }>;
 }
 
 export interface ComparisonBlock {
@@ -179,11 +189,24 @@ function findingTarget(r: QaResult): string {
   }
 }
 
-/** A step as text: its label or name, and its conditions. */
+/** A step as text: its label or name, and its conditions (`conditionText`). */
 export function stepText(s: SequenceStep): string {
-  const conds = (s.conditions ?? []).map((c) => (c.equals === undefined ? `${c.parameter} present` : `${c.parameter} = ${c.equals}${c.ignoreCase ? " (any case)" : ""}`));
+  const conds = conditionText(s);
   const head = s.label ? `${s.label} (${s.eventName})` : s.eventName;
-  return conds.length ? `${head} · ${conds.join(", ")}` : head;
+  return conds ? `${head} · ${conds}` : head;
+}
+
+type RedactValue = (name: string, value: string) => string;
+
+function reportNearMisses(m: NearMisses | undefined, step: SequenceStep | undefined, eventsById: ReadonlyMap<string, NormalizedEvent>, redact: RedactValue): ReportNearMisses | null {
+  if (!m) return null;
+  return {
+    total: m.total,
+    events: m.events.map((x) => {
+      const e = eventsById.get(x.eventId);
+      return { time: e ? deviceTimeText(e.timestamps) : null, eventName: x.eventName, lines: nearMissLines(step, x.failed, redact).map(nearMissText) };
+    }),
+  };
 }
 
 const stepTitle = (steps: readonly SequenceStep[], i: number) => `Step ${i + 1} (${steps[i]?.label ?? steps[i]?.eventName ?? "?"})`;
@@ -256,7 +279,12 @@ export function eventsByName(events: readonly NormalizedEvent[], results: readon
 }
 
 /** A sequence's result as the report prints it: the capture has stopped, so an unreached step is missing. */
-export function sequenceBlock(stored: StoredSequence, result: SequenceTestResult, eventsById: ReadonlyMap<string, NormalizedEvent>): SequenceBlock {
+export function sequenceBlock(
+  stored: StoredSequence,
+  result: SequenceTestResult,
+  eventsById: ReadonlyMap<string, NormalizedEvent>,
+  redact: RedactValue = (_n, v) => v,
+): SequenceBlock {
   const seq = stored.sequence;
   const steps = seq.steps;
   return {
@@ -272,7 +300,13 @@ export function sequenceBlock(stored: StoredSequence, result: SequenceTestResult
         if (status === "missing") findings.push(`${stepTitle(steps, s.step)} missing`);
         if (status === "out_of_order") findings.push(`${stepTitle(steps, s.step)} out of order: logged after a later step`);
         const e = s.eventId ? eventsById.get(s.eventId) : undefined;
-        return { label: stepTitle(steps, s.step), status, statusLabel: STEP_STATUS_LABELS[status], time: e ? deviceTimeText(e.timestamps) : null };
+        return {
+          label: stepTitle(steps, s.step),
+          status,
+          statusLabel: STEP_STATUS_LABELS[status],
+          time: e ? deviceTimeText(e.timestamps) : null,
+          nearMisses: reportNearMisses(s.nearMisses, steps[s.step], eventsById, redact),
+        };
       });
       const unexpected = a.events.filter((e) => e.mark === "unexpected").map((e) => e.eventName);
       if (seq.strict && unexpected.length > 0) findings.push(namesLine(unexpected.length, "unexpected event", unexpected));
@@ -283,6 +317,9 @@ export function sequenceBlock(stored: StoredSequence, result: SequenceTestResult
       return { index: a.index, status, statusLabel: status === "passed" ? "passed" : status === "failed" ? "failed" : "in progress", steps: stepRows, findings };
     }),
     noAttempt: result.attempts.length === 0 && result.stepCounts ? noAttemptText(steps, result.stepCounts) : null,
+    noAttemptMisses: (result.stepNearMisses ?? []).flatMap((m, k) =>
+      m ? [{ label: stepTitle(steps, k), nearMisses: reportNearMisses(m, steps[k], eventsById, redact)! }] : [],
+    ),
   };
 }
 
@@ -398,7 +435,7 @@ export function buildReport(input: ReportInput): ReportModel {
     { label: "Not checkable", value: n(s.not_checkable), tone: s.not_checkable > 0 ? "info" : "neutral" },
   ];
 
-  const sequences = input.sequences.slice(0, MAX_REPORT_SEQUENCES).map((x) => sequenceBlock(x.sequence, x.result, eventsById));
+  const sequences = input.sequences.slice(0, MAX_REPORT_SEQUENCES).map((x) => sequenceBlock(x.sequence, x.result, eventsById, (name, v) => R(v, (y) => redactParameterValue(name, y, redactor))));
   const comparison = input.comparison ? comparisonBlock(input.comparison, (name, v) => R(v, (x) => redactParameterValue(name, x, redactor))) : null;
 
   const statLines: string[] = [];
