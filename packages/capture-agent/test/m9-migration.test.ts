@@ -80,11 +80,11 @@ const ruleRows = (db: DatabaseSync) => db.prepare("SELECT * FROM rule_sets ORDER
 const settingsRows = (db: DatabaseSync) => db.prepare("SELECT * FROM settings ORDER BY key").all();
 
 describe("migration 8: rule set format id", () => {
-  // Milestone 12 added migration 9 (saved events and runs) after it.
-  test("is migration 8; a new database is at the latest version (9)", () => {
+  // Milestone 12 added migration 9 (saved events and runs) after it, Milestone 17 migration 10 (sequences).
+  test("is migration 8; a new database is at the latest version (10)", () => {
     expect(MIGRATIONS.find((m) => m.version === 8)).toMatchObject({ version: 8, name: "rule set format id" });
-    expect(SCHEMA_VERSION).toBe(9);
-    expect(schemaVersion(openDatabase(":memory:"))).toBe(9);
+    expect(SCHEMA_VERSION).toBe(10);
+    expect(schemaVersion(openDatabase(":memory:"))).toBe(10);
   });
 
   test("a v7 database: old ids are rewritten (only the format field), backed up first, logged; other rows untouched", () => {
@@ -119,7 +119,7 @@ describe("migration 8: rule set format id", () => {
     expect((ruleRows(backup)[0] as { json: string }).json).toBe(oldJson);
     backup.close();
     const migrated = lines.map((l) => JSON.parse(l) as Record<string, unknown>).find((l) => l.code === "db.migrated");
-    expect(migrated).toMatchObject({ applied: [8, 9], version: 9 });
+    expect(migrated).toMatchObject({ applied: [8, 9, 10], version: 10 });
 
     // Saved rules load; the hand-edited row still fails to read, as before.
     const repo = new Repository(db);

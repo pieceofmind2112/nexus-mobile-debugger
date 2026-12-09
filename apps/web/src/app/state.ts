@@ -65,6 +65,8 @@ export interface AppState {
    * re-read the app's rules when its entry changes.
    */
   rulesChangedAt: Readonly<Record<string, string>>;
+  /** Milestone 17: last `sequences.changed` per app package. Sequence lists re-read when their app's entry changes. */
+  sequencesChangedAt: Readonly<Record<string, string>>;
   /**
    * The agent restarted while this page was open (another agentStartedAt in
    * `hello`), and/or it closed sessions a crashed agent left active. Shown as
@@ -125,6 +127,7 @@ export function initialState(prefs: { packageName?: string; deviceId?: string | 
     stream: emptyStream,
     selectedEventId: null,
     rulesChangedAt: {},
+    sequencesChangedAt: {},
     agentRestart: null,
     tokenRenewed: false,
     dismissedRestart: null,
@@ -275,6 +278,8 @@ export function applyMessage(s: AppState, m: AgentMessage): AppState {
     }
     case "saved.changed":
       return { ...s, savedChangedAt: `${m.at}#${m.seq}` };
+    case "sequences.changed":
+      return { ...s, sequencesChangedAt: { ...s.sequencesChangedAt, [m.payload.appIdentifier]: `${m.at}#${m.seq}` } };
   }
 }
 

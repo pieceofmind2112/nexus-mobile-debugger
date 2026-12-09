@@ -323,7 +323,7 @@ function DeleteAll() {
       const r = await api.deleteAllData({ includeRuleSets: ruleSets, includeLogs: logs });
       setResult({
         ok: true,
-        text: `Deleted ${plural(r.deletedSessions, "session")}${ruleSets ? `, ${plural(r.deletedRuleSets, "rule set")}` : ""}${logs ? `, ${plural(r.deletedLogFiles, "log file")}` : ""}${r.deletedBackups ? `, ${plural(r.deletedBackups, "database backup")}` : ""}. The database was compacted (${formatBytes(r.databaseFileBytes)}).`,
+        text: `Deleted ${plural(r.deletedSessions, "session")}${ruleSets ? `, ${plural(r.deletedRuleSets, "rule set")}, ${plural(r.deletedSequences ?? 0, "sequence")}` : ""}${logs ? `, ${plural(r.deletedLogFiles, "log file")}` : ""}${r.deletedBackups ? `, ${plural(r.deletedBackups, "database backup")}` : ""}. The database was compacted (${formatBytes(r.databaseFileBytes)}).`,
       });
       setTyped("");
     } catch (e) {
@@ -337,12 +337,12 @@ function DeleteAll() {
     <Panel title="Delete all local data">
       <p className="text-[12.5px] text-sub">
         Deletes every stored session (events, raw log lines, rejected events, diagnostics), every saved event and saved run, the device list, the retention history and the database backups made before
-        upgrades, then compacts the database so the deleted data is not left in the file. Retention settings are kept. Exported files you saved elsewhere are not touched. This cannot be undone.
+        upgrades, then compacts the database so the deleted data is not left in the file. Retention settings are kept; QA rule sets and sequences are kept unless ticked below. Exported files you saved elsewhere are not touched. This cannot be undone.
       </p>
       <div className="mt-2 flex flex-col gap-1 text-[12.5px]">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={ruleSets} onChange={(e) => setRuleSets(e.target.checked)} />
-          Also delete the QA rule sets
+          Also delete the QA rule sets and sequences
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={logs} onChange={(e) => setLogs(e.target.checked)} />

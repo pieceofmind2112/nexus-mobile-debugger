@@ -7,17 +7,19 @@ import { createStore } from "../../lib/store.ts";
 import type { AttentionItem } from "./model.ts";
 
 /** From 1024 px: which list the stream card shows. */
-export type StreamTab = "stream" | "attention";
+export type StreamTab = "stream" | "attention" | "sequence";
 export const streamTabStore = createStore<StreamTab>("stream");
 
 /** Below 1024 px: which panel the tabs show (unchanged from Milestone 7). */
-export type NarrowTab = "stream" | "inspector" | "attention";
+export type NarrowTab = "stream" | "inspector" | "attention" | "sequence";
 export const narrowTabStore = createStore<NarrowTab>("stream");
 
 /** The element the hero's Need attention button controls, in either layout (the stream card's or the narrow tab panel). */
 export const WORKBENCH_PANEL_ID = "nx-live-workbench-panel";
 /** The Needs attention tab, which gets focus when the hero button opens it. */
 export const ATTENTION_TAB_ID = "nx-live-attention-tab";
+/** Milestone 17: the Sequence tab. */
+export const SEQUENCE_TAB_ID = "nx-live-sequence-tab";
 
 /**
  * Opens the Needs attention tab: the stream card's tab from 1024 px, the

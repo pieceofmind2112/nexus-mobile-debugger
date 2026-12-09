@@ -117,6 +117,8 @@ export const DeleteAllBodySchema = z
 export const DeleteAllResultSchema = z.object({
   deletedSessions: z.number().int(),
   deletedRuleSets: z.number().int(),
+  /** Milestone 17: sequences, removed together with the rule sets. Absent from older agents. */
+  deletedSequences: z.number().int().optional(),
   deletedLogFiles: z.number().int(),
   /** Pre-migration database backups removed (they are copies of the captured data). */
   deletedBackups: z.number().int(),

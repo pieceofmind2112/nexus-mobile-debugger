@@ -40,6 +40,9 @@ import {
   SavedRunListSchema,
   SavedRunResponseSchema,
   SaveEventResponseSchema,
+  SequenceListSchema,
+  SequenceTestResponseSchema,
+  StoredSequenceSchema,
 } from "@nexus-mobile/event-engine/protocol";
 
 export type StartCaptureBody =
@@ -144,6 +147,21 @@ export function createApi(token: string | (() => string), fetchImpl: typeof fetc
         RunComparisonResponseSchema,
         "GET",
         `/api/saved-runs/${encodeURIComponent(runId)}/compare?against=${encodeURIComponent(baselineId)}&volatile=${volatile}&match=${match}`,
+      ),
+    // --- sequences (Milestone 17) ---
+    /** Newest updated first; one app, or all. */
+    sequences: (app?: string | null) => call(SequenceListSchema, "GET", `/api/sequences${app ? `?app=${encodeURIComponent(app)}` : ""}`),
+    /** 400 with details.issues when invalid; 409 name_taken. `sequence` may be JSON text from a file (`{ json }` is not used: the agent checks the object). */
+    createSequence: (sequence: unknown) => call(StoredSequenceSchema, "POST", "/api/sequences", { sequence }),
+    /** 409 sequence_changed when `baseRevision` is stale; 409 name_taken; 400 app_mismatch. */
+    updateSequence: (id: string, sequence: unknown, baseRevision: number) => call(StoredSequenceSchema, "PUT", `/api/sequences/${encodeURIComponent(id)}`, { sequence, baseRevision }),
+    deleteSequence: (id: string) => call<void>(null, "DELETE", `/api/sequences/${encodeURIComponent(id)}`),
+    /** Computed now on the session's stored events. 400 different_apps / window_event_not_found / window_reversed. */
+    testSequence: (id: string, sessionId: string, window: { from?: string | null; to?: string | null } = {}) =>
+      call(
+        SequenceTestResponseSchema,
+        "GET",
+        `/api/sequences/${encodeURIComponent(id)}/test?session=${encodeURIComponent(sessionId)}${window.from ? `&from=${encodeURIComponent(window.from)}` : ""}${window.to ? `&to=${encodeURIComponent(window.to)}` : ""}`,
       ),
     /** 409 captures_running while any capture runs. */
     deleteAllData: (opts: { includeRuleSets: boolean; includeLogs: boolean }) =>

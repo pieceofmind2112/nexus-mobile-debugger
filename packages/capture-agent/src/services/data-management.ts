@@ -216,6 +216,7 @@ export class DataManager {
   deleteAll(opts: { includeRuleSets: boolean; includeLogs: boolean }): DeleteAllResult {
     if (this.d.hasActiveCaptures()) throw new CaptureError("captures_running", 409, "stop every capture before deleting all local data; nothing was deleted");
     const savedBefore = this.d.repo.savedTotals();
+    const sequenceApps = opts.includeRuleSets ? [...new Set(this.d.repo.listSequenceRows().map((x) => x.app_identifier))] : [];
     const r = this.d.repo.deleteAllCapturedData({ ruleSets: opts.includeRuleSets });
     this.d.repo.vacuum();
     let logs = 0;
@@ -237,10 +238,11 @@ export class DataManager {
         backups++;
       }
     }
-    this.log.warn("data.deleted_all", { sessions: r.sessions, ruleSets: r.ruleSets, logs, backups });
+    this.log.warn("data.deleted_all", { sessions: r.sessions, ruleSets: r.ruleSets, sequences: r.sequences, logs, backups });
     this.d.notify?.({ type: "sessions.deleted", payload: { ids: [], all: true, trigger: "delete_all" } });
     if (savedBefore.events > 0 || savedBefore.runs > 0) this.d.notify?.({ type: "saved.changed", payload: this.d.repo.savedTotals() });
-    return { deletedSessions: r.sessions, deletedRuleSets: r.ruleSets, deletedLogFiles: logs, deletedBackups: backups, databaseFileBytes: this.fileBytes() };
+    for (const appIdentifier of sequenceApps) this.d.notify?.({ type: "sequences.changed", payload: { appIdentifier } });
+    return { deletedSessions: r.sessions, deletedRuleSets: r.ruleSets, deletedSequences: r.sequences, deletedLogFiles: logs, deletedBackups: backups, databaseFileBytes: this.fileBytes() };
   }
 
   private fileBytes(): number | null {

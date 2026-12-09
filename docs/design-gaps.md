@@ -18,10 +18,10 @@ The prototype is a **visual and interaction reference only**. All of its data is
 | G2 | Typed payloads ("Expected number, got string") | NEXUS STUDIO | Types only where the log states them |
 | G3 | Client Catalog, "Nexus validation", *Add to client catalog* | NEXUS STUDIO | Becomes Solution Designs in Nexus Studio; per-app QA rules stay |
 | G4 | Saved runs, saved events, catalog and sequences in browser storage | DONE for saved events and runs (M12) | Agent database, not the browser |
-| G5 | Sequences; run comparison against a baseline | Comparison DONE (M12, M13, M16); Sequences LATER | — |
+| G5 | Sequences; run comparison against a baseline | DONE (comparison M12, M13, M16; sequences M17) | No PDF report; one app and one capture per test |
 | G6 | PDF validation report | LATER | — |
 | G7 | Pause capture | DONE (M7, iOS checked in M10) | Nothing from the paused window is stored |
-| G8 | Navigation | DONE (M7, M12) | No Sequences or Catalog tab |
+| G8 | Navigation | DONE (M7, M12, M17) | No Catalog tab |
 | G9 | Light and dark themes | DONE (M7, M10) | Default light until Nexus Studio sets it; Windows 98 added (not in the prototype) |
 | G10 | Inter font and icons | DONE (M7) | Fine for now; Nexus Studio may replace it |
 | G11 | CSP | DONE (M7, M10) | No change beyond one hashed inline script |
@@ -75,7 +75,7 @@ The QA rules stay as they are. Field types are never inferred from captured text
 
 **Build:** saved events and saved runs are in the agent database (migration 9, tables `saved_events` and `saved_runs`). Retention keeps them, a manual delete names them, and *Delete all local data* removes them. A saved run is the stored session with its QA findings frozen. The browser keeps only UI preferences, never captured data.
 
-**Still to place:** Solution Designs (G3) and sequence definitions (G5), in the database, when they arrive.
+**Still to place:** Solution Designs (G3), in the database, when they arrive. Sequence definitions (G5) are in the agent database since Milestone 17.
 
 ## G5. Sequences and run comparison
 
@@ -87,12 +87,16 @@ The QA rules stay as they are. Field types are never inferred from captured text
 
 Unlike the prototype, identifiers that differ on every session are skipped unless included.
 
-**Sequences (expected steps, strict mode): LATER.** When it comes back:
+**Sequences (expected steps, strict mode): DONE (Milestone 17).**
 
-* Order by device time with a stated tie-break.
-* Match by event name within one app (no vendor while G1 waits).
-* Store definitions in the agent database.
-* Reuse the comparison's alignment code where it fits (`packages/event-engine/src/compare.ts`).
+* A step is an event name, matched by name or short name within one app (no vendor while G1 waits), with optional *present* or *equals* parameter conditions on the logged text.
+* Events are ordered by `compareEventOrder` (device time, then received time, then id).
+* Strict mode flags other events between the steps, except a per-sequence ignore list that starts with GA4's automatic events; with it off, only the order is checked.
+* Attempts are found automatically: each step-1 match that is not the next step starts one. Optional start and end events narrow the capture.
+* Definitions are stored in the agent database (migration 10). Results are computed on read, by the agent for a saved sequence and in the page for a draft or the Live tab.
+* The comparison's alignment code is not reused: a sequence is walked step by step with a cursor, which is what finds attempts, skipped and late steps.
+
+Unlike the prototype, a sequence is not tied to a session, and there is no PDF report (G6).
 
 ## G6. PDF validation report: LATER
 
@@ -115,10 +119,10 @@ These points still hold when it comes back:
 
 **Prototype:** Live debugger, Saved events, Saved runs, Sequences, Catalog.
 
-**Build:** Live debugger, Sessions, Saved events, Saved runs, Rules, Settings (`apps/web/src/app/App.tsx`).
+**Build:** Live debugger, Sessions, Saved events, Saved runs, Sequences, Rules, Settings (`apps/web/src/app/App.tsx`). Below 1440 px (1600 px in Windows 98) the wordmark and the connection pill's words give way to the seven items.
 
 * Devices is the *Change device* drawer on Live; the `devices` route opens it.
-* Sequences and Catalog are not shown (G3, G5).
+* Sequences is shown since Milestone 17 (G5), after Saved runs. Catalog is not shown (G3).
 * Since Milestone 14, Live is two columns from 1024 px, and Needs attention is a tab on the stream card rather than a third column.
 
 ## G9. Themes: DONE (Milestones 7 and 10)
@@ -192,7 +196,6 @@ Values are the raw text in **logged** order: Android `Bundle` hash order, iOS al
 | Solution Designs: catalog, client rules, "not in catalog" issues (G3, G15) | Nexus Studio integration |
 | Type identification against specs (G2) | Nexus Studio integration, plus real `items` data |
 | Default theme from Nexus Studio (G9); Nexus Studio's own font, if any (G10) | Nexus Studio integration |
-| Sequences, strict mode (G5) | A milestone that asks for it |
 | PDF report (G6) | A milestone that asks for it |
 | Segment and Adobe (G1) | Real device logs from apps using those SDKs |
 
