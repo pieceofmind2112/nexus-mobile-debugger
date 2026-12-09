@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { Api } from "../lib/api.ts";
 import { useStore, type Store } from "../lib/store.ts";
-import type { Theme, ThemeStore } from "../lib/theme.ts";
+import type { ThemeChoice, ThemeStore } from "../lib/theme.ts";
 import type { Actions } from "./actions.ts";
 import type { AgentClient } from "./sync.ts";
 import type { AppState } from "./state.ts";
@@ -38,7 +38,8 @@ export function useApi(): Api {
   return useRuntime().api;
 }
 
-export function useTheme(): [Theme, (t: Theme) => void] {
+/** The theme and the Windows 98 scheme; the setter takes the fields to change. */
+export function useTheme(): [ThemeChoice, (next: Partial<ThemeChoice>) => void] {
   const { theme } = useRuntime();
-  return [useStore(theme, (t) => t), theme.set];
+  return [useStore(theme, (t) => t), (next) => theme.set((c) => ({ ...c, ...next }))];
 }

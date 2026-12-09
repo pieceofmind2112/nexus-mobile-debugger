@@ -1,7 +1,7 @@
 /**
  * Content-Security-Policy of the served index page (Milestone 10).
  *
- * The page carries exactly one inline script: it applies the saved dark theme
+ * The page carries exactly one inline script: it applies the saved dark or Windows 98 theme
  * before the first paint (apps/web/index.html). The CSP allows that script and
  * nothing else inline, by the SHA-256 of its text: no 'unsafe-inline', no
  * nonce. The hash is computed from the index.html being served, so a rebuilt
@@ -9,7 +9,7 @@
  *
  * If the page holds no inline script, or more than one, none is allowed: the
  * page is served with plain `script-src 'self'` (and the agent logs a warning
- * once). The app still works then; only the dark theme may flash.
+ * once). The app still works then; only a saved dark or Windows 98 theme may flash.
  */
 import { createHash } from "node:crypto";
 

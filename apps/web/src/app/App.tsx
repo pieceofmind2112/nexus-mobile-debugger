@@ -14,7 +14,7 @@ import { SavedRunsPage } from "../features/saved/SavedRunsPage.tsx";
 import { SessionHistory } from "../features/sessions/SessionHistory.tsx";
 import { SessionTimeline } from "../features/sessions/SessionTimeline.tsx";
 import { SettingsPage } from "../features/settings/SettingsPage.tsx";
-import { otherTheme } from "../lib/theme.ts";
+import { fixedSurfaceTheme, THEME_LABELS, THEMES, WIN98_SCHEME_LABELS, WIN98_SCHEMES, type Theme, type Win98Scheme } from "../lib/theme.ts";
 import { useApp, useRuntime, useTheme } from "./context.tsx";
 import { restartBannerText } from "./restart.ts";
 import { deviceDrawerOpen, href, navSection, parseRoute, type Route } from "./route.ts";
@@ -85,8 +85,8 @@ export function App({ recentPackages }: { recentPackages: () => string[] }) {
 /** Page title row: crumb "NEXUS MOBILE / <page>", H1, one line of description, and the page's actions. */
 export function PageIntro({ page, title, description, actions }: { page: string; title?: ReactNode; description: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-      <div className="min-w-0">
+    <div className="nx-page-head mb-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="nx-page-text min-w-0">
         <p className="mb-1.5 flex items-center gap-2 text-[10px] font-bold tracking-[1.65px] text-muted uppercase">
           <span className="h-1.5 w-1.5 rounded-[1px] bg-accent" aria-hidden />
           Nexus Mobile <span className="font-normal text-muted" aria-hidden>/</span> <span className="sr-only">:</span>
@@ -103,8 +103,9 @@ export function PageIntro({ page, title, description, actions }: { page: string;
 function Masthead({ section }: { section: Section }) {
   const saved = useApp((s) => s.saved);
   const counts: Partial<Record<Section, number>> = saved ? { saved: saved.eventIds.size, runs: saved.runs } : {};
+  const [{ theme }] = useTheme();
   return (
-    <header data-theme="dark" className="shrink-0 bg-mast text-white">
+    <header data-theme={fixedSurfaceTheme(theme)} className="nx-mast shrink-0 bg-mast text-mast-strong">
       <div className="mx-auto flex h-14 max-w-[1760px] items-center gap-[clamp(20px,3.5vw,64px)] px-[clamp(20px,3.1vw,60px)]">
         <a href={href.live()} className="flex flex-none items-center gap-3 rounded" aria-label="Nexus Mobile: Live debugger">
           <Brandmark />
@@ -118,14 +119,14 @@ function Masthead({ section }: { section: Section }) {
                 key={n.section}
                 href={n.href}
                 aria-current={current ? "page" : undefined}
-                className={`relative flex items-center gap-2 px-0.5 text-[14px] font-medium whitespace-nowrap ${current ? "text-white" : "text-mast-ink hover:text-white"}`}
+                className={`relative flex items-center gap-2 px-0.5 text-[14px] font-medium whitespace-nowrap ${current ? "text-mast-strong" : "text-mast-ink hover:text-mast-strong"}`}
               >
                 <span className={current ? "text-mast-accent" : ""}>
                   <Icon name={n.icon} size={17} />
                 </span>
                 {n.label}
                 {counts[n.section] !== undefined && counts[n.section]! > 0 && (
-                  <span className="rounded-[4px] bg-[#172839] px-1 py-px font-mono text-[11px] leading-none text-[#d5ebe7]" aria-label={`(${counts[n.section]})`}>
+                  <span className="rounded-[4px] bg-mast-chip px-1 py-px font-mono text-[11px] leading-none text-mast-chip-ink" aria-label={`(${counts[n.section]})`}>
                     {counts[n.section]}
                   </span>
                 )}
@@ -135,7 +136,7 @@ function Masthead({ section }: { section: Section }) {
           })}
         </nav>
         <div className="ml-auto flex flex-none items-center gap-3">
-          <ThemeToggle />
+          <ThemePicker />
           <ConnectionPill />
         </div>
       </div>
@@ -153,20 +154,35 @@ function Brandmark() {
   );
 }
 
-function ThemeToggle() {
-  const [theme, setTheme] = useTheme();
-  const next = otherTheme(theme);
+/** Light / Dark / Windows 98, and the Windows 98 Appearance scheme while that theme is on. */
+function ThemePicker() {
+  const [{ theme, win98Scheme }, setTheme] = useTheme();
+  const select = "h-[30px] rounded-md border border-mast-line bg-mast-chip px-2 text-[12px] text-mast-chip-ink";
   return (
-    <button
-      type="button"
-      onClick={() => setTheme(next)}
-      aria-label={`Switch to ${next} theme`}
-      title={`Theme: ${theme}. Switch to ${next}.`}
-      className="flex items-center gap-1.5 rounded-md border border-mast-line bg-[#172839] px-2.5 py-1.5 text-[12px] whitespace-nowrap text-[#d5ebe7] hover:text-white"
-    >
-      <Icon name={theme === "dark" ? "moon" : "sun"} size={14} />
-      {theme === "dark" ? "Dark" : "Light"}
-    </button>
+    <div className="flex items-center gap-2">
+      <select aria-label="Theme" title="Theme" value={theme} onChange={(e) => setTheme({ theme: e.target.value as Theme })} className={select}>
+        {THEMES.map((t) => (
+          <option key={t} value={t}>
+            {THEME_LABELS[t]}
+          </option>
+        ))}
+      </select>
+      {theme === "win98" && (
+        <select
+          aria-label="Windows 98 color scheme"
+          title="Appearance scheme"
+          value={win98Scheme}
+          onChange={(e) => setTheme({ win98Scheme: e.target.value as Win98Scheme })}
+          className={select}
+        >
+          {WIN98_SCHEMES.map((s) => (
+            <option key={s} value={s}>
+              {WIN98_SCHEME_LABELS[s]}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
   );
 }
 
