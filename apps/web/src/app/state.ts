@@ -78,9 +78,15 @@ export interface AppState {
   /** Changes whenever sessions are deleted (any trigger); session lists re-read when it does. */
   sessionsChangedAt: string | null;
   /**
+   * Milestone 15: changes whenever the agent says something saved changed
+   * (`saved.changed`, from this tab or any other); saved lists re-read when it does.
+   */
+  savedChangedAt: string | null;
+  /**
    * Milestone 12: the ids of saved (bookmarked) events and how many saved runs
    * there are, as last read from the agent. Null until read. Re-read when the
-   * page connects, when sessions are deleted, and after each save or unsave.
+   * page connects, when sessions are deleted, after each save or unsave, and
+   * (Milestone 15) on every `saved.changed` (see saved-sync.ts).
    */
   saved: SavedState | null;
 }
@@ -123,6 +129,7 @@ export function initialState(prefs: { packageName?: string; deviceId?: string | 
     tokenRenewed: false,
     dismissedRestart: null,
     sessionsChangedAt: null,
+    savedChangedAt: null,
     saved: null,
   };
 }
@@ -266,6 +273,8 @@ export function applyMessage(s: AppState, m: AgentMessage): AppState {
       if (s.stream.sessionId && (m.payload.all || m.payload.ids.includes(s.stream.sessionId))) return withSession(next, null);
       return next;
     }
+    case "saved.changed":
+      return { ...s, savedChangedAt: `${m.at}#${m.seq}` };
   }
 }
 

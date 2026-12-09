@@ -5,6 +5,7 @@
 import type { SessionDetail, SessionDiagnostic } from "@nexus-mobile/event-engine/protocol";
 import { captureDuration, formatDuration } from "../live/model.ts";
 import { formatLocal } from "./history.ts";
+import { plural } from "../../lib/plural.ts";
 
 export interface SummaryPart {
   label: string;
@@ -19,7 +20,6 @@ export function osText(platform: string, osVersion: string | null | undefined): 
 }
 
 const n = (x: number) => x.toLocaleString("en-US");
-const plural = (x: number, one: string, many = `${one}s`) => `${n(x)} ${x === 1 ? one : many}`;
 
 /** "Dec 3, 08:12 PM": the start without year and seconds (the full time is the title, and in Details). */
 export function shortLocal(iso: string): string {
@@ -44,7 +44,7 @@ export function summaryParts(s: SessionDetail): SummaryPart[] {
       text: d ? `${formatDuration(d.activeMs)} captured${d.pausedMs > 0 ? ` (${formatDuration(d.pausedMs)} paused)` : ""}` : "still capturing",
       title: "Duration excluding pauses",
     },
-    { label: "Events", text: plural(s.event_count, "event"), title: `${n(s.rejected_count)} rejected · ${plural(s.diagnostic_count, "diagnostic")} · ${n(s.raw_count)} raw lines` },
+    { label: "Events", text: plural(s.event_count, "event"), title: `${n(s.rejected_count)} rejected · ${plural(s.diagnostic_count, "diagnostic")} · ${plural(s.raw_count, "raw line")}` },
     { label: "Pauses", text: pauses.length === 0 ? "no pauses" : plural(pauses.length, "pause") },
   ];
 }

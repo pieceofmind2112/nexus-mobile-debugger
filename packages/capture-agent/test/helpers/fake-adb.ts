@@ -28,6 +28,8 @@ export class FakeAdb implements Adb {
   deviceEpochMs = DEVICE_EPOCH_MS;
   /** Milestone 7 tests: logcat echoes what the test writes to its stdin instead of replaying the fixture. */
   echoStdin = false;
+  /** Milestone 15 tests: setprop fails and changes nothing (e.g. a shell that may not set the property). */
+  setpropFails = false;
 
   async run(args: string[]): Promise<AdbResult> {
     this.calls.push(args);
@@ -46,6 +48,7 @@ export class FakeAdb implements Adb {
         if (sh[1] === "ro.build.version.release") return ok("15\n");
         return ok(`${this.props[sh[1]] ?? ""}\n`);
       case "setprop":
+        if (this.setpropFails) return { stdout: "", stderr: "Failed to set property\n", code: 1 };
         // The device shell turns the literal '""' into an empty string.
         this.props[sh[1]] = sh[2] === '""' ? "" : sh[2];
         return ok("");

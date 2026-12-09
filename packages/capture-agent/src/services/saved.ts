@@ -16,6 +16,7 @@ import {
   evaluateEvents,
   SessionQaSchema,
   summarize,
+  type AgentNotification,
   type AppVersion,
   type MatchMode,
   type RunComparison,
@@ -32,6 +33,8 @@ export interface SavedDeps {
   isSessionActive: (sessionId: string) => boolean;
   logger?: Logger;
   now?: () => Date;
+  /** Milestone 15: `saved.changed` goes to every open page. */
+  notify?: (n: AgentNotification) => void;
 }
 
 function frozenQa(row: SavedRunRow): SessionQa {
@@ -69,6 +72,11 @@ export class SavedService {
     return (this.d.now ?? (() => new Date()))().toISOString();
   }
 
+  /** Milestone 15: once per request that changed something saved. */
+  private announce() {
+    this.d.notify?.({ type: "saved.changed", payload: this.d.repo.savedTotals() });
+  }
+
   private versionOf(sessionId: string): AppVersion {
     const s = this.d.repo.getSession(sessionId);
     return { version: s?.app_version ?? null, versionCode: s?.app_version_code ?? null };
@@ -80,13 +88,17 @@ export class SavedService {
     if (!this.d.repo.eventExists(eventId)) throw new CaptureError("not_found", 404, "no such event");
     const before = this.d.repo.eventSavedAt(eventId);
     const savedAt = this.d.repo.saveEvent(eventId, this.now());
-    if (!before) this.log.info("saved.event_changed", { saved: true });
+    if (!before) {
+      this.log.info("saved.event_changed", { saved: true });
+      this.announce();
+    }
     return { eventId, savedAt };
   }
 
   unsaveEvent(eventId: string) {
     if (!this.d.repo.unsaveEvent(eventId)) throw new CaptureError("not_found", 404, "this event is not saved");
     this.log.info("saved.event_changed", { saved: false });
+    this.announce();
   }
 
   // --- runs ---------------------------------------------------------------------
@@ -105,6 +117,7 @@ export class SavedService {
     const id = newId("run");
     this.d.repo.insertSavedRun({ id, capture_session_id: sessionId, app_identifier: session.app_identifier, name, saved_at: now, qa_json: JSON.stringify(qa) });
     this.log.info("saved.run_changed", { action: "created" });
+    this.announce();
     return this.run(id);
   }
 
@@ -117,20 +130,26 @@ export class SavedService {
   updateRun(id: string, body: { name?: string; baseline?: boolean }): SavedRun {
     const row = this.d.repo.getSavedRun(id);
     if (!row) throw new CaptureError("not_found", 404, "no such saved run");
+    let changed = false;
     if (body.name !== undefined && body.name !== row.name) {
       this.d.repo.renameSavedRun(id, body.name);
       this.log.info("saved.run_changed", { action: "renamed" });
+      changed = true;
     }
     if (body.baseline !== undefined && body.baseline !== (Number(row.is_baseline) === 1)) {
       this.d.repo.setBaseline(id, body.baseline);
       this.log.info("saved.run_changed", { action: body.baseline ? "baseline_set" : "baseline_cleared" });
+      changed = true;
     }
+    // A rename and a baseline change in one request: one message.
+    if (changed) this.announce();
     return this.run(id);
   }
 
   deleteRun(id: string) {
     if (!this.d.repo.deleteSavedRun(id)) throw new CaptureError("not_found", 404, "no such saved run");
     this.log.info("saved.run_changed", { action: "deleted" });
+    this.announce();
   }
 
   compare(id: string, againstId: string, opts: { volatile: "ignore" | "include"; match: MatchMode }): { run: SavedRun; baseline: SavedRun; comparison: RunComparison } {

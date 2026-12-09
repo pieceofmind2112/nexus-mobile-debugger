@@ -22,6 +22,7 @@ import { EventIcon } from "./EventIcon.tsx";
 import { needsAttention, worstFinding, type AttentionItem } from "./model.ts";
 import { ATTENTION_TAB_ID, attentionBadge, narrowTabStore, stepSelection, streamTabStore, WORKBENCH_PANEL_ID, type NarrowTab, type StreamTab } from "./tabs.ts";
 import { SavedMark } from "../saved/SavedViews.tsx";
+import { plural } from "../../lib/plural.ts";
 
 /** Filters outlive the page component, so leaving Live and coming back keeps them. */
 const filterStore = createStore<StreamFilters>(noFilters);
@@ -76,7 +77,7 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
           state: "ok",
           results: qa.get(selected.id) ?? [],
           rules: { appIdentifier: rules.appIdentifier, stored: rules.stored, revision: rules.revision },
-          note: stream.notLoaded > 0 ? `Computed over the ${stream.byId.size} events loaded here; duplicates among older events are found in the timeline.` : undefined,
+          note: stream.notLoaded > 0 ? `Computed over the ${plural(stream.byId.size, "event")} loaded here; duplicates among older events are found in the timeline.` : undefined,
         }
       : rules.state === "error"
         ? { state: "error", message: rules.message }
@@ -277,7 +278,7 @@ function StreamCard({
                     {" · "}
                     <span className={qaTotals.fail ? "font-medium text-error" : ""}>{qaTotals.fail} failed</span>
                     {" · "}
-                    <span className={qaTotals.warning ? "font-medium text-warn" : ""}>{qaTotals.warning} possible duplicate</span>
+                    <span className={qaTotals.warning ? "font-medium text-warn" : ""}>{plural(qaTotals.warning, "possible duplicate")}</span>
                   </a>
                 ) : rules.state === "error" ? (
                   <span className="text-error">QA rules could not be read: {rules.message}</span>
@@ -410,7 +411,7 @@ function StreamRow({ e, selected, worst }: { e: NormalizedEvent; selected: boole
         {e.warnings.length > 0 && (
           <span className="flex-none text-warn" title={`Parse warnings:\n${e.warnings.join("\n")}`}>
             <Icon name="warning" size={13} />
-            <span className="sr-only">{e.warnings.length} parse warnings</span>
+            <span className="sr-only">{plural(e.warnings.length, "parse warning")}</span>
           </span>
         )}
       </span>

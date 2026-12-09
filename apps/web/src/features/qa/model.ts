@@ -19,6 +19,7 @@ import {
   type RuleSet,
   type RuleSetCheck,
 } from "@nexus-mobile/event-engine/protocol";
+import { plural } from "../../lib/plural.ts";
 
 // --- findings ------------------------------------------------------------------
 
@@ -214,7 +215,7 @@ export function ruleSummary(rs: RuleSet): string[] {
   const c = rs.eventNameConvention;
   if (c.enabled) {
     out.push(
-      `Event names must match ${c.preset === "custom" ? `the pattern ${c.pattern ?? ""} (whole name)` : "snake_case"}${c.maxLength ? `, at most ${c.maxLength} characters` : ""}${c.checkAutoEvents ? ", SDK events included" : " (SDK events with origin auto are skipped)"}.`,
+      `Event names must match ${c.preset === "custom" ? `the pattern ${c.pattern ?? ""} (whole name)` : "snake_case"}${c.maxLength ? `, at most ${plural(c.maxLength, "character")}` : ""}${c.checkAutoEvents ? ", SDK events included" : " (SDK events with origin auto are skipped)"}.`,
     );
   } else out.push("Event name convention: off.");
   const d = rs.duplicates;

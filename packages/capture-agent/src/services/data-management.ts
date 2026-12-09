@@ -193,8 +193,8 @@ export class DataManager {
     const existing = new Set(this.d.repo.existingSessionIds(unique));
     const missing = unique.filter((id) => !existing.has(id));
     if (missing.length > 0) throw new CaptureError("not_found", 404, "some sessions do not exist; nothing was deleted", { missingSessionIds: missing });
+    const saved = this.d.repo.savedInSessions(unique);
     if (!opts.includeSaved) {
-      const saved = this.d.repo.savedInSessions(unique);
       if (saved.length > 0) {
         throw new CaptureError("session_saved", 409, "some sessions are saved runs or hold saved events; confirm to delete them with what is saved in them. Nothing was deleted", { saved });
       }
@@ -203,6 +203,8 @@ export class DataManager {
     this.d.repo.checkpoint();
     this.log.info("sessions.deleted", { count: deleted, trigger: unique.length === 1 ? "user" : "bulk" });
     this.d.notify?.({ type: "sessions.deleted", payload: { ids: unique, all: false, trigger: unique.length === 1 ? "user" : "bulk" } });
+    // Milestone 15: saved runs and saved events went with them.
+    if (saved.length > 0) this.d.notify?.({ type: "saved.changed", payload: this.d.repo.savedTotals() });
     return { deleted, ids: unique };
   }
 
@@ -213,6 +215,7 @@ export class DataManager {
    */
   deleteAll(opts: { includeRuleSets: boolean; includeLogs: boolean }): DeleteAllResult {
     if (this.d.hasActiveCaptures()) throw new CaptureError("captures_running", 409, "stop every capture before deleting all local data; nothing was deleted");
+    const savedBefore = this.d.repo.savedTotals();
     const r = this.d.repo.deleteAllCapturedData({ ruleSets: opts.includeRuleSets });
     this.d.repo.vacuum();
     let logs = 0;
@@ -236,6 +239,7 @@ export class DataManager {
     }
     this.log.warn("data.deleted_all", { sessions: r.sessions, ruleSets: r.ruleSets, logs, backups });
     this.d.notify?.({ type: "sessions.deleted", payload: { ids: [], all: true, trigger: "delete_all" } });
+    if (savedBefore.events > 0 || savedBefore.runs > 0) this.d.notify?.({ type: "saved.changed", payload: this.d.repo.savedTotals() });
     return { deletedSessions: r.sessions, deletedRuleSets: r.ruleSets, deletedLogFiles: logs, deletedBackups: backups, databaseFileBytes: this.fileBytes() };
   }
 

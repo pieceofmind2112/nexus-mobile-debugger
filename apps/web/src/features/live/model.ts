@@ -181,3 +181,39 @@ export function needsAttention(ids: readonly string[], byId: ReadonlyMap<string,
   }
   return out;
 }
+
+// --- hero identity (Milestone 15) -----------------------------------------------
+
+export interface HeroIdentity {
+  model: string | null;
+  os: string | null;
+  /** null: nothing is known (no device, no session). */
+  platform: "android" | "ios" | null;
+  /**
+   * The selected device's name when the card shows another device's session
+   * (for the "Selected device:" line); null when the card shows the selected device.
+   */
+  selectedOther: string | null;
+}
+
+/**
+ * What the hero card's device identity (model, OS, platform) describes: the
+ * shown session. The selected device's facts are used while it captures, while
+ * the shown session is on it, and when no session is shown.
+ */
+export function heroIdentity(
+  device: { id: string; platform: "android" | "ios"; model?: string | null; osVersion?: string | null } | null,
+  active: { deviceId: string } | null,
+  session: { device_id: string; platform: string; device_model: string | null; device_os_version: string | null } | null,
+): HeroIdentity {
+  const sessionPlatform = session ? (session.platform === "ios" ? "ios" : "android") : null;
+  if (session && device && !active && session.device_id !== device.id) {
+    return { model: session.device_model, os: session.device_os_version, platform: sessionPlatform, selectedOther: device.model || device.id };
+  }
+  return {
+    model: device?.model ?? session?.device_model ?? null,
+    os: device?.osVersion ?? session?.device_os_version ?? null,
+    platform: device?.platform ?? sessionPlatform,
+    selectedOther: null,
+  };
+}

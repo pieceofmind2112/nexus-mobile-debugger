@@ -12,6 +12,7 @@ import { Badge, Banner, Button, Card, inputClass } from "../../components/ui.tsx
 import { formatLocal } from "../sessions/history.ts";
 import { durationText } from "../sessions/timeline.ts";
 import { compareBlocked, runsByApp } from "./model.ts";
+import { plural } from "../../lib/plural.ts";
 
 /** A link styled as a small button; colors come separately (two Tailwind colors on one element do not override by order). */
 const linkShape = "inline-flex h-7 items-center gap-1 rounded-[7px] border px-2.5 text-[12px] font-semibold";
@@ -21,6 +22,8 @@ export function SavedRunsPage() {
   const api = useApi();
   const actions = useActions();
   const sessionsChangedAt = useApp((s) => s.sessionsChangedAt);
+  // Milestone 15: a run saved, renamed, made the baseline or removed in any tab.
+  const savedChangedAt = useApp((s) => s.savedChangedAt);
   const [runs, setRuns] = useState<SavedRunWithSession[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
@@ -39,7 +42,7 @@ export function SavedRunsPage() {
     return () => {
       live = false;
     };
-  }, [api, nonce, sessionsChangedAt]);
+  }, [api, nonce, sessionsChangedAt, savedChangedAt]);
 
   const change = async (fn: () => Promise<unknown>) => {
     try {
@@ -149,7 +152,7 @@ function RunRow({
         )}
         <p className="mt-1 text-[12px] text-sub">
           {s.app_version ?? "version unknown"} · {s.device_model ?? s.device_id} ({s.platform}) · started {formatLocal(s.started_at)}
-          {durationText(s.started_at, s.ended_at) ? ` · ${durationText(s.started_at, s.ended_at)}` : ""} · {s.event_count} events
+          {durationText(s.started_at, s.ended_at) ? ` · ${durationText(s.started_at, s.ended_at)}` : ""} · {plural(s.event_count, "event")}
         </p>
         <p className="mt-0.5 text-[11.5px] text-muted" title={`QA frozen ${r.qa.computedAt} with engine ${r.qa.engineVersion}`}>
           QA when saved: {q.fail} fail · {q.warning} warning · {q.not_checkable} not checkable · rules {r.qa.ruleSetRevision === null ? "defaults" : `rev ${r.qa.ruleSetRevision}`} · saved{" "}

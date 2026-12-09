@@ -220,6 +220,12 @@ export const StopReportSchema = z.object({
     cleanupPending: z.boolean(),
     manualCommands: z.array(z.string()).optional(),
     notApplicable: z.literal(true).optional(),
+    /**
+     * Milestone 15, Android: the tags were already VERBOSE when this capture
+     * started (another capture may be using the phone), so Stop left them on.
+     * `restored` and `cleanupPending` are false; `manualCommands` empty them by hand.
+     */
+    keptVerbose: z.boolean().optional(),
   }),
   /**
    * Android: the debug.firebase.analytics.app property. iOS: `value` is null and
@@ -528,6 +534,15 @@ export const RulesUpdatedSchema = z.object({
 });
 export type RulesUpdated = z.infer<typeof RulesUpdatedSchema>;
 
+/** Milestone 15: what is saved after a change (the totals, not the change itself). */
+export const SavedChangedSchema = z.object({
+  /** Saved events, all apps. */
+  events: z.number().int().nonnegative(),
+  /** Saved runs, all apps. */
+  runs: z.number().int().nonnegative(),
+});
+export type SavedChanged = z.infer<typeof SavedChangedSchema>;
+
 export const ApiErrorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string(), details: z.unknown().optional() }),
 });
@@ -598,6 +613,12 @@ export const AgentMessageSchema = z.discriminatedUnion("type", [
   message("sessions.deleted", SessionsDeletedSchema),
   /** A rule set was saved or deleted. Clients re-read it and recompute findings. */
   message("rules.updated", RulesUpdatedSchema),
+  /**
+   * Milestone 15: something saved changed (an event saved or unsaved; a run saved,
+   * renamed, made or unmade the baseline, or removed; sessions deleted with saved
+   * items in them). One per request. Pages re-read their saved state.
+   */
+  message("saved.changed", SavedChangedSchema),
 ]);
 export type AgentMessage = z.infer<typeof AgentMessageSchema>;
 export type AgentMessageType = AgentMessage["type"];

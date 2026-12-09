@@ -11,6 +11,7 @@ import { Badge, Button, inputClass, Panel } from "../../components/ui.tsx";
 import { ApiError } from "../../lib/api.ts";
 import { formatLocal } from "../sessions/history.ts";
 import { DELETE_ALL_PHRASE, deleteAllConfirmed, formatBytes, formFromSettings, previewSummary, reasonText, sameSettings, settingsFromForm, type RetentionForm } from "./model.ts";
+import { plural } from "../../lib/plural.ts";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -146,7 +147,7 @@ function Retention() {
     setRun({ kind: "busy" });
     try {
       const { run: r } = await api.runRetention(p.candidates.map((c) => c.sessionId));
-      setRun({ kind: "done", text: `Deleted ${r.deletedSessions} session${r.deletedSessions === 1 ? "" : "s"} (${r.deletedEvents} events, ${r.deletedRawLines} raw lines).` });
+      setRun({ kind: "done", text: `Deleted ${plural(r.deletedSessions, "session")} (${plural(r.deletedEvents, "event")}, ${plural(r.deletedRawLines, "raw line")}).` });
       load();
     } catch (e) {
       if (e instanceof ApiError && e.code === "retention_preview_changed") {
@@ -322,7 +323,7 @@ function DeleteAll() {
       const r = await api.deleteAllData({ includeRuleSets: ruleSets, includeLogs: logs });
       setResult({
         ok: true,
-        text: `Deleted ${r.deletedSessions} sessions${ruleSets ? `, ${r.deletedRuleSets} rule sets` : ""}${logs ? `, ${r.deletedLogFiles} log files` : ""}${r.deletedBackups ? `, ${r.deletedBackups} database backups` : ""}. The database was compacted (${formatBytes(r.databaseFileBytes)}).`,
+        text: `Deleted ${plural(r.deletedSessions, "session")}${ruleSets ? `, ${plural(r.deletedRuleSets, "rule set")}` : ""}${logs ? `, ${plural(r.deletedLogFiles, "log file")}` : ""}${r.deletedBackups ? `, ${plural(r.deletedBackups, "database backup")}` : ""}. The database was compacted (${formatBytes(r.databaseFileBytes)}).`,
       });
       setTyped("");
     } catch (e) {

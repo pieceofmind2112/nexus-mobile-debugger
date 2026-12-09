@@ -21,6 +21,7 @@ import { useApi } from "../../app/context.tsx";
 import { Badge, Button, IconButton } from "../../components/ui.tsx";
 import { downloadText } from "./download.ts";
 import { activeRules, exportFile, initialChoice, redact as redactData, toggleRule, type ExportData, type RedactionChoice } from "./model.ts";
+import { plural } from "../../lib/plural.ts";
 
 type Source =
   | { kind: "session"; sessionId: string }
@@ -155,7 +156,7 @@ function Contents({ data: d }: { data: ExportData }) {
       <div className="flex flex-col gap-2">
         <p>
           {d.events.length} event{d.events.length === 1 ? "" : "s"}
-          {d.filtered ? " (the ones the list shows now)" : ""}, one row per parameter ({rows} rows). Raw values are the exact logged text; values are not escaped against spreadsheet
+          {d.filtered ? " (the ones the list shows now)" : ""}, one row per parameter ({plural(rows, "row")}). Raw values are the exact logged text; values are not escaped against spreadsheet
           formulas (import the file as text).
         </p>
         <p className="text-sub">The last column, redaction_rules, lists the redaction rules applied (empty when the file is not redacted).</p>
@@ -167,7 +168,7 @@ function Contents({ data: d }: { data: ExportData }) {
     return (
       <div className="flex flex-col gap-2">
         <p>
-          The event as stored ({data.event.parameters.length} parameters), its {data.evidence.length} raw log line{data.evidence.length === 1 ? "" : "s"}, the parser version (
+          The event as stored ({plural(data.event.parameters.length, "parameter")}), its {data.evidence.length} raw log line{data.evidence.length === 1 ? "" : "s"}, the parser version (
           <span className="font-mono">{data.event.capture.parserVersion}</span>) and the event model version ({data.eventModelVersion}).
         </p>
         <p className="text-sub">
@@ -200,7 +201,7 @@ function Contents({ data: d }: { data: ExportData }) {
         <dt className="text-muted">QA findings</dt>
         <dd>
           {data.qa
-            ? `${data.qa.summary.fail} failed · ${data.qa.summary.warning} possible duplicate (heuristic) · ${data.qa.summary.not_checkable} not checkable, with the rules used (${data.qa.ruleSetRevision === null ? "defaults" : `revision ${data.qa.ruleSetRevision}`}), computed now`
+            ? `${data.qa.summary.fail} failed · ${plural(data.qa.summary.warning, "possible duplicate")} (heuristic) · ${data.qa.summary.not_checkable} not checkable, with the rules used (${data.qa.ruleSetRevision === null ? "defaults" : `revision ${data.qa.ruleSetRevision}`}), computed now`
             : "none in this file"}
         </dd>
         <dt className="text-muted">Versions</dt>
@@ -235,7 +236,7 @@ function Preview({
 }) {
   return (
     <section className="mt-3 rounded-lg border border-line p-3">
-      <h3 className="mb-2 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Redaction preview: {replacements} replacements</h3>
+      <h3 className="mb-2 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Redaction preview: {plural(replacements, "replacement")}</h3>
       <ul className="mb-3 flex flex-wrap gap-1.5">
         {ALL_REDACTION_RULES.map((k) => (
           <li key={k}>

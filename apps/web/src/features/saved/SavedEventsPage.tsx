@@ -22,11 +22,13 @@ export function SavedEventsPage({ eventId }: { eventId: string | null }) {
   const actions = useActions();
   const ids = useApp((s) => s.saved?.eventIds ?? null);
   const sessionsChangedAt = useApp((s) => s.sessionsChangedAt);
+  // Milestone 15: a saved change in any tab (the agent's saved.changed).
+  const savedChangedAt = useApp((s) => s.savedChangedAt);
   const [offset, setOffset] = useState(0);
   const [list, setList] = useState<SavedEventList | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Re-read when the page changes, when something is saved or unsaved (the id set changes), and when sessions are deleted.
+  // Re-read when the page changes, when something is saved or unsaved (the id set changes, or another tab's saved.changed), and when sessions are deleted.
   useEffect(() => {
     let live = true;
     api.savedEvents(PAGE, offset).then(
@@ -40,7 +42,7 @@ export function SavedEventsPage({ eventId }: { eventId: string | null }) {
     return () => {
       live = false;
     };
-  }, [api, offset, ids, sessionsChangedAt]);
+  }, [api, offset, ids, sessionsChangedAt, savedChangedAt]);
 
   const entries = list?.savedEvents ?? [];
   const selected = entries.find((x) => x.event.id === eventId) ?? null;

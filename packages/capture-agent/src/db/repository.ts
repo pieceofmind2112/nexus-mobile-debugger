@@ -325,9 +325,11 @@ export class Repository {
         if (open && open.started_at > endedAt) endedAt = open.started_at;
         if (open) this.endPause(r.id, { at: endedAt, reason: "agent_exited_without_stopping" });
         const android = r.platform === "android";
+        // Milestone 15: tags that were VERBOSE before the capture are left as found, as its Stop would have.
+        const keptVerbose = android && tagsWereVerbose(r.log_tags_before);
         this.db
           .prepare("UPDATE capture_sessions SET status = 'aborted', ended_at = ?, end_reason = 'agent_exited_without_stopping', cleanup_pending = ? WHERE id = ?")
-          .run(endedAt, android ? 1 : 0, r.id);
+          .run(endedAt, android && !keptVerbose ? 1 : 0, r.id);
         this.insertDiagnostic({
           sessionId: r.id,
           source: "agent",
@@ -339,7 +341,11 @@ export class Repository {
               ? `The session was closed when the agent started again at ${now}; it ends when its last pause began (${endedAt}). `
               : `The session was closed when the agent started again at ${now}; it ends at the last stored line (${endedAt}). `) +
             `Nothing the device logged after that is in this session.` +
-            (android ? " The Firebase log tags are restored as soon as the device is connected." : " iOS captures change nothing on the device, so there is nothing to restore."),
+            (keptVerbose
+              ? " The Firebase log tags were already VERBOSE when this capture started, so they are left on (another capture may be using them)."
+              : android
+                ? " The Firebase log tags are restored as soon as the device is connected."
+                : " iOS captures change nothing on the device, so there is nothing to restore."),
           rawIds: [],
           at: now,
         });
@@ -803,6 +809,12 @@ export class Repository {
     return (this.db.prepare("SELECT event_id FROM saved_events ORDER BY saved_at DESC, rowid DESC").all() as Row[]).map((r) => String(r.event_id));
   }
 
+  /** Milestone 15: the `saved.changed` payload. */
+  savedTotals(): { events: number; runs: number } {
+    const r = this.db.prepare("SELECT (SELECT count(*) FROM saved_events) AS events, (SELECT count(*) FROM saved_runs) AS runs").get() as Row;
+    return { events: Number(r.events), runs: Number(r.runs) };
+  }
+
   countSavedEvents(): number {
     return Number((this.db.prepare("SELECT count(*) AS n FROM saved_events").get() as { n: number }).n);
   }
@@ -883,5 +895,15 @@ export class Repository {
       if (runName !== null || savedEvents > 0) out.push({ sessionId: id, runName, savedEvents });
     }
     return out;
+  }
+}
+
+/** Milestone 15: a session's stored `log_tags_before` (JSON) had a tag already VERBOSE. */
+function tagsWereVerbose(json: string | null): boolean {
+  if (!json) return false;
+  try {
+    return Object.values(JSON.parse(json) as Record<string, unknown>).some((v) => v === "VERBOSE");
+  } catch {
+    return false;
   }
 }
