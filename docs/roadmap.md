@@ -111,10 +111,13 @@ Brief: [docs/milestone-16-prompt.md](milestone-16-prompt.md). No database migrat
 
 ## With the Nexus Studio integration
 
-- **Client specs and Catalog:** separate client specs with their own rules (not the per-app QA rules), including "Add to client catalog".
+The design prototype compared with the current build, item by item: [docs/design-gaps.md](design-gaps.md).
+
+- **Client specs and Catalog → Solution Designs:** the catalog will align to Solution Designs in Nexus Studio (decided 2026-12-09), separate from the per-app QA rules, including "Add to client catalog" and "not in catalog" issues in *Need attention*. Nothing is built for it before the integration.
 - **Type identification:** identify each value's data type and check it against the known specs. This needs a design that keeps today's rule (unknown stays unknown, raw values are never coerced) for values the log does not type.
 - **Storage:** catalogs and sequences live in the database, not in browser storage (saved events and runs already do, Milestone 12).
 - **Theme default:** follow the Nexus Studio setting. Until then the default is the design's light theme, with a dark toggle.
+- **Font:** the bundled Inter stays for now (decided 2026-12-09); revisit if Nexus Studio brings its own.
 
 ## Found during Milestone 7
 
