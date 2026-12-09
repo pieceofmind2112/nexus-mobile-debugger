@@ -160,7 +160,21 @@ Brief: [docs/milestone-19-prompt.md](milestone-19-prompt.md). No database migrat
   - **Print:** headless Chrome printed the report in the light theme: 3 pages, near misses under the missing steps, and the redaction footer.
   - **Themes:** light, dark and Windows 98 (*Black & Red*) at 1280 px had no horizontal scroll and no console errors.
   - **Fixed during the check:** an invalid pattern's message repeated the engine's whole wrapped pattern (`/^(?:menu_()$/u`). It now gives only the reason (*invalid regular expression: Unterminated group*). Each condition is now two rows (parameter, check and remove; then the check's own inputs), because in the narrow builder column the remove button wrapped onto its own line. The report's redaction note now names the near misses.
-  - **Not checked:** a live capture on a device. That needs the user and a phone.
+- **Device check, 2026-12-09** (Galaxy S21, a live capture through a test agent on port 4180 with a copy of the agent database; the user walked Featured → the carousel video → Watch):
+  - **Two sequences tested on the live session:**
+    - *M19 check: Featured → Watch (wrong value)* has seven steps with these checks:
+      - patterns on `ga_screen_id` and `id`;
+      - *one of* on `name`;
+      - `engagement_time_msec > 0`;
+      - `time between 0 and 30`;
+      - `path contains "https://"`;
+      - `coupon absent`;
+      - same-as-step N: step 1's `ga_screen_id` in steps 2 and 3, step 4's `id` in steps 5–7, and step 2's `id` as `series` in step 5.
+
+      Steps 1–6 matched and every cross-step chain held. Step 7 expects `ga_screen` = `playlist_watch` on purpose. It stayed in progress with one near miss: `ga_screen` *does not equal "playlist_watch"*, logged `watch`.
+    - *M19 demo* has the same steps with the right value and passed 7/7.
+  - **The Live tab:** the *Sequence* tab showed *6/7*, attempt 1 *in progress*, and *Near misses (1)* under step 7 while the capture ran.
+  - **Seen, not from M19:** at 1440 px the *Sequence* tab's progress label overlaps the *Freeze view* button in the stream card's tab bar (M17 layout).
 
 ## Found in the Milestone 12 device checks
 
