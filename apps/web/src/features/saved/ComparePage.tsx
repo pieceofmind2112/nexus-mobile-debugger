@@ -34,6 +34,7 @@ import {
   type RefWord,
 } from "./model.ts";
 import { PairInspector } from "./PairInspector.tsx";
+import { ReportLink } from "../report/ReportLink.tsx";
 import { alignedKey, rowOfDifference, type AlignedSelection } from "./pair.ts";
 import { plural } from "../../lib/plural.ts";
 
@@ -121,6 +122,7 @@ export function ComparePage({ runId, baselineId }: { runId: string; baselineId: 
                 <Icon name="compare" size={15} /> Swap
               </a>
             )}
+            {r && <ReportLink sessionId={r.run.sessionId} capturing={false} against={r.baseline.id} size="md" />}
             <a href={href.runs()} className="inline-flex h-[38px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-control px-3 text-[14px] font-semibold text-ink hover:bg-hover">
               ← Saved runs
             </a>

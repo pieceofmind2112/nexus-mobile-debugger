@@ -109,30 +109,12 @@ export function ExportDialog({ source, onClose }: { source: Source; onClose: () 
           {data && <Contents data={data} />}
           {data && (
             <section className="mt-4">
-              <label className="flex items-start gap-2">
-                <input type="checkbox" checked={choice.on} onChange={(e) => setChoice({ ...choice, on: e.target.checked })} className="mt-0.5" />
-                <span>
-                  <span className="text-ink">Redact identifiers</span>
-                  <span className="block text-[11.5px] text-muted">
-                    Replaces the identifiers of the rules you tick with same-shaped placeholders, consistently across raw lines and parameters, in the exported copy only. Event
-                    names and other values are kept as logged. This is not anonymisation: check the preview. The file records the rules applied.
-                  </span>
-                </span>
-              </label>
-              {choice.on && (
-                <fieldset className="mt-2 ml-6 grid grid-cols-2 gap-x-4 gap-y-1" aria-label="Redaction rules">
-                  {ALL_REDACTION_RULES.map((k) => (
-                    <label key={k} className="flex items-start gap-1.5 text-[12px]" title={REDACTION_RULES[k]}>
-                      <input type="checkbox" checked={choice.rules.has(k)} onChange={() => setChoice((c) => toggleRule(c, k))} className="mt-0.5" />
-                      <span>
-                        <span className="font-mono text-ink">{k}</span>
-                        <span className="block text-[11px] text-muted">{REDACTION_RULES[k]}</span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-              )}
-              {choice.on && activeRules(choice).length === 0 && <p className="mt-2 ml-6 text-warn">No rule is ticked: the file is saved unredacted.</p>}
+              <RedactionFields
+                choice={choice}
+                onChange={setChoice}
+                description="Replaces the identifiers of the rules you tick with same-shaped placeholders, consistently across raw lines and parameters, in the exported copy only. Event names and other values are kept as logged. This is not anonymisation: check the preview. The file records the rules applied."
+                noRuleText="No rule is ticked: the file is saved unredacted."
+              />
             </section>
           )}
           {redacted && <Preview rules={redacted.rules} byRule={redacted.byRule} replacements={redacted.replacements} samples={redacted.samples} />}
@@ -236,16 +218,7 @@ function Preview({
 }) {
   return (
     <section className="mt-3 rounded-lg border border-line p-3">
-      <h3 className="mb-2 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Redaction preview: {plural(replacements, "replacement")}</h3>
-      <ul className="mb-3 flex flex-wrap gap-1.5">
-        {ALL_REDACTION_RULES.map((k) => (
-          <li key={k}>
-            <Badge tone={!rules.includes(k) ? "neutral" : byRule[k] > 0 ? "info" : "neutral"} title={REDACTION_RULES[k]}>
-              {k}: {rules.includes(k) ? byRule[k] : "off"}
-            </Badge>
-          </li>
-        ))}
-      </ul>
+      <RedactionCounts rules={rules} byRule={byRule} replacements={replacements} />
       {samples.length === 0 ? (
         <p className="text-muted">Nothing in this file matched a redaction rule.</p>
       ) : (
@@ -260,5 +233,65 @@ function Preview({
         </ol>
       )}
     </section>
+  );
+}
+
+/**
+ * "Redact identifiers" and its rule checkboxes. Shared by the export dialog
+ * and (Milestone 18) the QA report's setup panel.
+ */
+export function RedactionFields({
+  choice,
+  onChange,
+  description,
+  noRuleText,
+}: {
+  choice: RedactionChoice;
+  onChange: (next: RedactionChoice | ((c: RedactionChoice) => RedactionChoice)) => void;
+  description: string;
+  noRuleText: string;
+}) {
+  return (
+    <>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" checked={choice.on} onChange={(e) => onChange({ ...choice, on: e.target.checked })} className="mt-0.5" />
+        <span>
+          <span className="text-ink">Redact identifiers</span>
+          <span className="block text-[11.5px] text-muted">{description}</span>
+        </span>
+      </label>
+      {choice.on && (
+        <fieldset className="mt-2 ml-6 grid grid-cols-2 gap-x-4 gap-y-1" aria-label="Redaction rules">
+          {ALL_REDACTION_RULES.map((k) => (
+            <label key={k} className="flex items-start gap-1.5 text-[12px]" title={REDACTION_RULES[k]}>
+              <input type="checkbox" checked={choice.rules.has(k)} onChange={() => onChange((c) => toggleRule(c, k))} className="mt-0.5" />
+              <span>
+                <span className="font-mono text-ink">{k}</span>
+                <span className="block text-[11px] text-muted">{REDACTION_RULES[k]}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {choice.on && activeRules(choice).length === 0 && <p className="mt-2 ml-6 text-warn">{noRuleText}</p>}
+    </>
+  );
+}
+
+/** The replacements per rule (*off* for an unticked rule). */
+export function RedactionCounts({ rules, byRule, replacements }: { rules: readonly RedactionRule[]; byRule: Readonly<Record<RedactionRule, number>>; replacements: number }) {
+  return (
+    <>
+      <h3 className="mb-2 text-[10.5px] font-bold tracking-[1.1px] text-muted uppercase">Redaction preview: {plural(replacements, "replacement")}</h3>
+      <ul className="mb-3 flex flex-wrap gap-1.5">
+        {ALL_REDACTION_RULES.map((k) => (
+          <li key={k}>
+            <Badge tone={!rules.includes(k) ? "neutral" : byRule[k] > 0 ? "info" : "neutral"} title={REDACTION_RULES[k]}>
+              {k}: {rules.includes(k) ? byRule[k] : "off"}
+            </Badge>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

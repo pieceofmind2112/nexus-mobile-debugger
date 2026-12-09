@@ -644,6 +644,78 @@ body {
   --nx-hero-pause: #fbd26b;
 }
 
+/*
+ * The QA report (Milestone 18). The report itself is always light: it carries
+ * data-theme="light", and the page switches the root to light while printing.
+ * Under Windows 98 the report keeps its own font on screen.
+ */
+.nx-report {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+/* In the report's fixed-width columns "anywhere" split event names mid-word; the rest of the app keeps it. */
+.nx-report .nx-wrap {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+@page {
+  margin: 16mm;
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font: 9px Inter, -apple-system, "Segoe UI", sans-serif;
+    color: #5f6b7e;
+  }
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* Only the report: no masthead, banners, toasts, setup panel or buttons. */
+  body:has(.nx-report-page) #root > div > :not(main),
+  body:has(.nx-report-page) main > div > :not(.nx-report-page),
+  .nx-no-print {
+    display: none !important;
+  }
+  html,
+  body,
+  #root,
+  body:has(.nx-report-page) #root > div,
+  body:has(.nx-report-page) main {
+    height: auto !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    background: #ffffff !important;
+  }
+  body:has(.nx-report-page) main > div {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .nx-report-layout {
+    display: block !important;
+  }
+  .nx-report {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    font-size: 10.5pt;
+  }
+  .nx-avoid-break {
+    break-inside: avoid;
+  }
+  .nx-keep-next {
+    break-after: avoid;
+  }
+  .nx-report thead {
+    display: table-header-group;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

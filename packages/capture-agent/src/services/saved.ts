@@ -121,6 +121,13 @@ export class SavedService {
     return this.run(id);
   }
 
+  /** Milestone 18: the run's frozen QA, for the report. */
+  findings(id: string): { run: SavedRun; qa: SessionQa } {
+    const row = this.d.repo.getSavedRun(id);
+    if (!row) throw new CaptureError("not_found", 404, "no such saved run");
+    return { run: runView(row), qa: frozenQa(row) };
+  }
+
   run(id: string): SavedRun {
     const row = this.d.repo.getSavedRun(id);
     if (!row) throw new CaptureError("not_found", 404, "no such saved run");

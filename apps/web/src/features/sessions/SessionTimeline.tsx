@@ -10,6 +10,7 @@ import { href } from "../../app/route.ts";
 import { SplitView } from "../../components/SplitView.tsx";
 import { PageIntro } from "../../app/App.tsx";
 import { TestSequenceMenu } from "../sequences/TestSequenceMenu.tsx";
+import { ReportLink } from "../report/ReportLink.tsx";
 import { Icon } from "../../components/icons.tsx";
 import { Badge, Button, Card, Kbd, inputClass } from "../../components/ui.tsx";
 import { captureDuration, formatDuration } from "../live/model.ts";
@@ -324,6 +325,7 @@ function TimelineMain(props: {
             </a>
             <SaveRunButton session={s} active={active} size="md" />
             <TestSequenceMenu app={s.app_identifier} sessionId={s.id} size="md" />
+            <ReportLink sessionId={s.id} capturing={active} size="md" />
             <Button size="md" icon="download" onClick={exportCsv} disabled={visibleEvents.length === 0} title="One row per event parameter; the events listed now">
               Export CSV ({visibleEvents.length})…
             </Button>

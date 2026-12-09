@@ -1,6 +1,6 @@
 # Design prototype vs the current build
 
-This register compares the design prototype (`Further-Mobile-Debugger.html`) with the build on `main` after Milestone 16. It started as the Milestone 7 blocker register (2026-12-03, written against Milestone 6). It was brought up to date on 2026-12-09.
+This register compares the design prototype (`Further-Mobile-Debugger.html`) with the build on `main` after Milestone 18. It started as the Milestone 7 blocker register (2026-12-03, written against Milestone 6). It was brought up to date on 2026-12-09.
 
 The prototype is a **visual and interaction reference only**. All of its data is simulated: the device, app and build, the GA4 / Segment / Adobe payloads, the "Nexus demo catalog". None of it describes a real device log format. Its embedded fonts and PDF writer are reference code, not something the build copies.
 
@@ -19,7 +19,7 @@ The prototype is a **visual and interaction reference only**. All of its data is
 | G3 | Client Catalog, "Nexus validation", *Add to client catalog* | NEXUS STUDIO | Becomes Solution Designs in Nexus Studio; per-app QA rules stay |
 | G4 | Saved runs, saved events, catalog and sequences in browser storage | DONE for saved events and runs (M12) | Agent database, not the browser |
 | G5 | Sequences; run comparison against a baseline | DONE (comparison M12, M13, M16; sequences M17) | No PDF report; one app and one capture per test |
-| G6 | PDF validation report | LATER | — |
+| G6 | PDF validation report | DONE (M18, as a print page) | No computed verdict or pass rate; the reviewer signs off |
 | G7 | Pause capture | DONE (M7, iOS checked in M10) | Nothing from the paused window is stored |
 | G8 | Navigation | DONE (M7, M12, M17) | No Catalog tab |
 | G9 | Light and dark themes | DONE (M7, M10) | Default light until Nexus Studio sets it; Windows 98 added (not in the prototype) |
@@ -96,18 +96,20 @@ Unlike the prototype, identifiers that differ on every session are skipped unles
 * Definitions are stored in the agent database (migration 10). Results are computed on read, by the agent for a saved sequence and in the page for a draft or the Live tab.
 * The comparison's alignment code is not reused: a sequence is walked step by step with a cursor, which is what finds attempts, skipped and late steps.
 
-Unlike the prototype, a sequence is not tied to a session, and there is no PDF report (G6).
+Unlike the prototype, a sequence is not tied to a session. Its results can go in a QA report (G6, Milestone 18).
 
-## G6. PDF validation report: LATER
+## G6. PDF validation report: DONE (Milestone 18, as a print page)
 
 **Prototype:** *Download report*, a PDF with a "Ready to Launch / Do Not Launch" recommendation, stat tiles and per-event cards, written by its own PDF writer with two whole Inter TTFs embedded (about 330 KB per file).
 
-These points still hold when it comes back:
+**Build:** a **QA report** page for one stored capture (`#/sessions/<id>/report`), printed by the browser: *Print / Save as PDF* opens the print dialog. Decided by the user on 2026-12-09:
 
-* It can be built without a new dependency.
-* It must apply the export redaction choices and record the rules it applied.
-* It must not imply GA4 backend acceptance. "Ready to Launch" and "pass rate" over local logs need a findings summary and a "local device logs only" disclaimer instead.
-* *Not checkable* must be counted separately, never as passed.
+* **A print page, not a PDF writer.** No new dependency and no embedded font, and every character the capture logged prints as it does on screen. The cost is that the output varies slightly between browsers.
+* **The reviewer's sign-off, not a computed verdict.** The report shows counts and the verdict the reviewer picks (*Approved*, *Changes needed*, *Needs review*), labelled as theirs. There is no "Ready to Launch", no pass rate and no percentage: local logs cannot show what GA4 accepted.
+* **One capture, with optional parts:** the QA findings always (a saved run's frozen ones, otherwise the app's current rules), and optionally sequence results, a comparison with another run and an appendix of every event's values.
+* **Events grouped by name** instead of one card per event.
+
+The points kept from before: it applies the export redaction rules (on by default, every rule ticked) and names the rules it applied; a *local device logs only* disclaimer is always under the counts; *Not checkable* is counted on its own, never as passed. See the README's *QA report*.
 
 ## G7. Pause capture: DONE (Milestone 7; iOS checked in Milestone 10)
 
@@ -196,7 +198,6 @@ Values are the raw text in **logged** order: Android `Bundle` hash order, iOS al
 | Solution Designs: catalog, client rules, "not in catalog" issues (G3, G15) | Nexus Studio integration |
 | Type identification against specs (G2) | Nexus Studio integration, plus real `items` data |
 | Default theme from Nexus Studio (G9); Nexus Studio's own font, if any (G10) | Nexus Studio integration |
-| PDF report (G6) | A milestone that asks for it |
 | Segment and Adobe (G1) | Real device logs from apps using those SDKs |
 
 `docs/roadmap.md` keeps the same list with the milestone history.
