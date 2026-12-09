@@ -50,9 +50,9 @@ const JOURNEY: Sequence = {
   ...newSequence(PKG, "Featured → Cowz World"),
   strict: false,
   steps: [
-    { eventName: "screen_view", conditions: [{ parameter: "ga_screen", equals: "menu_featured" }] },
-    { eventName: "element_click", conditions: [{ parameter: "name", equals: "cowz_world" }] },
-    { eventName: "screen_view", conditions: [{ parameter: "ga_screen", equals: "cowz_world_start_up" }] },
+    { eventName: "screen_view", conditions: [{ parameter: "ga_screen", check: "equals", value: "menu_featured" }] },
+    { eventName: "element_click", conditions: [{ parameter: "name", check: "equals", value: "cowz_world" }] },
+    { eventName: "screen_view", conditions: [{ parameter: "ga_screen", check: "equals", value: "cowz_world_start_up" }] },
     { eventName: "cowz_world_start" },
     { eventName: "cowz_world_character_select" },
   ],

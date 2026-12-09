@@ -88,8 +88,8 @@ const JOURNEY: Sequence = {
   ...newSequence(PKG, "Featured → Cowz World"),
   strict: false,
   steps: [
-    { eventName: "screen_view", conditions: [{ parameter: "ga_screen", equals: "menu_featured" }] },
-    { eventName: "element_click", conditions: [{ parameter: "name", equals: "cowz_world" }] },
+    { eventName: "screen_view", conditions: [{ parameter: "ga_screen", check: "equals", value: "menu_featured" }] },
+    { eventName: "element_click", conditions: [{ parameter: "name", check: "equals", value: "cowz_world" }] },
     { eventName: "cowz_world_start" },
     { eventName: "cowz_world_character_select" },
   ],
@@ -194,7 +194,8 @@ describe("sequences", () => {
     const m = buildReport(input({ sequences: [{ sequence: stored(strict), result: evaluateSequence(EVENTS, strict) }] }));
     const b = m.sequences[0];
     expect(b).toMatchObject({ name: "Featured → Cowz World", mode: "strict" });
-    expect(b.steps[0]).toBe("screen_view · ga_screen = menu_featured");
+    // Milestone 19: the step text is the app's `conditionText` (values quoted).
+    expect(b.steps[0]).toBe('screen_view · ga_screen = "menu_featured"');
     const a = b.attempts[0];
     expect(a.status).toBe("failed");
     expect(a.steps.every((s) => s.status === "matched" && s.time !== null)).toBe(true);

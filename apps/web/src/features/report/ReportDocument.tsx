@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { Badge, type Tone } from "../../components/ui.tsx";
 import { plural } from "../../lib/plural.ts";
-import { QA_STATUS_TONE, type ReportModel, type Tone as ReportTone } from "./model.ts";
+import { QA_STATUS_TONE, type ReportModel, type ReportNearMisses, type Tone as ReportTone } from "./model.ts";
 
 const tone = (t: ReportTone): Tone => t;
 const TEXT: Record<ReportTone, string> = { error: "text-error", warn: "text-warn", info: "text-info", ok: "text-ok", neutral: "text-ink" };
@@ -37,6 +37,31 @@ function Heading({ children, count }: { children: ReactNode; count?: ReactNode }
       {children}
       {count !== undefined && <span className="text-[12px] font-normal text-muted">{count}</span>}
     </h2>
+  );
+}
+
+/** Milestone 19: a step's near misses: each event with its time, one line per failed condition (values already redacted). */
+function NearMissBlock({ m }: { m: ReportNearMisses }) {
+  const more = m.total - m.events.length;
+  return (
+    <div className="text-[11.5px] text-sub">
+      <p className="font-semibold">Near misses ({m.total})</p>
+      <ul className="pl-3">
+        {m.events.map((e, i) => (
+          <li key={i} className="nx-wrap">
+            <span className="font-mono text-muted">{e.time ?? "—"}</span> <span className="font-mono">{e.eventName}</span>
+            <ul className="pl-3">
+              {e.lines.map((l, k) => (
+                <li key={k} className="nx-wrap">
+                  {l}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      {more > 0 && <p>and {more} more</p>}
+    </div>
   );
 }
 
@@ -153,6 +178,12 @@ export function ReportDocument({ model: m }: { model: ReportModel }) {
                 </ol>
               </div>
               {b.noAttempt && <p className="mt-2 text-error">{b.noAttempt}</p>}
+              {b.noAttemptMisses.map((x) => (
+                <div key={x.label} className="nx-avoid-break mt-1.5">
+                  <p className="nx-wrap font-semibold">{x.label}</p>
+                  <NearMissBlock m={x.nearMisses} />
+                </div>
+              ))}
               {b.attempts.map((a) => (
                 <div key={a.index} className="nx-avoid-break mt-2 rounded-md border border-line p-2.5">
                   <p className="flex items-center gap-2 font-semibold">
@@ -164,6 +195,11 @@ export function ReportDocument({ model: m }: { model: ReportModel }) {
                         <span className="nx-wrap">{s.label}</span>
                         <span className={s.status === "matched" ? "text-ok" : "text-error"}>{s.statusLabel}</span>
                         <span className="font-mono text-[11px] text-muted">{s.time ?? "—"}</span>
+                        {s.nearMisses && (
+                          <span className="col-span-3 mb-1 pl-3">
+                            <NearMissBlock m={s.nearMisses} />
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>

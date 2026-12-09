@@ -52,17 +52,31 @@ import {
   sequenceFromFile,
   setDescription,
   summaryText,
+  conditionIssues,
+  referencedBy,
   updateCondition,
   updateStep,
   type CaptureOption,
 } from "./model.ts";
+import { ConditionEditor } from "./ConditionEditor.tsx";
 import { ReportLink } from "../report/ReportLink.tsx";
-import { AttemptCard, ATTEMPT_TONE } from "./SequenceResult.tsx";
+import { AttemptCard, ATTEMPT_TONE, NoAttemptNearMisses } from "./SequenceResult.tsx";
 import { useSequences, useSessionEvents } from "./useSequences.ts";
 
 const NO_EVENTS: readonly NormalizedEvent[] = [];
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const linkButton = "inline-flex h-7 items-center gap-1 rounded-[7px] border border-line-strong bg-control px-2.5 text-[12px] font-semibold text-ink hover:bg-hover";
+
+/** Remove a step: disabled for the only step, and for a step another step compares with (the reason as a tooltip). */
+function RemoveStepButton({ draft, index, onRemove }: { draft: Sequence; index: number; onRemove: () => void }) {
+  const refs = referencedBy(draft, index);
+  const why = refs.length > 0 ? `Step${refs.length === 1 ? "" : "s"} ${refs.join(", ")} compare${refs.length === 1 ? "s" : ""} with this step` : null;
+  return (
+    <span title={why ?? undefined} className="inline-flex">
+      <IconButton icon="close" label={`Remove step ${index + 1}`} title={why ?? `Remove step ${index + 1}`} disabled={draft.steps.length <= 1 || why !== null} onClick={onRemove} />
+    </span>
+  );
+}
 
 // --- list ---------------------------------------------------------------------------------
 
@@ -481,53 +495,22 @@ function Builder({
               <div className="flex flex-none items-center">
                 <IconButton icon="chevron" label={`Move step ${i + 1} up`} className="-rotate-90" disabled={i === 0} onClick={() => setDraft(moveStep(draft, i, -1))} />
                 <IconButton icon="chevron" label={`Move step ${i + 1} down`} className="rotate-90" disabled={i === draft.steps.length - 1} onClick={() => setDraft(moveStep(draft, i, 1))} />
-                <IconButton icon="close" label={`Remove step ${i + 1}`} disabled={draft.steps.length <= 1} onClick={() => setDraft(removeStep(draft, i))} />
+                <RemoveStepButton draft={draft} index={i} onRemove={() => setDraft(removeStep(draft, i))} />
               </div>
             </div>
-            {(st.conditions ?? []).map((c, k) => {
-              const mode = c.equals === undefined ? "present" : "equals";
-              return (
-                <div key={k} className="mt-2 ml-6 flex flex-wrap items-center gap-2 text-[12.5px]">
-                  <input
-                    value={c.parameter}
-                    list={paramListId}
-                    placeholder="parameter"
-                    aria-label={`Step ${i + 1} condition ${k + 1}: parameter`}
-                    spellCheck={false}
-                    aria-invalid={c.parameter.trim() === ""}
-                    onChange={(e) => setDraft(updateCondition(draft, i, k, { parameter: e.target.value }))}
-                    className={`${inputClass} w-40 font-mono`}
-                  />
-                  <select
-                    value={mode}
-                    aria-label={`Step ${i + 1} condition ${k + 1}: check`}
-                    onChange={(e) => setDraft(updateCondition(draft, i, k, { mode: e.target.value as "present" | "equals" }))}
-                    className={inputClass}
-                  >
-                    <option value="present">is present</option>
-                    <option value="equals">equals</option>
-                  </select>
-                  {mode === "equals" && (
-                    <>
-                      <input
-                        value={c.equals ?? ""}
-                        placeholder="logged text"
-                        aria-label={`Step ${i + 1} condition ${k + 1}: value`}
-                        spellCheck={false}
-                        maxLength={SEQUENCE_LIMITS.valueChars}
-                        onChange={(e) => setDraft(updateCondition(draft, i, k, { equals: e.target.value }))}
-                        className={`${inputClass} w-44 font-mono`}
-                      />
-                      <label className="flex items-center gap-1 text-sub">
-                        <input type="checkbox" checked={c.ignoreCase ?? false} onChange={(e) => setDraft(updateCondition(draft, i, k, { ignoreCase: e.target.checked }))} />
-                        ignore case
-                      </label>
-                    </>
-                  )}
-                  <IconButton icon="close" label={`Remove step ${i + 1} condition ${k + 1}`} onClick={() => setDraft(removeCondition(draft, i, k))} />
-                </div>
-              );
-            })}
+            {(st.conditions ?? []).map((c, k) => (
+              <ConditionEditor
+                key={k}
+                condition={c}
+                stepIndex={i}
+                index={k}
+                steps={draft.steps}
+                issues={conditionIssues(issues, i, k)}
+                paramListId={paramListId}
+                onChange={(edit) => setDraft(updateCondition(draft, i, k, edit))}
+                onRemove={() => setDraft(removeCondition(draft, i, k))}
+              />
+            ))}
             {(st.conditions ?? []).length < SEQUENCE_LIMITS.conditionsPerStep && (
               <button type="button" className="mt-2 ml-6 text-[12px] font-semibold text-accent-ink hover:underline" onClick={() => setDraft(addCondition(draft, i))}>
                 + Condition
@@ -812,6 +795,7 @@ function TestResult({ test, sequence, events, sessionId }: { test: TestState; se
         {r.beforeFirstAttempt > 0 && ` · ${r.beforeFirstAttempt} before the first attempt`}
       </p>
       {r.attempts.length === 0 && r.stepCounts && <Banner tone="warn">No attempt: {noAttemptText(sequence.steps, r.stepCounts)}</Banner>}
+      {r.attempts.length === 0 && <NoAttemptNearMisses result={r} sequence={sequence} events={events} target={target} />}
       {r.attempts.map((a, i) => (
         <AttemptCard key={`${a.index}|${a.startEventId}`} attempt={a} sequence={sequence} events={events} target={target} latest={i === r.attempts.length - 1 && r.attempts.length > 1} />
       ))}

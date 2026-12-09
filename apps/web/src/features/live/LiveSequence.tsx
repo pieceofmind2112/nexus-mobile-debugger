@@ -18,7 +18,7 @@ import { href } from "../../app/route.ts";
 import { Badge, Banner, inputClass } from "../../components/ui.tsx";
 import { loadSequenceChoice, saveSequenceChoice } from "../../lib/prefs.ts";
 import { liveTabLabel, nextEvalDelay, noAttemptText } from "../sequences/model.ts";
-import { ATTEMPT_TONE, StepList } from "../sequences/SequenceResult.tsx";
+import { ATTEMPT_TONE, NoAttemptNearMisses, StepList } from "../sequences/SequenceResult.tsx";
 import { useSequences } from "../sequences/useSequences.ts";
 import { plural } from "../../lib/plural.ts";
 
@@ -147,9 +147,12 @@ export function LiveSequencePanel({ s, onSelect, notLoaded }: { s: LiveSequenceS
         {!r || !s.chosen ? (
           <p className="py-4 text-[13px] text-muted">Testing…</p>
         ) : !latest ? (
-          <p className="py-4 text-[13px] text-sub">
-            {r.stepCounts && r.windowEventCount > 0 ? `Waiting for the first step. ${noAttemptText(s.chosen.sequence.steps, r.stepCounts)}` : "Waiting for the first step."}
-          </p>
+          <>
+            <p className="py-4 text-[13px] text-sub">
+              {r.stepCounts && r.windowEventCount > 0 ? `Waiting for the first step. ${noAttemptText(s.chosen.sequence.steps, r.stepCounts)}` : "Waiting for the first step."}
+            </p>
+            <NoAttemptNearMisses result={r} sequence={s.chosen.sequence} events={byId} target={{ kind: "select", onSelect }} />
+          </>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2 py-1.5">
