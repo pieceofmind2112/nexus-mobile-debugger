@@ -44,9 +44,10 @@ const comparison = (over: Partial<RunComparison> = {}): RunComparison => ({
   baselineEvents: 1,
   runEvents: 1,
   matchedEvents: 1,
+  movedEvents: 0,
   volatileSkipped: 0,
   versionLinked: 0,
-  counts: { missing_event: 0, added_event: 0, missing_parameter: 0, added_parameter: 0, changed_value: 0, changed_type: 0, finding_added: 0, finding_resolved: 0 },
+  counts: { missing_event: 0, added_event: 0, moved_event: 0, missing_parameter: 0, added_parameter: 0, changed_value: 0, changed_type: 0, finding_added: 0, finding_resolved: 0 },
   differences: [],
   aligned: [],
   versions: { baseline: v0, run: v0, differ: false },
@@ -122,6 +123,8 @@ describe("the aligned view", () => {
     baselineOffsetMs: 0,
     runOffsetMs: 0,
     differences: 0,
+    moved: false,
+    movedFrom: null,
     ...over,
   });
 

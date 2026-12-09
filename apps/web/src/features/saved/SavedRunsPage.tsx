@@ -1,8 +1,9 @@
 /**
  * `#/runs` (Milestone 12): saved runs grouped by app. Each app can have one
- * baseline; any other run of that app can be compared with it.
+ * baseline; any other run of that app can be compared with it, or (Milestone
+ * 16) with any other run of the app through "Compare with…".
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { SavedRunWithSession } from "@nexus-mobile/event-engine/protocol";
 import { PageIntro } from "../../app/App.tsx";
 import { useActions, useApi, useApp } from "../../app/context.tsx";
@@ -11,7 +12,7 @@ import { Icon } from "../../components/icons.tsx";
 import { Badge, Banner, Button, Card, inputClass } from "../../components/ui.tsx";
 import { formatLocal } from "../sessions/history.ts";
 import { durationText } from "../sessions/timeline.ts";
-import { compareBlocked, runsByApp } from "./model.ts";
+import { compareBlocked, compareTargets, runsByApp } from "./model.ts";
 import { plural } from "../../lib/plural.ts";
 
 /** A link styled as a small button; colors come separately (two Tailwind colors on one element do not override by order). */
@@ -90,6 +91,7 @@ export function SavedRunsPage() {
                   key={r.id}
                   run={r}
                   baseline={g.baseline}
+                  appRuns={g.runs}
                   onRename={(name) => change(() => api.updateRun(r.id, { name }))}
                   onBaseline={(on) => change(() => api.updateRun(r.id, { baseline: on }))}
                   onRemove={() => change(() => api.deleteRun(r.id))}
@@ -106,12 +108,15 @@ export function SavedRunsPage() {
 function RunRow({
   run: r,
   baseline,
+  appRuns,
   onRename,
   onBaseline,
   onRemove,
 }: {
   run: SavedRunWithSession;
   baseline: SavedRunWithSession | null;
+  /** Every run of this app, this one included. */
+  appRuns: readonly SavedRunWithSession[];
   onRename: (name: string) => Promise<void>;
   onBaseline: (on: boolean) => Promise<void>;
   onRemove: () => Promise<void>;
@@ -181,6 +186,7 @@ function RunRow({
             <Icon name="compare" size={14} /> Compare with baseline
           </a>
         )}
+        {appRuns.length >= 2 && <CompareWithMenu run={r} others={compareTargets(r, appRuns)} />}
         <Button kind="ghost" onClick={() => setEditing(r.name)}>
           Rename
         </Button>
@@ -199,5 +205,80 @@ function RunRow({
         )}
       </div>
     </li>
+  );
+}
+
+/** "Compare with…" (Milestone 16): any other run of the app, the baseline first, then newest saved first. */
+function CompareWithMenu({ run, others }: { run: SavedRunWithSession; others: SavedRunWithSession[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      box.current?.querySelector<HTMLElement>("[aria-haspopup=menu]")?.focus();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    // The first run gets the focus, as a menu does.
+    box.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const onMenuKey = (e: ReactKeyboardEvent<HTMLUListElement>) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = [...(box.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+  };
+  return (
+    <div ref={box} className="relative">
+      <Button
+        icon="compare"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        title="Compare this run with any other run of this app"
+        onClick={() => setOpen((o) => !o)}
+      >
+        Compare with…
+      </Button>
+      {open && (
+        <ul
+          id={menuId}
+          role="menu"
+          aria-label={`Compare “${run.name}” with`}
+          onKeyDown={onMenuKey}
+          className="absolute right-0 z-20 mt-1 flex max-h-[320px] w-[340px] max-w-[calc(100vw-40px)] flex-col overflow-y-auto rounded-[10px] border border-line bg-surface p-1 shadow-pop"
+        >
+          {others.map((o) => (
+            <li key={o.id} role="none">
+              <a
+                role="menuitem"
+                href={href.compare(run.id, o.id)}
+                onClick={() => setOpen(false)}
+                className="flex flex-col gap-0.5 rounded-md px-2.5 py-1.5 text-left hover:bg-hover focus:bg-hover focus:outline-none"
+              >
+                <span className="flex items-center gap-2 text-[13px] font-semibold break-all text-ink">
+                  {o.name}
+                  {o.isBaseline && <Badge tone="ok">baseline</Badge>}
+                </span>
+                <span className="text-[11.5px] text-muted">
+                  {o.session.app_version ?? "version unknown"} · saved {formatLocal(o.savedAt)} · {plural(o.session.event_count, "event")}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

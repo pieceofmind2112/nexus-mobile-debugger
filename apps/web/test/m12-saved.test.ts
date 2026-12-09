@@ -78,9 +78,10 @@ describe("comparison page", () => {
     baselineEvents: 3,
     runEvents: 3,
     matchedEvents: 2,
+    movedEvents: 0,
     volatileSkipped: 4,
     versionLinked: 0,
-    counts: { missing_event: 1, added_event: 1, missing_parameter: 0, added_parameter: 0, changed_value: 2, changed_type: 0, finding_added: 0, finding_resolved: 0 },
+    counts: { missing_event: 1, added_event: 1, moved_event: 0, missing_parameter: 0, added_parameter: 0, changed_value: 2, changed_type: 0, finding_added: 0, finding_resolved: 0 },
     differences: [
       { kind: "changed_value", key: "a #1", eventName: "a", occurrence: 1, baselineEventId: "e1", runEventId: "f1", parameter: "p", before: "1", after: "2", volatile: false, ...m13(1, 1) },
       { kind: "missing_event", key: "b #1", eventName: "b", occurrence: 1, baselineEventId: "e2", runEventId: null, parameter: null, before: "b", after: null, volatile: false, ...m13(1, null) },

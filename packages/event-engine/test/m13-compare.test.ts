@@ -169,11 +169,13 @@ describe("sequence alignment: events added, removed, moved", () => {
     expect(seq(run([...b].reverse()), run([...r].reverse()))).toEqual(c);
   });
 
-  test("a swapped pair: one pair, one missing, one added (SYNTHETIC)", () => {
+  test("a swapped pair: one pair and one moved event (SYNTHETIC)", () => {
+    // Milestone 16: the alignment still pairs one of the two; the leftover missing and added `a` are now one moved pair.
     const c = seq(run([synth("a", 0), synth("b", 10)]), run([synth("b", 0), synth("a", 10)]));
     expect(c.matchedEvents).toBe(1);
-    expect(c.counts.missing_event).toBe(1);
-    expect(c.counts.added_event).toBe(1);
+    expect(c.movedEvents).toBe(1);
+    expect(c.counts.missing_event).toBe(0);
+    expect(c.counts.added_event).toBe(0);
   });
 
   test("a repeated block with one block missing: two missing events, the rest paired (SYNTHETIC)", () => {
@@ -230,6 +232,8 @@ describe("aligned rows", () => {
       baselineOffsetMs: 0,
       runOffsetMs: 0,
       differences: 0,
+      moved: false,
+      movedFrom: null,
     });
     expect(c.aligned[1].baselineOffsetMs).toBe((BASE[1].timestamps.deviceEpochMs ?? 0) - (BASE[0].timestamps.deviceEpochMs ?? 0));
   });

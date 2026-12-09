@@ -1,21 +1,25 @@
 /**
- * `#/runs/<runId>/compare/<baselineId>` (Milestones 12 and 13): a saved run
- * compared with its app's baseline. The agent computes the comparison
- * (compare.ts); this page shows it, as a list of differences or as the two
- * runs aligned side by side. Captured values render as text only.
+ * `#/runs/<runId>/compare/<referenceId>` (Milestones 12, 13 and 16): a saved
+ * run compared with another run of its app: the app's baseline, or any other
+ * run (the "reference"). The agent computes the comparison (compare.ts); this
+ * page shows it, as a list of differences or as the two runs aligned side by
+ * side, where choosing a row opens the pair Inspector. Captured values render
+ * as text only.
  */
-import { useEffect, useState, type ReactNode } from "react";
-import { DIFF_KIND_LABELS, DIFF_KINDS, type DiffKind, type MatchMode, type RunComparison, type RunComparisonResponse } from "@nexus-mobile/event-engine/protocol";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DIFF_KIND_LABELS, DIFF_KINDS, type AlignedRow, type DiffKind, type MatchMode, type RunComparison, type RunComparisonResponse, type RunDifference } from "@nexus-mobile/event-engine/protocol";
 import { PageIntro } from "../../app/App.tsx";
 import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { Icon } from "../../components/icons.tsx";
+import { SplitView } from "../../components/SplitView.tsx";
 import { Badge, Banner, Button, Card, Segmented } from "../../components/ui.tsx";
 import { draftRuleStore } from "../qa/useRules.ts";
 import { formatLocal } from "../sessions/history.ts";
 import {
   alignedMarker,
   canTreatAsVolatile,
+  capitalize,
   countsText,
   DIFF_TONE,
   differenceLinks,
@@ -24,9 +28,13 @@ import {
   keyText,
   matchNote,
   offsetText,
+  referenceWording,
   versionBanner,
   VOLATILE_TEXT,
+  type RefWord,
 } from "./model.ts";
+import { PairInspector } from "./PairInspector.tsx";
+import { alignedKey, rowOfDifference, type AlignedSelection } from "./pair.ts";
 import { plural } from "../../lib/plural.ts";
 
 type View = "differences" | "aligned";
@@ -44,6 +52,8 @@ export function ComparePage({ runId, baselineId }: { runId: string; baselineId: 
   const [kinds, setKinds] = useState<ReadonlySet<DiffKind>>(new Set());
   const [hideVersion, setHideVersion] = useState(false);
   const [onlyDifferent, setOnlyDifferent] = useState(false);
+  // Milestone 16: the Aligned view's highlighted row and whether the pair Inspector shows it (page state, not in the URL).
+  const [selection, setSelection] = useState<AlignedSelection>({ active: null, open: false });
   const [data, setData] = useState<{ key: string; value: RunComparisonResponse } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const key = `${runId}|${baselineId}|${volatile}|${match}`;
@@ -65,25 +75,56 @@ export function ComparePage({ runId, baselineId }: { runId: string; baselineId: 
 
   const r = data?.value ?? null;
   const c = r?.comparison ?? null;
-  const banner = c ? versionBanner(c) : null;
+  const wording = r ? referenceWording(r) : null;
+  const word: RefWord = wording?.word ?? "baseline";
+  const banner = c ? versionBanner(c, word) : null;
+
+  const inspect = useCallback(
+    (d: RunDifference) => {
+      const position = c ? rowOfDifference(c, d) : null;
+      if (position === null) return;
+      setView("aligned");
+      setSelection({ active: position, open: true });
+    },
+    [c],
+  );
+
   return (
     <>
       <PageIntro
         page="Saved runs"
-        title={r ? `${r.run.name} vs baseline` : "Compare with baseline"}
+        title={wording ? wording.title : "Compare runs"}
         description={
           r ? (
-            <>
-              Baseline: <b className="text-ink">{r.baseline.name}</b> (saved {formatLocal(r.baseline.savedAt)}) · app <span className="font-mono">{r.run.appIdentifier}</span>
-            </>
+            word === "baseline" ? (
+              <>
+                Baseline: <b className="text-ink">{r.baseline.name}</b> (saved {formatLocal(r.baseline.savedAt)}) · app <span className="font-mono">{r.run.appIdentifier}</span>
+              </>
+            ) : (
+              <>
+                Reference: <b className="text-ink">{r.baseline.name}</b> (saved {formatLocal(r.baseline.savedAt)}), not this app&apos;s baseline · app{" "}
+                <span className="font-mono">{r.run.appIdentifier}</span>
+              </>
+            )
           ) : (
             "Reading both runs…"
           )
         }
         actions={
-          <a href={href.runs()} className="inline-flex h-[38px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-control px-3 text-[14px] font-semibold text-ink hover:bg-hover">
-            ← Saved runs
-          </a>
+          <>
+            {wording && (
+              <a
+                href={wording.swapHref}
+                title={`Compare “${r!.baseline.name}” with “${r!.run.name}” instead`}
+                className="inline-flex h-[38px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-control px-3 text-[14px] font-semibold text-ink hover:bg-hover"
+              >
+                <Icon name="compare" size={15} /> Swap
+              </a>
+            )}
+            <a href={href.runs()} className="inline-flex h-[38px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-control px-3 text-[14px] font-semibold text-ink hover:bg-hover">
+              ← Saved runs
+            </a>
+          </>
         }
       />
       {error && (
@@ -124,7 +165,11 @@ export function ComparePage({ runId, baselineId }: { runId: string; baselineId: 
                 <Segmented<MatchMode>
                   label="Match events by"
                 value={match}
-                onChange={setMatch}
+                onChange={(m) => {
+                  setMatch(m);
+                  // Another pairing means other rows: start again.
+                  setSelection({ active: null, open: false });
+                }}
                 options={[
                   { value: "sequence", label: "Sequence", title: "Align the two runs' event sequences, like a text diff" },
                   { value: "occurrence", label: "Occurrence", title: "The 1st event of a name with the 1st, the 2nd with the 2nd (Milestone 12)" },
@@ -149,11 +194,12 @@ export function ComparePage({ runId, baselineId }: { runId: string; baselineId: 
               )}
             </div>
             <p className="text-ink">
-              {countsText(c)} · {plural(c.matchedEvents, "matched event")} · baseline {plural(c.baselineEvents, "event")}, this run {plural(c.runEvents, "event")}
+              {countsText(c)} · {plural(c.matchedEvents, "matched event")}
+              {c.movedEvents > 0 ? ` · ${plural(c.movedEvents, "moved event")}` : ""} · {word} {plural(c.baselineEvents, "event")}, this run {plural(c.runEvents, "event")}
               {c.volatile === "ignore" && c.volatileSkipped > 0 ? ` · ${c.volatileSkipped} volatile value change${c.volatileSkipped === 1 ? "" : "s"} not shown` : ""}
               {c.versionLinked > 0 ? ` · ${c.versionLinked} follow${c.versionLinked === 1 ? "s" : ""} the version` : ""}
             </p>
-            <Note c={c} r={r} />
+            <Note c={c} r={r} word={word} />
             {view === "differences" && (
               <div role="group" aria-label="Show only these kinds" className="flex flex-wrap gap-1.5">
                 {DIFF_KINDS.filter((k) => (c.counts[k] ?? 0) > 0).map((k) => {
@@ -180,14 +226,18 @@ export function ComparePage({ runId, baselineId }: { runId: string; baselineId: 
               </div>
             )}
           </div>
-          {view === "differences" ? <DifferencesTable c={c} r={r} kinds={kinds} hideVersion={hideVersion} /> : <AlignedList c={c} r={r} onlyDifferent={onlyDifferent} />}
+          {view === "differences" ? (
+            <DifferencesTable c={c} r={r} kinds={kinds} hideVersion={hideVersion} word={word} onInspect={inspect} />
+          ) : (
+            <AlignedView c={c} r={r} onlyDifferent={onlyDifferent} word={word} selection={selection} onSelection={setSelection} />
+          )}
         </Card>
       )}
     </>
   );
 }
 
-function Note({ c, r }: { c: RunComparison; r: RunComparisonResponse }) {
+function Note({ c, r, word }: { c: RunComparison; r: RunComparisonResponse; word: RefWord }) {
   const app = c.volatileParameters.app;
   return (
     <p className="text-[11.5px] text-muted">
@@ -205,8 +255,8 @@ function Note({ c, r }: { c: RunComparison; r: RunComparisonResponse }) {
       <a href={href.rules(r.run.appIdentifier)} className="text-accent-ink hover:underline">
         QA rules
       </a>{" "}
-      (<span className="font-mono">comparison.volatileParameters</span>). Findings are each run’s QA results frozen when it was saved (rules {r.baseline.qa.ruleSetRevision === null ? "defaults" : `rev ${r.baseline.qa.ruleSetRevision}`} for the
-      baseline, {r.run.qa.ruleSetRevision === null ? "defaults" : `rev ${r.run.qa.ruleSetRevision}`} for this run).
+      (<span className="font-mono">comparison.volatileParameters</span>). Findings are each run’s QA results frozen when it was saved (rules {r.baseline.qa.ruleSetRevision === null ? "defaults" : `rev ${r.baseline.qa.ruleSetRevision}`} for the{" "}
+      {word}, {r.run.qa.ruleSetRevision === null ? "defaults" : `rev ${r.run.qa.ruleSetRevision}`} for this run).
     </p>
   );
 }
@@ -221,7 +271,21 @@ function Empty({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function DifferencesTable({ c, r, kinds, hideVersion }: { c: RunComparison; r: RunComparisonResponse; kinds: ReadonlySet<DiffKind>; hideVersion: boolean }) {
+function DifferencesTable({
+  c,
+  r,
+  kinds,
+  hideVersion,
+  word,
+  onInspect,
+}: {
+  c: RunComparison;
+  r: RunComparisonResponse;
+  kinds: ReadonlySet<DiffKind>;
+  hideVersion: boolean;
+  word: RefWord;
+  onInspect: (d: RunDifference) => void;
+}) {
   if (c.differences.length === 0) return <Empty title="No differences found">Matched events have the same parameters, values, types and findings.</Empty>;
   const shown = filterDifferences(c, kinds, { hideVersionLinked: hideVersion });
   if (shown.length === 0) return <Empty title="Nothing to show">Every difference is hidden by the filters above.</Empty>;
@@ -238,7 +302,7 @@ function DifferencesTable({ c, r, kinds, hideVersion }: { c: RunComparison; r: R
             <th className="w-[22%] px-4 py-2 font-semibold">Event</th>
             <th className="w-[15%] py-2 pr-3 font-semibold">Change</th>
             <th className="w-[15%] py-2 pr-3 font-semibold">Parameter</th>
-            <th className="py-2 pr-3 font-semibold">Baseline</th>
+            <th className="py-2 pr-3 font-semibold">{capitalize(word)}</th>
             <th className="py-2 pr-4 font-semibold">This run</th>
           </tr>
         </thead>
@@ -246,13 +310,16 @@ function DifferencesTable({ c, r, kinds, hideVersion }: { c: RunComparison; r: R
           {shown.map((d, i) => (
             <tr key={`${d.key}|${d.kind}|${d.parameter ?? ""}|${i}`} className="border-b border-line align-top">
               <td className="px-4 py-2">
-                <span className="block font-mono break-all text-ink">{keyText(d)}</span>
-                <span className="mt-0.5 flex gap-2 text-[11.5px]">
-                  {differenceLinks(d, r.run.sessionId, r.baseline.sessionId).map((l) => (
+                <span className="block font-mono break-all text-ink">{keyText(d, word)}</span>
+                <span className="mt-0.5 flex flex-wrap gap-x-2 text-[11.5px]">
+                  {differenceLinks(d, r.run.sessionId, r.baseline.sessionId, word).map((l) => (
                     <a key={l.side} href={l.href} title={l.title} className="text-accent-ink hover:underline">
                       {l.label}
                     </a>
                   ))}
+                  <button type="button" onClick={() => onInspect(d)} title="Show both events together in the Aligned view" className="text-accent-ink hover:underline">
+                    Inspect pair
+                  </button>
                 </span>
               </td>
               <td className="py-2 pr-3">
@@ -287,51 +354,207 @@ function DifferencesTable({ c, r, kinds, hideVersion }: { c: RunComparison; r: R
 
 const MARKER_TONE = { ok: "text-ok", warn: "text-warn", error: "text-error", info: "text-info" } as const;
 
-function AlignedList({ c, r, onlyDifferent }: { c: RunComparison; r: RunComparisonResponse; onlyDifferent: boolean }) {
-  const rows = filterAligned(c.aligned, onlyDifferent);
+/** The pair Inspector's panel width until the user resizes it: room for both Inspectors on a wide screen. */
+const PAIR_PANEL_WIDTH = 840;
+/** The Aligned list keeps room for both columns' event names. */
+const ALIGNED_MIN_WIDTH = 520;
+
+function AlignedView({
+  c,
+  r,
+  onlyDifferent,
+  word,
+  selection,
+  onSelection,
+}: {
+  c: RunComparison;
+  r: RunComparisonResponse;
+  onlyDifferent: boolean;
+  word: RefWord;
+  selection: AlignedSelection;
+  onSelection: (s: AlignedSelection | ((s: AlignedSelection) => AlignedSelection)) => void;
+}) {
+  const rows = useMemo(() => filterAligned(c.aligned, onlyDifferent), [c.aligned, onlyDifferent]);
+  const shown = useMemo(() => rows.map((x) => x.position), [rows]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const selected = selection.open && selection.active !== null ? (c.aligned[selection.active] ?? null) : null;
+
+  // ↑ ↓ Home End move the highlighted row; Enter opens the pair Inspector; Escape closes it (as the Timeline's list).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // A key sent to the window itself has no element target.
+      const t = e.target instanceof HTMLElement ? e.target : null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector("dialog[open],[role=dialog],[role=alertdialog]")) return;
+      // Enter on a link or button keeps its own meaning.
+      if (e.key === "Enter" && t && t !== document.body && !listRef.current?.contains(t)) return;
+      if (e.key === "Enter" && t?.closest("a, button")) return;
+      const next = alignedKey(selection, e.key, shown);
+      if (next === null) return;
+      e.preventDefault();
+      onSelection(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selection, shown, onSelection]);
+
+  // Keep the highlighted row in view.
+  useEffect(() => {
+    if (selection.active === null) return;
+    listRef.current?.querySelector(`[data-position="${selection.active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [selection.active]);
+
+  const choose = useCallback((position: number) => onSelection({ active: position, open: true }), [onSelection]);
+  const close = useCallback(() => onSelection((s) => ({ ...s, open: false })), [onSelection]);
+
   if (c.aligned.length === 0) return <Empty title="No events">Neither run has events.</Empty>;
-  if (rows.length === 0) return <Empty title="No differences found">Every paired event is the same.</Empty>;
-  const side = (eventName: string, id: string | null, occurrence: number | null, offset: number | null, sessionId: string, title: string) =>
-    id === null ? (
+  const Word = capitalize(word);
+  const main =
+    rows.length === 0 ? (
+      <Empty title="No differences found">Every paired event is the same.</Empty>
+    ) : (
+      <div ref={listRef} tabIndex={0} aria-label="Aligned events" className="nx-scroll min-h-0 flex-1 overflow-auto focus-visible:outline-offset-[-2px]">
+        <table className="w-full table-fixed text-[12.5px]">
+          <thead className="sticky top-0 z-[1] bg-soft">
+            <tr className="border-b border-line text-left text-[10.5px] tracking-[1px] text-muted uppercase">
+              <th className="w-[52px] py-2 pl-4 text-right font-semibold">
+                <span className="sr-only">Row</span>#
+              </th>
+              <th className="w-[43%] px-3 py-2 font-semibold">
+                {Word} · {r.baseline.name}
+              </th>
+              <th className="w-[72px] py-2 text-center font-semibold">
+                <span className="sr-only">Difference</span>
+              </th>
+              <th className="py-2 pr-4 font-semibold">This run · {r.run.name}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <AlignedTr
+                key={row.position}
+                row={row}
+                active={row.position === selection.active}
+                selected={selection.open && row.position === selection.active}
+                runSessionId={r.run.sessionId}
+                baselineSessionId={r.baseline.sessionId}
+                word={word}
+                onChoose={choose}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  return (
+    <div className="h-[clamp(420px,calc(100vh-330px),1100px)] border-t border-line">
+      <SplitView
+        name="compare"
+        sideLabel="Pair inspector"
+        defaultWidth={PAIR_PANEL_WIDTH}
+        minMain={ALIGNED_MIN_WIDTH}
+        main={main}
+        side={selected ? <PairInspector key={selected.position} c={c} r={r} row={selected} word={word} onClose={close} /> : null}
+      />
+    </div>
+  );
+}
+
+/** One aligned row. Memoized: moving the selection re-renders two rows, not 2,000. */
+const AlignedTr = memo(function AlignedTr({
+  row,
+  active,
+  selected,
+  runSessionId,
+  baselineSessionId,
+  word,
+  onChoose,
+}: {
+  row: AlignedRow;
+  active: boolean;
+  selected: boolean;
+  runSessionId: string;
+  baselineSessionId: string;
+  word: RefWord;
+  onChoose: (position: number) => void;
+}) {
+  const m = alignedMarker(row);
+  return (
+    <tr
+      data-position={row.position}
+      aria-selected={selected}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("a, button")) return;
+        if (!window.getSelection()?.isCollapsed) return;
+        onChoose(row.position);
+      }}
+      title="Inspect this pair"
+      className={`cursor-pointer border-b border-line [contain-intrinsic-size:auto_31px] [content-visibility:auto] ${
+        selected ? "bg-accent-soft" : active ? "bg-hover" : "hover:bg-hover"
+      } ${active ? "shadow-[inset_3px_0_0_var(--color-accent)]" : ""}`}
+    >
+      <td className="py-1.5 pl-4 text-right text-[11px] text-muted tabular-nums">{row.position + 1}</td>
+      <td className="px-3 py-1.5">
+        <Side
+          eventName={row.eventName}
+          id={row.baselineEventId}
+          occurrence={row.baselineOccurrence}
+          offset={row.baselineOffsetMs}
+          href={row.baselineEventId ? href.session(baselineSessionId, row.baselineEventId) : null}
+          title={`Open in the ${word}'s timeline`}
+          note={row.moved && row.movedFrom !== null ? `from row ${row.movedFrom + 1}` : null}
+        />
+      </td>
+      <td className={`py-1.5 text-center font-mono font-semibold whitespace-nowrap ${MARKER_TONE[m.tone]}`} title={m.label}>
+        {m.text}
+        <span className="sr-only">: {m.label}</span>
+      </td>
+      <td className="py-1.5 pr-4">
+        <Side
+          eventName={row.eventName}
+          id={row.runEventId}
+          occurrence={row.runOccurrence}
+          offset={row.runOffsetMs}
+          href={row.runEventId ? href.session(runSessionId, row.runEventId) : null}
+          title="Open in this run's timeline"
+          note={null}
+        />
+      </td>
+    </tr>
+  );
+});
+
+function Side({
+  eventName,
+  id,
+  occurrence,
+  offset,
+  href: link,
+  title,
+  note,
+}: {
+  eventName: string;
+  id: string | null;
+  occurrence: number | null;
+  offset: number | null;
+  href: string | null;
+  title: string;
+  note: string | null;
+}) {
+  if (id === null || link === null)
+    return (
       <span className="text-muted" aria-label="no event">
         —
       </span>
-    ) : (
-      <a href={href.session(sessionId, id)} title={title} className="flex min-w-0 items-baseline gap-2 hover:underline">
-        <span className="truncate font-mono text-ink">
-          {eventName} #{occurrence}
-        </span>
-        <span className="shrink-0 text-[11px] text-muted tabular-nums">{offsetText(offset)}</span>
-      </a>
     );
   return (
-    <div className="nx-scroll max-h-[calc(100vh-380px)] min-h-[260px] overflow-auto">
-      <table className="w-full table-fixed text-[12.5px]">
-        <thead className="sticky top-0 bg-soft">
-          <tr className="border-b border-line text-left text-[10.5px] tracking-[1px] text-muted uppercase">
-            <th className="w-[44%] px-4 py-2 font-semibold">Baseline · {r.baseline.name}</th>
-            <th className="w-[12%] py-2 text-center font-semibold">
-              <span className="sr-only">Difference</span>
-            </th>
-            <th className="w-[44%] py-2 pr-4 font-semibold">This run · {r.run.name}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const m = alignedMarker(row);
-            return (
-              <tr key={row.position} className="border-b border-line">
-                <td className="px-4 py-1.5">{side(row.eventName, row.baselineEventId, row.baselineOccurrence, row.baselineOffsetMs, r.baseline.sessionId, "Open in the baseline's timeline")}</td>
-                <td className={`py-1.5 text-center font-mono font-semibold ${MARKER_TONE[m.tone]}`} title={m.label}>
-                  {m.text}
-                  <span className="sr-only">: {m.label}</span>
-                </td>
-                <td className="py-1.5 pr-4">{side(row.eventName, row.runEventId, row.runOccurrence, row.runOffsetMs, r.run.sessionId, "Open in this run's timeline")}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <span className="flex min-w-0 items-baseline gap-2">
+      <a href={link} title={title} className="truncate font-mono text-ink hover:underline">
+        {eventName} #{occurrence}
+      </a>
+      <span className="shrink-0 text-[11px] text-muted tabular-nums">{offsetText(offset)}</span>
+      {note && <span className="shrink-0 text-[11px] text-info">↕ {note}</span>}
+    </span>
   );
 }
