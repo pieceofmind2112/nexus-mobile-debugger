@@ -19,7 +19,7 @@ import { checkLabel, failingItemRows, resultsForParam, targetText } from "../qa/
 import { QaSection, QaStatusBadge, type EventQaState } from "../qa/QaViews.tsx";
 import { EventIcon } from "../live/EventIcon.tsx";
 import { worstFinding } from "../live/model.ts";
-import { annotateEventJson, foldAll, foldKey, foldRanges, lineIndent, missingParameters, paramFoldKey, protectedLines, tokenizeJsonLine, visibleRows, type TokenKind } from "./codeview.ts";
+import { annotateCompactJson, annotateEventJson, compactEventJson, compactParamParts, foldAll, foldKey, foldRanges, lineIndent, missingParameters, paramFoldKey, protectedLines, tokenizeJsonLine, visibleRows, type TokenKind } from "./codeview.ts";
 import { defaultPayloadLayout, effectivePayloadLayout, prefAfterChoice, type PayloadLayout } from "./payload-layout.ts";
 import { tableLayout } from "./table-layout.ts";
 import {
@@ -299,6 +299,7 @@ function InspectorBody(props: { event: NormalizedEvent; evidence: EvidenceLine[]
                     onFocus={setFocusParam}
                     hits={hits}
                     wrap={prefs.wrap}
+                    compact={prefs.params === "compact"}
                     maxHeight={boxHeight}
                     onJump={jump}
                     reveal={reveal?.side === "normalized" ? reveal : null}
@@ -735,15 +736,16 @@ function CodeView(props: {
   onFocus: (i: number | null) => void;
   hits: ReadonlySet<number>;
   wrap: boolean;
+  compact: boolean;
   maxHeight: number;
   onJump: (side: Reveal["side"], index: number) => void;
   reveal: Reveal | null;
   folded: ReadonlySet<string>;
   setFolded: FoldSetter;
 }) {
-  const { event: e, qa, focus, onFocus, hits, wrap, maxHeight, onJump, reveal, folded, setFolded } = props;
-  const json = useMemo(() => eventJson(e), [e]);
-  const a = useMemo(() => annotateEventJson(json, qa), [json, qa]);
+  const { event: e, qa, focus, onFocus, hits, wrap, compact, maxHeight, onJump, reveal, folded, setFolded } = props;
+  const json = useMemo(() => (compact ? compactEventJson(e) : eventJson(e)), [e, compact]);
+  const a = useMemo(() => (compact ? annotateCompactJson(json, qa) : annotateEventJson(json, qa)), [json, qa, compact]);
   const ranges = useMemo(() => foldRanges(a.lines), [a.lines]);
   const toggle = (key: string) =>
     setFolded((s) => {
@@ -781,6 +783,31 @@ function CodeView(props: {
         {tok.text}
       </span>
     ));
+  // Compact parameters: a confirmed type is coloured as JSON and named; logged text is plain, unquoted, and tagged "type unknown".
+  const lastParam = e.parameters.length - 1;
+  const lineContent = (l: { text: string; paramIndex: number | null }) => {
+    const p = compact && l.paramIndex !== null ? e.parameters[l.paramIndex] : undefined;
+    if (!p) return tokens(l.text);
+    const x = compactParamParts(p, l.paramIndex === lastParam);
+    if (l.text !== x.key + x.value + x.comma) return tokens(l.text);
+    return (
+      <>
+        {tokens(x.key)}
+        {x.confirmed ? tokens(x.value) : <span className="text-code-ink">{x.value}</span>}
+        {x.comma}
+        <span
+          className="ml-2 rounded border border-code-line px-1 font-sans text-[10.5px] text-code-dim select-none"
+          title={
+            x.confirmed
+              ? `Type ${p.type}, confirmed by a typed source (upload batch). A quoted value is a string.`
+              : "The logged text, as printed in the Logging event line. The log does not say whether the app sent a number, a string or a boolean, so the type is unknown. On Android, a matching upload batch (sent within seconds in Firebase debug mode) confirms it."
+          }
+        >
+          {x.confirmed ? p.type : p.rawValue === "" ? "empty · type unknown" : "type unknown"}
+        </span>
+      </>
+    );
+  };
 
   return (
     <div data-theme="dark" className="flex flex-col overflow-hidden rounded-lg border border-[#19243b] bg-code-bg text-code-ink" style={{ maxHeight }}>
@@ -789,6 +816,19 @@ function CodeView(props: {
           <Icon name="file" size={13} className="text-code-dim" /> event.json
         </span>
         <span className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-pressed={compact}
+            onClick={() => setPrefs({ params: compact ? "full" : "compact" })}
+            title={
+              compact
+                ? "Parameters show as one name: value line each. A confirmed type (from a typed source) is shown as JSON, so quotes mean a string; otherwise the logged text is shown unquoted and tagged type unknown. Switch to Full for the stored parameter objects."
+                : "Parameters show as stored (name, rawValue, type, typeSource). Switch to Compact for one name: value line each."
+            }
+            className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-code-ink hover:bg-[#34415a] hover:text-white"
+          >
+            <Icon name="list" size={12} /> Params: {compact ? "compact" : "full"}
+          </button>
           <button
             type="button"
             aria-pressed={wrap}
@@ -806,7 +846,12 @@ function CodeView(props: {
           >
             {anyFolded ? "Unfold all" : "Fold all"}
           </button>
-          <CopyButton text={() => json} label="Copy" title="Copy the event JSON (same as Copy JSON)" className="text-code-ink hover:bg-[#34415a] hover:text-white" />
+          <CopyButton
+            text={() => json}
+            label="Copy"
+            title={compact ? "Copy what is shown, parameters as name: value (Copy JSON above copies the stored event)" : "Copy the event JSON (same as Copy JSON)"}
+            className="text-code-ink hover:bg-[#34415a] hover:text-white"
+          />
         </span>
       </div>
       <div ref={box} className="nx-code-scroll min-h-0 flex-1 overflow-auto py-2.5 font-mono text-[12px] leading-[1.8]" role="region" aria-label="Event JSON" tabIndex={0}>
@@ -850,7 +895,7 @@ function CodeView(props: {
                   <span aria-hidden>{l.no}</span>
                 </span>
                 <span data-code-text className={textClass} style={indent(l.text)}>
-                  {tokens(l.text)}
+                  {lineContent(l)}
                   {isFolded && (
                     <button
                       type="button"

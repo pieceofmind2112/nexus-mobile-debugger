@@ -272,7 +272,7 @@ describe("UI preferences: the Inspector's settings", () => {
 
   test("defaults: auto layout, JSON view, wrap on, prefix shown; also without storage", () => {
     stub();
-    expect(loadInspectorPrefs()).toEqual({ payloadLayout: "auto", view: "json", wrap: true, showPrefix: true });
+    expect(loadInspectorPrefs()).toEqual({ payloadLayout: "auto", view: "json", wrap: true, params: "compact", showPrefix: true });
     vi.stubGlobal("localStorage", undefined);
     expect(loadInspectorPrefs()).toEqual(DEFAULT_INSPECTOR_PREFS);
     expect(() => saveInspectorPrefs({ ...DEFAULT_INSPECTOR_PREFS, wrap: false })).not.toThrow();
@@ -280,10 +280,10 @@ describe("UI preferences: the Inspector's settings", () => {
 
   test("read and write round-trip; invalid fields fall back one by one", () => {
     const m = stub();
-    saveInspectorPrefs({ payloadLayout: "stacked", view: "table", wrap: false, showPrefix: false });
-    expect(loadInspectorPrefs()).toEqual({ payloadLayout: "stacked", view: "table", wrap: false, showPrefix: false });
-    m.set(PREFS_KEY, JSON.stringify({ inspector: { payloadLayout: "diagonal", view: "tree", wrap: "yes", showPrefix: false } }));
-    expect(loadInspectorPrefs()).toEqual({ payloadLayout: "auto", view: "tree", wrap: true, showPrefix: false });
+    saveInspectorPrefs({ payloadLayout: "stacked", view: "table", wrap: false, params: "full", showPrefix: false });
+    expect(loadInspectorPrefs()).toEqual({ payloadLayout: "stacked", view: "table", wrap: false, params: "full", showPrefix: false });
+    m.set(PREFS_KEY, JSON.stringify({ inspector: { payloadLayout: "diagonal", view: "tree", wrap: "yes", params: "tiny", showPrefix: false } }));
+    expect(loadInspectorPrefs()).toEqual({ payloadLayout: "auto", view: "tree", wrap: true, params: "compact", showPrefix: false });
     expect(parseInspectorPrefs(null)).toEqual(DEFAULT_INSPECTOR_PREFS);
     expect(parseInspectorPrefs([1])).toEqual(DEFAULT_INSPECTOR_PREFS);
   });

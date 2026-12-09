@@ -4,7 +4,7 @@
  * where an existing finding names a parameter. Nothing here infers a type or
  * changes a value; the text is the stored JSON.
  */
-import type { QaResult } from "@nexus-mobile/event-engine/protocol";
+import type { NormalizedEvent, Parameter, QaResult } from "@nexus-mobile/event-engine/protocol";
 
 export interface CodeLine {
   /** 1-based line number. */
@@ -37,6 +37,85 @@ function aboutParam(results: readonly QaResult[], index: number): QaResult[] {
 
 export function missingParameters(results: readonly QaResult[]): QaResult[] {
   return results.filter((r) => r.status === "fail" && r.check === "required" && r.target.kind === "parameter" && r.target.index === null);
+}
+
+// --- compact parameters (name: value) --------------------------------------
+//
+// A reading aid: the event with `parameters` shown as one line per parameter,
+// `"name": value`. It is not the stored JSON (Copy JSON still copies
+// eventJson(e)); the Full setting shows the stored JSON exactly.
+//
+// Only a confirmed type is written as JSON: a value a typed source gave
+// (`"129"` is a string, `129` an integer). A value known only from the log
+// text has no confirmed type, so it is written as the logged text, unquoted,
+// and the view tags it "type unknown". Quotes therefore always mean a
+// confirmed string.
+
+const SENTINEL = "\u0000parameters";
+
+/** The parameter's type is confirmed: a typed source gave its value. */
+export const typeConfirmed = (p: Parameter): boolean => p.value !== undefined;
+
+/** The logged text on one line: control characters (a line break, a tab) are shown as JSON escapes; nothing else changes. */
+export function loggedText(raw: string): string {
+  // oxlint-disable-next-line no-control-regex
+  return raw.replace(/[\u0000-\u001f]/g, (c) => JSON.stringify(c).slice(1, -1));
+}
+
+/**
+ * The value shown for a parameter: the typed value as JSON (nested values on
+ * one line), else the logged text unquoted. An integer too large for a
+ * JavaScript number is stored as its digits in a string (batch.ts): it is shown
+ * unquoted, as the integer it is.
+ */
+export function compactValue(p: Parameter): string {
+  if (!typeConfirmed(p)) return loggedText(p.rawValue);
+  if ((p.type === "integer" || p.type === "number") && typeof p.value === "string") return p.value;
+  return JSON.stringify(p.value);
+}
+
+/** One compact parameter line, in parts: `key` is `    "name": `. */
+export function compactParamParts(p: Parameter, last: boolean): { key: string; value: string; comma: string; confirmed: boolean } {
+  return { key: `    ${JSON.stringify(p.name)}: `, value: compactValue(p), comma: last ? "" : ",", confirmed: typeConfirmed(p) };
+}
+
+/** The event as `JSON.stringify(e, null, 2)` but with parameters as `"name": value` lines (in logged order; a repeated name keeps every line). */
+export function compactEventJson(e: NormalizedEvent): string {
+  const base = JSON.stringify({ ...e, parameters: SENTINEL }, null, 2);
+  const marker = `  "parameters": ${JSON.stringify(SENTINEL)}`;
+  const at = base.indexOf(marker);
+  if (at < 0) return JSON.stringify(e, null, 2);
+  const after = base.slice(at + marker.length);
+  const comma = after.startsWith(",") ? "," : "";
+  const n = e.parameters.length;
+  const lines = e.parameters.map((p, i) => {
+    const x = compactParamParts(p, i === n - 1);
+    return x.key + x.value + x.comma;
+  });
+  const body = n === 0 ? `  "parameters": {}${comma}` : ['  "parameters": {', ...lines, `  }${comma}`].join("\n");
+  return base.slice(0, at) + body + after.slice(comma.length);
+}
+
+/** Like annotateEventJson, for compactEventJson's text: each parameter is the one line `    "name": value`. */
+export function annotateCompactJson(json: string, results: readonly QaResult[]): AnnotatedJson {
+  const texts = json.split("\n");
+  const lines: CodeLine[] = texts.map((text, i) => ({ no: i + 1, text, paramIndex: null, findings: [] }));
+  const start = texts.findIndex((t) => t === '  "parameters": {' || t === '  "parameters": {},' || t === '  "parameters": {}');
+  let missingAfter: number | null = start >= 0 ? start + 1 : null;
+  if (start >= 0 && texts[start].endsWith("{")) {
+    let k = -1;
+    for (let i = start + 1; i < texts.length; i++) {
+      if (texts[i].startsWith("  }")) {
+        missingAfter = i;
+        break;
+      }
+      k++;
+      lines[i].paramIndex = k;
+      lines[i].findings = aboutParam(results, k);
+    }
+  }
+  const missing = missingParameters(results);
+  return { lines, missing, missingAfter: missing.length > 0 ? missingAfter : null };
 }
 
 /** `json` is `JSON.stringify(event, null, 2)`: parameters at indent 2, their objects at 4, fields at 6. */
