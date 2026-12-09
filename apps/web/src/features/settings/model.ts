@@ -1,5 +1,6 @@
 /** Data & settings page: retention form and confirmation logic. Pure, tested. */
 import { RetentionSettingsSchema, type RetentionPreview, type RetentionSettings } from "@nexus-mobile/event-engine/protocol";
+import { plural } from "../../lib/plural.ts";
 
 export interface RetentionForm {
   enabled: boolean;
@@ -73,7 +74,7 @@ export function previewSummary(p: RetentionPreview): string {
     return `Nothing to delete now: all ${t.sessions} session${t.sessions === 1 ? "" : "s"} are within the limits.`;
   }
   return (
-    `A run now deletes ${p.candidates.length} of ${t.sessions} sessions (${t.deleteEvents} events, ${t.deleteRawLines} raw lines, ${formatBytes(t.deleteDataBytes)} of capture data) ` +
+    `A run now deletes ${p.candidates.length} of ${plural(t.sessions, "session")} (${plural(t.deleteEvents, "event")}, ${plural(t.deleteRawLines, "raw line")}, ${formatBytes(t.deleteDataBytes)} of capture data) ` +
     `and keeps ${t.keptSessions}.` +
     (active ? ` ${active} capturing session${active === 1 ? " matches" : "s match"} a limit and ${active === 1 ? "is" : "are"} kept.` : "") +
     (saved ? ` ${saved} session${saved === 1 ? " that matches" : "s that match"} a limit ${saved === 1 ? "is" : "are"} kept because ${saved === 1 ? "it holds" : "they hold"} a saved run or saved events.` : "")

@@ -11,9 +11,10 @@ import { Icon } from "../../components/icons.tsx";
 import { Badge, Button, StatusPill } from "../../components/ui.tsx";
 import { useStore } from "../../lib/store.ts";
 import { readiness } from "../devices/readiness.ts";
-import { activityBuckets, captureDuration, formatDuration, type ActivityBucket } from "./model.ts";
+import { activityBuckets, captureDuration, formatDuration, heroIdentity, type ActivityBucket } from "./model.ts";
 import { CapturePill } from "./status.tsx";
 import { ATTENTION_TAB_ID, openNeedsAttention, WORKBENCH_PANEL_ID } from "./tabs.ts";
+import { plural } from "../../lib/plural.ts";
 
 const DASH = "—";
 
@@ -61,8 +62,8 @@ export function Hero({
   const buckets = useMemo(() => (capturing ? activityBuckets(events.received, pauses, now) : null), [capturing, events.received, pauses, now]);
   const pkg = active?.packageName ?? session?.app_identifier ?? null;
   const state = active?.state ?? session?.status ?? ended?.state ?? null;
-  const model = device?.model ?? session?.device_model ?? null;
-  const os = device?.osVersion ?? session?.device_os_version ?? null;
+  // Milestone 15: the identity belongs to the shown session; the selected device is named below it when they differ.
+  const { model, os, platform, selectedOther } = heroIdentity(device, active, session);
 
   return (
     <section
@@ -75,7 +76,7 @@ export function Hero({
         <div className="min-w-0 py-4 pr-4">
           <div className="flex flex-wrap items-center gap-2">
             {capturing || state ? <CapturePill state={state} /> : <StatusPill tone="slate">Not capturing</StatusPill>}
-            <DebugModeChip device={device} active={active} />
+            {!selectedOther && <DebugModeChip device={device} active={active} />}
           </div>
           <h2 className="mt-2 mb-px truncate text-[22px] font-semibold tracking-[-0.85px]">
             {model ?? (device ? "Unknown model" : "No device connected")}
@@ -83,7 +84,7 @@ export function Hero({
           <p className="text-[13px] text-hero-sub">
             {device || session ? (
               <>
-                {device?.platform === "ios" ? "iOS" : device ? "Android" : session?.platform === "ios" ? "iOS" : "Android"}
+                {platform === "ios" ? "iOS" : "Android"}
                 <span className="px-1 text-hero-muted" aria-hidden>
                   ·
                 </span>
@@ -93,6 +94,14 @@ export function Hero({
               "Connect a phone with USB, then choose it in Change device."
             )}
           </p>
+          {selectedOther && (
+            <p className="truncate text-[12px] text-hero-muted">
+              Selected device:{" "}
+              <a href={href.devices()} className="underline-offset-2 hover:text-hero-ink hover:underline" title="The device Start capture uses (Change device…)">
+                {selectedOther}
+              </a>
+            </p>
+          )}
           <p className="mt-0.5 truncate font-mono text-[12px] leading-[1.6] text-hero-muted" title={pkg ?? undefined}>
             {pkg ?? DASH}
             {pkg && (
@@ -225,7 +234,7 @@ export function ActivityChart({ buckets }: { buckets: readonly ActivityBucket[] 
         preserveAspectRatio="none"
         className="mt-2 mb-1 block h-[42px] w-full border-b border-hero-line"
         role="img"
-        aria-label={`${total} events received in the last ${buckets.length} seconds${pausedSecs ? `; paused for ${pausedSecs} of them` : ""}`}
+        aria-label={`${plural(total, "event")} received in the last ${buckets.length} seconds${pausedSecs ? `; paused for ${pausedSecs} of them` : ""}`}
       >
         {[10, 20, 30].map((y) => (
           <line key={y} x1="0" x2={W} y1={y} y2={y} stroke="#46566844" strokeWidth="0.5" vectorEffect="non-scaling-stroke" />

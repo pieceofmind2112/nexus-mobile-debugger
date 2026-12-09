@@ -5,6 +5,7 @@
 import { isIosDebugStatus, type DeviceListing, type ListedDevice } from "@nexus-mobile/event-engine/protocol";
 import { packageNameError } from "../../app/actions.ts";
 import { activeCaptureFor, endedCaptureFor, type AppState } from "../../app/state.ts";
+import { plural } from "../../lib/plural.ts";
 
 /**
  * done: satisfied. info: satisfied by an explicit choice (e.g. debug mode left off on purpose).
@@ -170,7 +171,7 @@ export function readiness(s: AppState): Readiness {
   // --- 6. events parsed -----------------------------------------------------------
   const counts = active?.counts;
   if (!counts) {
-    steps.push({ id: "parsed", label: "Events parsed", state: "pending", detail: ended ? `Last capture: ${ended.counts.events} events` : "No capture running" });
+    steps.push({ id: "parsed", label: "Events parsed", state: "pending", detail: ended ? `Last capture: ${plural(ended.counts.events, "event")}` : "No capture running" });
   } else if (counts.events > 0) {
     steps.push({
       id: "parsed", label: "Events parsed", state: "done",
@@ -179,7 +180,7 @@ export function readiness(s: AppState): Readiness {
   } else if (counts.rawLines > 0) {
     steps.push({
       id: "parsed", label: "Events parsed", state: "pending",
-      detail: `${counts.rawLines} log lines received, no ${pkg} events yet${counts.otherAppEvents ? ` (${counts.otherAppEvents} from other apps)` : ""}. Use the app on the phone.`,
+      detail: `${plural(counts.rawLines, "log line")} received, no ${pkg} events yet${counts.otherAppEvents ? ` (${counts.otherAppEvents} from other apps)` : ""}. Use the app on the phone.`,
     });
   } else {
     steps.push({ id: "parsed", label: "Events parsed", state: "pending", detail: "No Firebase log lines yet" });
@@ -351,7 +352,7 @@ function iosReadiness(s: AppState, device: ListedDevice, listing: DeviceListing,
   // --- 6. events parsed
   const counts = active?.counts;
   if (!counts) {
-    steps.push({ id: "parsed", label: "Events parsed", state: "pending", detail: ended ? `Last capture: ${ended.counts.events} events` : "No capture running" });
+    steps.push({ id: "parsed", label: "Events parsed", state: "pending", detail: ended ? `Last capture: ${plural(ended.counts.events, "event")}` : "No capture running" });
   } else if (counts.events > 0) {
     const amb = counts.ambiguousEvents ?? 0;
     steps.push({
@@ -371,7 +372,7 @@ function iosReadiness(s: AppState, device: ListedDevice, listing: DeviceListing,
     steps.push({
       id: "parsed", label: "Events parsed", state: "pending",
       detail:
-        `${counts.rawLines} log lines received, no ${pkg} events yet` +
+        `${plural(counts.rawLines, "log line")} received, no ${pkg} events yet` +
         (counts.pendingAttribution ? ` (${counts.pendingAttribution} waiting for their pid to be resolved)` : "") +
         (counts.otherAppEvents ? ` (${counts.otherAppEvents} from other apps)` : "") +
         (observed?.state === "off" ? ". Debug mode is off, so none will appear." : ". Use the app on the iPhone."),

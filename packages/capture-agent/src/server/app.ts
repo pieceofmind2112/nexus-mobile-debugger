@@ -168,7 +168,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       repo: deps.repo, isSessionActive: (id) => deps.manager.isSessionActive(id), hasActiveCaptures: () => deps.manager.hasActiveCaptures(),
       logger: log, notify: (n) => bus.publish(n),
     });
-  const saved = new SavedService({ repo: deps.repo, isSessionActive: (id) => deps.manager.isSessionActive(id), logger: log });
+  const saved = new SavedService({ repo: deps.repo, isSessionActive: (id) => deps.manager.isSessionActive(id), logger: log, notify: (n) => bus.publish(n) });
   const findAdb = deps.findAdb ?? (() => locateAdb());
   const listDevices = async () => {
     const [listing, ios] = await Promise.all([listAndroidDevices(deps.makeAdb, findAdb), deps.manager.listIos()]);

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { createActions } from "./app/actions.ts";
 import { App } from "./app/App.tsx";
 import { RuntimeProvider } from "./app/context.tsx";
+import { watchSaved } from "./app/saved-sync.ts";
 import { initialState } from "./app/state.ts";
 import { AgentClient, wsUrlFor } from "./app/sync.ts";
 import { createApi } from "./lib/api.ts";
@@ -49,6 +50,8 @@ theme.subscribe(() => {
   persist();
 });
 
+// Milestone 12 / 15: the saved ids and run count follow the agent (nav counts, row marks).
+watchSaved(store, actions.loadSaved);
 client.start();
 window.addEventListener("beforeunload", () => client.stop());
 // Dev server only (stripped from builds): lets a developer drop the socket to exercise reconnect recovery.

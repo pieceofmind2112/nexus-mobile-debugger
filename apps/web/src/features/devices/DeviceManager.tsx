@@ -10,6 +10,7 @@ import { appSuggestions } from "./app-suggestions.ts";
 import { useStore } from "../../lib/store.ts";
 import { AckDialog, DebugModePanel, IosDebugFacts, observedBadge } from "./DebugModePanel.tsx";
 import { readiness, type Problem, type StepState } from "./readiness.ts";
+import { plural } from "../../lib/plural.ts";
 
 /**
  * Everything the old Devices page held (Milestone 7: it lives in the Change
@@ -332,7 +333,7 @@ function CapturePanel({ recentPackages }: { recentPackages: () => string[] }) {
               </span>
             </label>
             <p className="text-[12px] text-muted">
-              Capture sets the FA and FA-SVC log tags to VERBOSE and restores them on stop. It does not turn on Firebase debug mode.
+              Capture sets the FA and FA-SVC log tags to VERBOSE and restores them on stop, unless they were already VERBOSE (another capture may be using them). It does not turn on Firebase debug mode.
             </p>
           </>
         )}
@@ -435,6 +436,8 @@ function StopReportView() {
         <dd>
           {r.logTags.notApplicable ? (
             <span className="text-sub">nothing to restore: an iOS capture changes no setting on the iPhone</span>
+          ) : r.logTags.keptVerbose ? (
+            <Badge tone="ok">Log tags left on: they were on before this capture</Badge>
           ) : r.logTags.restored ? (
             <Badge tone="ok">restored</Badge>
           ) : r.logTags.cleanupPending ? (
@@ -464,7 +467,7 @@ function StopReportView() {
         </dd>
         <dt className="text-muted">Counts</dt>
         <dd>
-          {r.counts.events} events · {r.counts.rawLines} raw lines · {r.counts.rejected} rejected · {r.counts.otherAppEvents} other-app events
+          {plural(r.counts.events, "event")} · {plural(r.counts.rawLines, "raw line")} · {r.counts.rejected} rejected · {plural(r.counts.otherAppEvents, "other-app event")}
         </dd>
       </dl>
       {r.debugMode.warning && <p className="mt-1 text-warn">{r.debugMode.warning}</p>}
@@ -575,8 +578,8 @@ function CaptureDetails() {
           </dd>
           <dt className="text-muted">Counts</dt>
           <dd>
-            {c.counts.events} events · {c.counts.rawLines} raw lines · {c.counts.rejected} rejected by the SDK · {c.counts.otherAppEvents} other-app events ·{" "}
-            {c.counts.typedUpgrades} typed upgrades · {c.counts.diagnostics} diagnostics
+            {plural(c.counts.events, "event")} · {plural(c.counts.rawLines, "raw line")} · {c.counts.rejected} rejected by the SDK ·{" "}
+            {plural(c.counts.otherAppEvents, "other-app event")} · {plural(c.counts.typedUpgrades, "typed upgrade")} · {plural(c.counts.diagnostics, "diagnostic")}
           </dd>
           {c.ios && (
             <>

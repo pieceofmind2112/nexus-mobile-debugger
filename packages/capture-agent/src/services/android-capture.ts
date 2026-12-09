@@ -1,6 +1,8 @@
 /**
  * One capture on one Android device: verbose log tags on, logcat collector,
- * app relaunch, disconnect / unexpected-exit handling, and tag restore on stop.
+ * app relaunch, disconnect / unexpected-exit handling, a periodic tag check
+ * while running, and tag restore on stop (unless the tags were already VERBOSE
+ * at start: then another capture may need them, and Stop leaves them on).
  */
 import {
   ResumeDeduper,
@@ -71,6 +73,20 @@ export class AndroidCapture implements DeviceCapture {
   private floorEpochMs: number | null = null;
   /** Lines older than floorEpochMs dropped since the last resume (reported once per resume). */
   private replayDropped = 0;
+  /**
+   * Milestone 15: either tag was already VERBOSE at start, so another capture
+   * (a second agent, Android Studio, adb) may be using this phone. Stop leaves
+   * the tags VERBOSE and nothing restores them later.
+   */
+  private foundVerbose = false;
+  /** Milestone 15: the periodic tag check while running. */
+  private tagTimer: NodeJS.Timeout | null = null;
+  /** The check in progress (a new one is skipped while it runs; Stop waits for it). */
+  private tagCheck: Promise<void> | null = null;
+  /** When the tags were last seen (or set and verified) VERBOSE. */
+  private lastGoodTagCheck = new Date().toISOString();
+  /** The tag values of a change already reported, until a check sees the tags VERBOSE again. */
+  private reportedTagChange: string | null = null;
 
   constructor(deps: {
     adb: Adb;
@@ -145,8 +161,18 @@ export class AndroidCapture implements DeviceCapture {
       },
       this.notify,
     );
+    this.foundVerbose = Object.values(tagsBefore).some((v) => v === "VERBOSE");
     for (const [tag, v] of Object.entries(tagsBefore)) {
-      if (v !== "") this.ingest.agentDiagnostic("log_tag_was_set", "warning", `${tag} was "${v}" before capture; stop restores it to empty`);
+      if (v === "") continue;
+      this.ingest.agentDiagnostic(
+        "log_tag_was_set",
+        "warning",
+        v === "VERBOSE"
+          ? `${tag} was already VERBOSE: another capture (another Nexus Mobile agent, Android Studio or adb) may be using this phone. Stop leaves the tags on so it keeps working.`
+          : this.foundVerbose
+            ? `${tag} was "${v}" before capture; stop leaves it VERBOSE, since another Firebase log tag was already VERBOSE`
+            : `${tag} was "${v}" before capture; stop restores it to empty`,
+      );
     }
 
     try {
@@ -157,6 +183,7 @@ export class AndroidCapture implements DeviceCapture {
         throw new CaptureError("setprop_failed", 500, `could not set Firebase log tags to VERBOSE: ${JSON.stringify(after)}`);
       }
       this.ingest.agentDiagnostic("log_tags_set", "info", `${FA_TAGS.join(", ")} set to VERBOSE`);
+      this.lastGoodTagCheck = new Date().toISOString();
 
       // Collector first, so nothing the relaunched app logs is missed (-T covers any spawn delay).
       this.spawnCollector(startEpoch, false);
@@ -175,8 +202,9 @@ export class AndroidCapture implements DeviceCapture {
           "app was not relaunched: if it was already running, its 'App measurement enabled' line was missed and events may be attributed only via EES lines");
       }
       this.setState("running");
+      this.tagTimer = setInterval(() => void this.checkTags(), this.timing.tagCheckMs);
     } catch (e) {
-      // Never leave verbose logging on after a failed start.
+      // Never leave verbose logging on after a failed start (unless it was on before it).
       await this.shutdownInternal("failed", `start failed: ${e instanceof Error ? e.message : String(e)}`);
       throw e instanceof CaptureError ? e : new CaptureError("start_failed", 500, String(e instanceof Error ? e.message : e));
     }
@@ -280,6 +308,7 @@ export class AndroidCapture implements DeviceCapture {
       // Props survive a USB disconnect but not a reboot: set them again either way.
       for (const t of FA_TAGS) await this.adb.run(cmd.setVerbose(this.serial, t));
       if (this.stopping || this.gate.paused) return;
+      this.lastGoodTagCheck = new Date().toISOString();
       this.resumeCollector("device_reconnected");
     }, this.timing.reconnectPollMs);
   }
@@ -329,7 +358,7 @@ export class AndroidCapture implements DeviceCapture {
     this.ingest.cutForPause(at);
     this.ingest.agentDiagnostic("capture_paused", "info",
       `capture paused at ${at}: adb logcat is stopped and nothing the device logs is stored until the capture is resumed. ` +
-        `The Firebase log tags stay VERBOSE (they are restored on stop); debug mode is unchanged.`,
+        `The Firebase log tags stay VERBOSE (${this.foundVerbose ? "they were VERBOSE before this capture, so stop leaves them on" : "they are restored on stop"}); debug mode is unchanged.`,
       [], at);
     this.setState("paused");
     return this.status();
@@ -361,6 +390,8 @@ export class AndroidCapture implements DeviceCapture {
     if (epoch === null) throw new CaptureError("device_time_unavailable", 500, "could not read device time; the capture stays paused");
     if (this.stopping) return this.status();
     const at = new Date().toISOString();
+    this.lastGoodTagCheck = at;
+    this.reportedTagChange = null;
     this.floorEpochMs = epoch;
     this.replayDropped = 0;
     this.repo.endPause(this.sessionId, { at, reason: "resumed", resumeDeviceEpochMs: epoch });
@@ -375,6 +406,66 @@ export class AndroidCapture implements DeviceCapture {
       `capture resumed at ${at}: adb logcat restarted from device time ${epoch}; nothing logged while paused is in this session`, [], at);
     this.setState("running");
     return this.status();
+  }
+
+  // --- tag check (Milestone 15) ---------------------------------------------
+
+  /**
+   * Every `tagCheckMs` while running: another process (a second agent's Stop,
+   * Android Studio, a script) may have emptied the tags, after which logcat
+   * receives nothing. Set them back, say so once per change, and publish.
+   */
+  private checkTags(): Promise<void> {
+    if (this.tagCheck || !this.tagCheckAllowed()) return this.tagCheck ?? Promise.resolve();
+    const p = this.checkTagsInner()
+      .catch((e: unknown) => {
+        this.lastError = `log tag check failed: ${e instanceof Error ? e.message : String(e)}`;
+      })
+      .finally(() => {
+        if (this.tagCheck === p) this.tagCheck = null;
+      });
+    this.tagCheck = p;
+    return p;
+  }
+
+  /** Only while running: not paused, starting, restarting, disconnected or stopping, and no pause or resume in progress. */
+  private tagCheckAllowed() {
+    return this.state === "running" && !this.stopping && !this.gate.paused && this.transition === null;
+  }
+
+  private async checkTagsInner() {
+    const seen = await this.readTagsIfConnected();
+    // A failed getprop (device going away) is not a change: the disconnect path handles it.
+    if (seen === null || !this.tagCheckAllowed()) return;
+    const now = new Date().toISOString();
+    const changed = FA_TAGS.filter((t) => seen[t] !== "VERBOSE");
+    if (changed.length === 0) {
+      this.lastGoodTagCheck = now;
+      this.reportedTagChange = null;
+      return;
+    }
+    const key = JSON.stringify(seen);
+    const alreadyReported = this.reportedTagChange === key;
+    this.reportedTagChange = key;
+
+    for (const t of FA_TAGS) await this.adb.run(cmd.setVerbose(this.serial, t));
+    const after = await this.readTagsIfConnected();
+    const setBack = after !== null && FA_TAGS.every((t) => after[t] === "VERBOSE");
+    const what = changed.map((t) => `${t} was changed to "${seen[t]}"`).join(" and ");
+    const since = this.lastGoodTagCheck;
+    if (setBack) {
+      this.ingest.agentDiagnostic("log_tags_changed", "warning",
+        `${what} by another process at about ${now}; set back to VERBOSE. Events logged between ${since} and ${now} may be missing.`);
+      this.lastGoodTagCheck = now;
+      this.reportedTagChange = null;
+    } else if (!alreadyReported) {
+      this.ingest.agentDiagnostic("log_tags_set_back_failed", "error",
+        `${what} by another process at about ${now}, and setting them back to VERBOSE failed (${JSON.stringify(after)}). ` +
+          `Events logged since ${since} are missing until the tags are VERBOSE again; the capture keeps checking every ${Math.round(this.timing.tagCheckMs / 1000)} s.`);
+    } else {
+      return;
+    }
+    this.onChange(this);
   }
 
   // --- stop ------------------------------------------------------------------
@@ -393,6 +484,10 @@ export class AndroidCapture implements DeviceCapture {
     this.setState("stopping");
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    if (this.tagTimer) clearInterval(this.tagTimer);
+    this.tagTimer = null;
+    // A check in flight could otherwise set the tags back after this Stop empties them.
+    await this.tagCheck;
     await this.killCollector();
     if (wasPaused || this.gate.paused) {
       this.repo.addPauseDroppedLines(this.sessionId, this.gate.takeDropped());
@@ -401,39 +496,53 @@ export class AndroidCapture implements DeviceCapture {
     this.ingest?.flush();
 
     const connected = (await this.deviceState()) === "device";
+    const keptVerbose = this.foundVerbose;
     let after: Record<string, string> | null = null;
     let restored = false;
     if (connected) {
-      for (const t of FA_TAGS) await this.adb.run(cmd.clearTag(this.serial, t));
+      // Found VERBOSE: another capture may still need them, so leave them as found.
+      if (!keptVerbose) for (const t of FA_TAGS) await this.adb.run(cmd.clearTag(this.serial, t));
       after = await this.readTags();
-      restored = Object.values(after).every((v) => v === "");
+      restored = !keptVerbose && Object.values(after).every((v) => v === "");
     }
     const debug = connected ? (await this.adb.run(cmd.getprop(this.serial, DEBUG_PROP))).stdout.trim() : null;
     const debugEnabled = debug !== null && debug !== "" && debug !== ".none.";
-    const cleanupPending = !restored;
+    const cleanupPending = !restored && !keptVerbose;
 
     if (this.ingest) {
-      this.ingest.agentDiagnostic(
-        restored ? "log_tags_restored" : "log_tags_not_restored",
-        restored ? "info" : "error",
-        restored
-          ? `${FA_TAGS.join(", ")} restored to empty (verified with getprop)`
-          : connected
-            ? `log tags could not be verified as restored: ${JSON.stringify(after)}`
-            : `device not connected: log tags are still VERBOSE; they will be restored when the device reconnects to this agent, or run: ${RESTORE_CMDS(this.serial).join(" && ")}`,
-      );
+      if (keptVerbose) {
+        this.ingest.agentDiagnostic("log_tags_left_verbose", "info",
+          `${FA_TAGS.join(", ")} were already VERBOSE when this capture started, so Stop leaves them on (another capture may still be using this phone). ` +
+            `To empty them by hand: ${RESTORE_CMDS(this.serial).join(" && ")}`);
+      } else {
+        this.ingest.agentDiagnostic(
+          restored ? "log_tags_restored" : "log_tags_not_restored",
+          restored ? "info" : "error",
+          restored
+            ? `${FA_TAGS.join(", ")} restored to empty (verified with getprop)`
+            : connected
+              ? `log tags could not be verified as restored: ${JSON.stringify(after)}`
+              : `device not connected: log tags are still VERBOSE; they will be restored when the device reconnects to this agent, or run: ${RESTORE_CMDS(this.serial).join(" && ")}`,
+        );
+      }
       if (debugEnabled) {
         this.ingest.agentDiagnostic("debug_mode_still_enabled", "warning",
           `Firebase debug mode is still enabled for "${debug}" (${DEBUG_PROP}); it persists until disabled: adb -s ${this.serial} shell setprop ${DEBUG_PROP} .none.`);
       }
-      this.repo.endSession(this.sessionId, { status: final, endedAt: new Date().toISOString(), reason, logTagsAfter: after, restored: connected ? restored : null, cleanupPending });
+      this.repo.endSession(this.sessionId, {
+        status: final, endedAt: new Date().toISOString(), reason, logTagsAfter: after, restored: connected && !keptVerbose ? restored : null, cleanupPending,
+      });
     }
     this.setState(final);
     return {
       sessionId: this.sessionId,
       status: final,
       reason,
-      logTags: { restored, after, cleanupPending, ...(cleanupPending ? { manualCommands: RESTORE_CMDS(this.serial) } : {}) },
+      logTags: {
+        restored, after, cleanupPending,
+        ...(cleanupPending || keptVerbose ? { manualCommands: RESTORE_CMDS(this.serial) } : {}),
+        ...(keptVerbose ? { keptVerbose: true } : {}),
+      },
       debugMode: {
         value: debug,
         enabled: debugEnabled,
@@ -463,6 +572,17 @@ export class AndroidCapture implements DeviceCapture {
   private async readTags(): Promise<Record<string, string>> {
     const out: Record<string, string> = {};
     for (const t of FA_TAGS) out[t] = (await this.adb.run(cmd.getprop(this.serial, t))).stdout.trim();
+    return out;
+  }
+
+  /** readTags, or null when any getprop fails (an unplugged phone reads as empty otherwise). */
+  private async readTagsIfConnected(): Promise<Record<string, string> | null> {
+    const out: Record<string, string> = {};
+    for (const t of FA_TAGS) {
+      const res = await this.adb.run(cmd.getprop(this.serial, t));
+      if (res.code !== 0) return null;
+      out[t] = res.stdout.trim();
+    }
     return out;
   }
 

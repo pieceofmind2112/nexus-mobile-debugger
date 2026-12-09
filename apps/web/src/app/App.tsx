@@ -2,7 +2,7 @@
  * App shell (Milestone 7): masthead (wordmark, nav, theme toggle, agent
  * connection pill), app-wide banners and toasts, and the page.
  */
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon, type IconName } from "../components/icons.tsx";
 import { Badge, Banner, Button, StatusPill, type Tone } from "../components/ui.tsx";
 import { EventPage } from "../features/inspector/EventPage.tsx";
@@ -15,7 +15,7 @@ import { SessionHistory } from "../features/sessions/SessionHistory.tsx";
 import { SessionTimeline } from "../features/sessions/SessionTimeline.tsx";
 import { SettingsPage } from "../features/settings/SettingsPage.tsx";
 import { otherTheme } from "../lib/theme.ts";
-import { useActions, useApp, useRuntime, useTheme } from "./context.tsx";
+import { useApp, useRuntime, useTheme } from "./context.tsx";
 import { restartBannerText } from "./restart.ts";
 import { deviceDrawerOpen, href, navSection, parseRoute, type Route } from "./route.ts";
 import { dismissRestartNotice, type Connection } from "./state.ts";
@@ -66,23 +66,10 @@ function Page({ route, recentPackages }: { route: Route; recentPackages: () => s
   }
 }
 
-/** Milestone 12: re-read the saved ids and run count when the page (re)connects and when sessions are deleted. */
-function SavedSync() {
-  const actions = useActions();
-  const live = useApp((s) => s.connection.kind === "live");
-  const sessionsChangedAt = useApp((s) => s.sessionsChangedAt);
-  const agentStartedAt = useApp((s) => s.agent?.startedAt ?? null);
-  useEffect(() => {
-    if (live) void actions.loadSaved();
-  }, [actions, live, sessionsChangedAt, agentStartedAt]);
-  return null;
-}
-
 export function App({ recentPackages }: { recentPackages: () => string[] }) {
   const route = useRoute();
   return (
     <div className="flex h-full min-w-[900px] flex-col">
-      <SavedSync />
       <Masthead section={navSection(route)} />
       <main className="nx-scroll min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1760px] px-[clamp(20px,3.1vw,60px)] pt-6 pb-8">

@@ -12,6 +12,7 @@ import { durationText } from "./timeline.ts";
 import { Icon } from "../../components/icons.tsx";
 import { savedFromError, savedInSummary, savedText } from "../saved/model.ts";
 import { RunBadge, SaveRunButton } from "../saved/SavedViews.tsx";
+import { plural } from "../../lib/plural.ts";
 
 const PAGE = 50;
 
@@ -324,7 +325,8 @@ function ConfirmDelete({ session: s, saved, onCancel, onConfirm }: { session: Se
           <span className="font-mono">{s.app_identifier}</span> on {s.device_model ?? s.device_id}, started {formatLocal(s.started_at)}.
         </p>
         <p className="mt-2 text-[12.5px] text-sub">
-          This removes its {s.event_count} events, {s.rejected_count} rejected events, {s.diagnostic_count} diagnostics and {s.raw_count} raw log lines from local storage. It cannot be
+          This removes its {plural(s.event_count, "event")}, {plural(s.rejected_count, "rejected event")}, {plural(s.diagnostic_count, "diagnostic")} and{" "}
+          {plural(s.raw_count, "raw log line")} from local storage. It cannot be
           undone. Export it first to keep a copy.
         </p>
         <SavedWarning saved={saved} />
@@ -356,10 +358,10 @@ function ConfirmBulkDelete({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a122b88] p-6 backdrop-blur-[3px]" onClick={onCancel}>
       <div role="alertdialog" aria-modal="true" aria-label="Delete selected sessions" onClick={(e) => e.stopPropagation()} className="w-[480px] max-w-full rounded-[14px] border border-line bg-surface p-5 shadow-pop">
         <h2 className="mb-2 font-semibold text-ink">
-          Delete {t.sessions} session{t.sessions === 1 ? "" : "s"}?
+          Delete {plural(t.sessions, "session")}?
         </h2>
         <p className="text-[12.5px] text-sub">
-          This removes {t.events} events, {t.rejected} rejected events, {t.diagnostics} diagnostics and {t.rawLines} raw log lines from local storage, all at once: if any of them
+          This removes {plural(t.events, "event")}, {plural(t.rejected, "rejected event")}, {plural(t.diagnostics, "diagnostic")} and {plural(t.rawLines, "raw log line")} from local storage, all at once: if any of them
           started capturing meanwhile, nothing is deleted. It cannot be undone. Export first to keep a copy.
         </p>
         <SavedWarning saved={saved} />
@@ -434,7 +436,8 @@ function ImportBanner({ state, onDismiss, onCopy }: { state: ImportState; onDism
           </>
         }
       >
-        Imported {state.name}: {r.imported.events} events, {r.imported.rawRecords} raw lines, {r.imported.rejectedEvents} rejected, {r.imported.diagnostics} diagnostics
+        Imported {state.name}: {plural(r.imported.events, "event")}, {plural(r.imported.rawRecords, "raw line")}, {r.imported.rejectedEvents} rejected,{" "}
+        {plural(r.imported.diagnostics, "diagnostic")}
         {r.copy ? " (as a copy with new ids)" : ""}
         {r.rawIdsRemapped ? "; raw line ids were renumbered" : ""}
         {r.redacted ? "; the file was redacted" : ""}

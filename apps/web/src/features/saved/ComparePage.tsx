@@ -7,7 +7,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { DIFF_KIND_LABELS, DIFF_KINDS, type DiffKind, type MatchMode, type RunComparison, type RunComparisonResponse } from "@nexus-mobile/event-engine/protocol";
 import { PageIntro } from "../../app/App.tsx";
-import { useApi } from "../../app/context.tsx";
+import { useApi, useApp } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { Icon } from "../../components/icons.tsx";
 import { Badge, Banner, Button, Card, Segmented } from "../../components/ui.tsx";
@@ -27,6 +27,7 @@ import {
   versionBanner,
   VOLATILE_TEXT,
 } from "./model.ts";
+import { plural } from "../../lib/plural.ts";
 
 type View = "differences" | "aligned";
 
@@ -35,6 +36,8 @@ const segment = (on: boolean) =>
 
 export function ComparePage({ runId, baselineId }: { runId: string; baselineId: string }) {
   const api = useApi();
+  // Milestone 15: a run renamed, made the baseline or removed in any tab re-reads the comparison.
+  const savedChangedAt = useApp((s) => s.savedChangedAt);
   const [volatile, setVolatile] = useState<"ignore" | "include">("ignore");
   const [match, setMatch] = useState<MatchMode>("sequence");
   const [view, setView] = useState<View>("differences");
@@ -58,7 +61,7 @@ export function ComparePage({ runId, baselineId }: { runId: string; baselineId: 
     return () => {
       live = false;
     };
-  }, [api, runId, baselineId, volatile, match, key]);
+  }, [api, runId, baselineId, volatile, match, key, savedChangedAt]);
 
   const r = data?.value ?? null;
   const c = r?.comparison ?? null;
@@ -146,7 +149,7 @@ export function ComparePage({ runId, baselineId }: { runId: string; baselineId: 
               )}
             </div>
             <p className="text-ink">
-              {countsText(c)} · {c.matchedEvents} matched events · baseline {c.baselineEvents} events, this run {c.runEvents} events
+              {countsText(c)} · {plural(c.matchedEvents, "matched event")} · baseline {plural(c.baselineEvents, "event")}, this run {plural(c.runEvents, "event")}
               {c.volatile === "ignore" && c.volatileSkipped > 0 ? ` · ${c.volatileSkipped} volatile value change${c.volatileSkipped === 1 ? "" : "s"} not shown` : ""}
               {c.versionLinked > 0 ? ` · ${c.versionLinked} follow${c.versionLinked === 1 ? "s" : ""} the version` : ""}
             </p>

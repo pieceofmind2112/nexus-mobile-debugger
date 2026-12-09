@@ -23,6 +23,7 @@ import { loadLayoutFlag, saveLayoutFlag } from "../../lib/layout-prefs.ts";
 import { diagnosticsCount, summaryParts } from "./summary.ts";
 import { buildTimeline, defaultTimelineFilter, durationText, eventsOf, filterTimeline, loadAllEvents, matchingParams, withPauses, type TimelineFilter, type TimelineItem } from "./timeline.ts";
 import { RunBadge, SavedMark, SaveRunButton } from "../saved/SavedViews.tsx";
+import { plural } from "../../lib/plural.ts";
 
 interface Data {
   session: SessionDetail;
@@ -85,7 +86,7 @@ export function SessionTimeline({ sessionId, eventId }: { sessionId: string; eve
   if (load.state === "loading") {
     return (
       <>
-        <PageIntro page="Sessions" title="Session timeline" description={`Loading session…${load.total !== null ? ` ${load.loaded} of ${load.total} events` : ""}`} />
+        <PageIntro page="Sessions" title="Session timeline" description={`Loading session…${load.total !== null ? ` ${load.loaded} of ${plural(load.total, "event")}` : ""}`} />
       </>
     );
   }
@@ -268,14 +269,14 @@ function TimelineMain(props: {
       </div>
       <div className="flex flex-wrap gap-x-3 border-b border-line bg-soft px-4 py-1.5 text-[11.5px] text-muted">
         <span>
-          {visibleEvents.length} of {data.events.length} events{filter.query.trim() || filter.qa !== "any" ? " match" : ""} · oldest first
+          {visibleEvents.length} of {plural(data.events.length, "event")}{filter.query.trim() || filter.qa !== "any" ? " match" : ""} · oldest first
         </span>
         <span>
           QA:{" "}
           {rules.state === "ok" ? (
             <>
               {rules.data.stored ? `rules rev ${rules.data.revision}` : "default rules"} · <span className={qaTotals.fail ? "font-medium text-error" : ""}>{qaTotals.fail} failed</span> ·{" "}
-              <span className={qaTotals.warning ? "font-medium text-warn" : ""}>{qaTotals.warning} possible duplicate (heuristic)</span> · {qaTotals.not_checkable} not checkable · {qaTotals.events} events with
+              <span className={qaTotals.warning ? "font-medium text-warn" : ""}>{plural(qaTotals.warning, "possible duplicate")} (heuristic)</span> · {qaTotals.not_checkable} not checkable · {plural(qaTotals.events, "event")} with
               findings
             </>
           ) : rules.state === "error" ? (
@@ -448,7 +449,7 @@ function SessionDetails({ session: s, badges, gridId }: { session: SessionDetail
     ["Capture end", <span key="end">{formatLocal(s.ended_at)}{duration ? ` (${duration})` : ""}</span>, s.ended_at ?? undefined],
     ["Captured time", d ? `${formatDuration(d.activeMs)}${d.pausedMs > 0 ? ` (${formatDuration(d.pausedMs)} paused)` : ""}` : "—", "Duration excluding pauses"],
     ["Pauses", pauses.length === 0 ? "none" : `${pauses.length}`],
-    ["Counts", `${s.event_count} events · ${s.rejected_count} rejected · ${s.diagnostic_count} diagnostics · ${s.raw_count} raw lines`],
+    ["Counts", `${plural(s.event_count, "event")} · ${s.rejected_count} rejected · ${plural(s.diagnostic_count, "diagnostic")} · ${plural(s.raw_count, "raw line")}`],
     ["Parser", <span key="parser" className="font-mono">{s.parser_version}</span>],
     ["End reason", <span key="reason" className="font-mono break-all">{s.end_reason ?? "—"}</span>],
   ];

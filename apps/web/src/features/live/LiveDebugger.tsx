@@ -188,7 +188,7 @@ function LiveBanners() {
   }
   if (lastStop && stopSeen !== lastStop.sessionId) {
     const t = lastStop.logTags;
-    const tone = t.notApplicable || t.restored ? "ok" : t.cleanupPending ? "warn" : "error";
+    const tone = t.notApplicable || t.restored || t.keptVerbose ? "ok" : t.cleanupPending ? "warn" : "error";
     items.push(
       <Banner
         key="stop"
@@ -206,7 +206,9 @@ function LiveBanners() {
         Capture stopped ({lastStop.status}, {lastStop.reason}).{" "}
         {t.notApplicable
           ? "Nothing to restore: an iOS capture changes no setting on the iPhone."
-          : t.restored
+          : t.keptVerbose
+            ? "Log tags left on: they were on before this capture (Details has the commands to empty them)."
+            : t.restored
             ? "Log tags restored."
             : t.cleanupPending
               ? "Log tag restore pending: it runs when the device reconnects."

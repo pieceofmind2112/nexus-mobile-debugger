@@ -42,6 +42,7 @@ import {
   type RawCheck,
 } from "./model.ts";
 import { BookmarkButton } from "../saved/SavedViews.tsx";
+import { plural } from "../../lib/plural.ts";
 
 /** Normalized side of the Payload tab. */
 type View = "json" | "table" | "tree";
@@ -155,7 +156,7 @@ function useAgentQa(e: NormalizedEvent, skip: boolean): EventQaState {
             state: "ok",
             results: f.results,
             rules: { appIdentifier: f.appIdentifier, stored: f.ruleSetStored, revision: f.ruleSetRevision },
-            note: `Computed by the agent over all ${f.eventCount} stored events of this session.`,
+            note: `Computed by the agent over all ${plural(f.eventCount, "stored event")} of this session.`,
           },
         }),
       (err: unknown) => live && setQa({ key, value: { state: "error", message: err instanceof Error ? err.message : String(err) } }),
@@ -835,7 +836,7 @@ function CodeView(props: {
                     <button
                       type="button"
                       aria-expanded={!isFolded}
-                      aria-label={`${isFolded ? "Unfold" : "Fold"} ${range.paramIndex !== null ? `parameter ${range.label}` : range.label} (${range.end - range.start + 1} lines)`}
+                      aria-label={`${isFolded ? "Unfold" : "Fold"} ${range.paramIndex !== null ? `parameter ${range.label}` : range.label} (${plural(range.end - range.start + 1, "line")})`}
                       title={isFolded ? "Unfold" : "Fold"}
                       onClick={(ev) => {
                         ev.stopPropagation();
@@ -864,7 +865,7 @@ function CodeView(props: {
                       {tokens(closing)}
                       <span className="pl-2 font-sans text-[11px] italic">
                         {range!.paramIndex !== null ? `${range!.label} · ` : ""}
-                        {hidden.length} lines folded
+                        {plural(hidden.length, "line")} folded
                       </span>
                     </button>
                   )}

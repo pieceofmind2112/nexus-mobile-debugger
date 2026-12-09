@@ -10,6 +10,7 @@ import { Icon, type IconName } from "../../components/icons.tsx";
 import { Badge, Button } from "../../components/ui.tsx";
 import { checkLabel, countResults, expectedText, sortForDisplay, starterRuleFor, targetText } from "./model.ts";
 import { draftRuleStore } from "./useRules.ts";
+import { plural } from "../../lib/plural.ts";
 
 const STATUS_TONE: Record<QaStatus, "error" | "warn" | "slate" | "ok"> = { fail: "error", warning: "warn", not_checkable: "slate", pass: "ok" };
 const STATUS_TITLE: Record<QaStatus, string> = {
@@ -141,7 +142,7 @@ function QaList({
     <>
       <p className="mb-2 flex flex-wrap gap-x-2 gap-y-0.5 text-[11.5px] text-muted">
         <span className={c.fail ? "font-medium text-error" : ""}>{c.fail} failed</span>·
-        <span className={c.warning ? "font-medium text-warn" : ""}>{c.warning} possible duplicate (heuristic)</span>·<span>{c.not_checkable} not checkable</span>·
+        <span className={c.warning ? "font-medium text-warn" : ""}>{plural(c.warning, "possible duplicate")} (heuristic)</span>·<span>{c.not_checkable} not checkable</span>·
         <span>{c.pass} passed</span>
         {c.pass > 0 && (
           <button type="button" className="text-accent-ink hover:underline" onClick={() => setShowPasses((x) => !x)}>

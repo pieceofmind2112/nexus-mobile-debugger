@@ -27,6 +27,12 @@ export interface CaptureTiming {
   restartWindowMs: number;
   /** SIGTERM -> SIGKILL grace period on stop. */
   killGraceMs: number;
+  /**
+   * Milestone 15, Android: how often a running capture re-reads the Firebase log
+   * tags, to notice another process (a second agent's Stop, Android Studio, a
+   * script) emptying them under it.
+   */
+  tagCheckMs: number;
 }
 
 export const DEFAULT_TIMING: CaptureTiming = {
@@ -35,6 +41,7 @@ export const DEFAULT_TIMING: CaptureTiming = {
   maxRestarts: 5,
   restartWindowMs: 60_000,
   killGraceMs: 3_000,
+  tagCheckMs: 10_000,
 };
 
 /** One running capture on one device. The manager holds at most one per device id. */
