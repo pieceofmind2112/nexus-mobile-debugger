@@ -56,6 +56,7 @@ import {
   updateStep,
   type CaptureOption,
 } from "./model.ts";
+import { ReportLink } from "../report/ReportLink.tsx";
 import { AttemptCard, ATTEMPT_TONE } from "./SequenceResult.tsx";
 import { useSequences, useSessionEvents } from "./useSequences.ts";
 
@@ -764,6 +765,7 @@ function TestArea({
                   Open in Session Timeline
                 </a>
               )}
+              {sessionId && <ReportLink sessionId={sessionId} capturing={option?.capturing ?? false} sequence={stored?.id ?? null} />}
               <span className="ml-auto">
                 {test.state === "ok" && (test.by === "agent" ? "Tested by the agent on the saved sequence." : "Tested here on your unsaved draft.")}
               </span>

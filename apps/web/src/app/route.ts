@@ -18,7 +18,9 @@ export type Route =
   /** Milestone 17: the list, a new sequence for an app, one sequence (optionally tested on a session). */
   | { page: "sequences" }
   | { page: "sequence-new"; app: string }
-  | { page: "sequence"; sequenceId: string; sessionId: string | null };
+  | { page: "sequence"; sequenceId: string; sessionId: string | null }
+  /** Milestone 18: the QA report of a session, optionally with a sequence or a comparison preselected. */
+  | { page: "report"; sessionId: string; sequenceId: string | null; against: string | null };
 
 const ID = "([A-Za-z0-9_-]{1,100})";
 /** An app package name (checked again by the agent). */
@@ -44,6 +46,12 @@ export function parseRoute(hash: string): Route {
   if (cmp) return { page: "compare", runId: cmp[1], baselineId: cmp[2] };
   const r = new RegExp(`^/rules/${APP}$`).exec(h);
   if (r) return { page: "rules", app: r[1] };
+  const rep = new RegExp(`^/sessions/${ID}/report(?:\\?([^#]*))?$`).exec(h);
+  if (rep) {
+    const q = new URLSearchParams(rep[2] ?? "");
+    const id = (v: string | null) => (v !== null && new RegExp(`^${ID}$`).test(v) ? v : null);
+    return { page: "report", sessionId: rep[1], sequenceId: id(q.get("sequence")), against: id(q.get("against")) };
+  }
   let m = new RegExp(`^/sessions/${ID}(?:/events/${ID})?$`).exec(h);
   if (m) return { page: "session", sessionId: m[1], eventId: m[2] ?? null };
   m = new RegExp(`^/events/${ID}$`).exec(h);
@@ -64,6 +72,13 @@ export const href = {
   compare: (runId: string, baselineId: string) => `#/runs/${encodeURIComponent(runId)}/compare/${encodeURIComponent(baselineId)}`,
   sequences: () => "#/sequences",
   newSequence: (app: string) => `#/sequences/new/${encodeURIComponent(app)}`,
+  report: (sessionId: string, opts: { sequence?: string | null; against?: string | null } = {}) => {
+    const q = new URLSearchParams();
+    if (opts.sequence) q.set("sequence", opts.sequence);
+    if (opts.against) q.set("against", opts.against);
+    const qs = q.toString();
+    return `#/sessions/${encodeURIComponent(sessionId)}/report${qs ? `?${qs}` : ""}`;
+  },
   sequence: (id: string, sessionId?: string | null) => `#/sequences/${encodeURIComponent(id)}${sessionId ? `/test/${encodeURIComponent(sessionId)}` : ""}`,
 };
 
@@ -72,7 +87,7 @@ export const deviceDrawerOpen = (r: Route) => r.page === "devices";
 
 /** Nav highlighting: a session's timeline and an event page belong to Sessions; the device drawer to Live. */
 export function navSection(r: Route): "live" | "sessions" | "saved" | "runs" | "sequences" | "rules" | "settings" {
-  if (r.page === "session" || r.page === "event" || r.page === "sessions") return "sessions";
+  if (r.page === "session" || r.page === "event" || r.page === "sessions" || r.page === "report") return "sessions";
   if (r.page === "compare") return "runs";
   if (r.page === "sequence" || r.page === "sequence-new") return "sequences";
   return r.page === "devices" ? "live" : r.page;

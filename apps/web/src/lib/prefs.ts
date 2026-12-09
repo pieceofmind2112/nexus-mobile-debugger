@@ -77,6 +77,25 @@ export function saveSequenceChoice(app: string, sequenceId: string | null) {
   }
 }
 
+/** Milestone 18: the QA report's reviewer name (the verdict and notes are never stored). */
+export const MAX_REPORT_REVIEWER = 120;
+
+export function parseReportReviewer(v: unknown): string {
+  return typeof v === "string" ? v.slice(0, MAX_REPORT_REVIEWER) : "";
+}
+
+export function loadReportReviewer(): string {
+  return parseReportReviewer(readStored().reportReviewer);
+}
+
+export function saveReportReviewer(name: string) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...readStored(), reportReviewer: parseReportReviewer(name) }));
+  } catch {
+    // Storage unavailable: preferences are a convenience only.
+  }
+}
+
 export function loadInspectorPrefs(): InspectorPrefs {
   return parseInspectorPrefs(readStored().inspector);
 }
@@ -123,10 +142,11 @@ export function loadPrefs(): Prefs {
 export function savePrefs(p: Prefs) {
   try {
     // The Inspector's preferences and (Milestone 17) the Live sequence choices are saved on their own: keep them.
-    const { inspector, sequenceByApp } = readStored();
+    const { inspector, sequenceByApp, reportReviewer } = readStored();
     const next: Record<string, unknown> = p.packageByDevice ? { ...p, packageByDevice: devicePackages(p.packageByDevice) } : { ...p };
     if (inspector !== undefined) next.inspector = inspector;
     if (sequenceByApp !== undefined) next.sequenceByApp = sequenceByApp;
+    if (reportReviewer !== undefined) next.reportReviewer = reportReviewer;
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // Storage unavailable: preferences are a convenience only.

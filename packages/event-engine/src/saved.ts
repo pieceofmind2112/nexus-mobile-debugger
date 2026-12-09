@@ -11,7 +11,7 @@
  * `includeSaved`.
  */
 import { z } from "zod";
-import { QaSummarySchema } from "./export-format.ts";
+import { QaSummarySchema, SessionQaSchema } from "./export-format.ts";
 import { NormalizedEventSchema } from "./schemas.ts";
 import { MatchModeSchema, RunComparisonSchema } from "./compare.ts";
 
@@ -86,6 +86,13 @@ export const CompareQuerySchema = z
 /** `GET /api/saved-runs/:id/compare?against=<runId>&volatile=&match=`. */
 export const RunComparisonResponseSchema = z.object({ run: SavedRunSchema, baseline: SavedRunSchema, comparison: RunComparisonSchema });
 export type RunComparisonResponse = z.infer<typeof RunComparisonResponseSchema>;
+
+/**
+ * `GET /api/saved-runs/:id/findings` (Milestone 18): the run's QA as frozen when
+ * it was saved (every result that is not a pass, the summary and the rules).
+ */
+export const RunFindingsResponseSchema = z.object({ run: SavedRunSchema, qa: SessionQaSchema });
+export type RunFindingsResponse = z.infer<typeof RunFindingsResponseSchema>;
 
 /** 409 `session_saved` details: what is saved in each session a delete would remove. */
 export const SavedInSessionSchema = z.object({ sessionId: z.string(), runName: z.string().nullable(), savedEvents: z.number().int() });

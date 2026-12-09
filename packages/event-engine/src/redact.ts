@@ -166,6 +166,16 @@ function redactParameter(p: Parameter, r: Redactor): Parameter {
   return out;
 }
 
+/**
+ * One parameter value on its own (Milestone 18: a comparison's before and
+ * after in the QA report), treated as `redactEvent` treats that parameter.
+ */
+export function redactParameterValue(name: string, rawValue: string, r: Redactor): string {
+  if (name === "ga_session_id" || name === "_sid") return r.gaSessionId(rawValue);
+  if (name === "user_id") return r.userId(rawValue);
+  return r.text(rawValue);
+}
+
 export function redactEvent(e: NormalizedEvent, r: Redactor): NormalizedEvent {
   return {
     ...e,

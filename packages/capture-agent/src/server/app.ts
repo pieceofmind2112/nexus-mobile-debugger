@@ -536,6 +536,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     return reply.code(204).send();
   });
 
+  app.get("/api/saved-runs/:id/findings", async (req) => saved.findings(SessionIdParam.parse((req.params as { id: string }).id)));
+
   app.get("/api/saved-runs/:id/compare", async (req) => {
     const q = CompareQuerySchema.parse(req.query);
     return saved.compare(SessionIdParam.parse((req.params as { id: string }).id), q.against, { volatile: q.volatile, match: q.match });

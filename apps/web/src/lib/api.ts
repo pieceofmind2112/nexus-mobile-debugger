@@ -35,6 +35,7 @@ import {
   type IosCaptureMode,
   type MatchMode,
   RunComparisonResponseSchema,
+  RunFindingsResponseSchema,
   SavedEventIdsSchema,
   SavedEventListSchema,
   SavedRunListSchema,
@@ -142,6 +143,8 @@ export function createApi(token: string | (() => string), fetchImpl: typeof fetc
     createRun: (sessionId: string, name: string) => call(SavedRunResponseSchema, "POST", "/api/saved-runs", { sessionId, name }),
     updateRun: (runId: string, body: { name?: string; baseline?: boolean }) => call(SavedRunResponseSchema, "PATCH", `/api/saved-runs/${encodeURIComponent(runId)}`, body),
     deleteRun: (runId: string) => call<void>(null, "DELETE", `/api/saved-runs/${encodeURIComponent(runId)}`),
+    /** Milestone 18: the run's QA as frozen when it was saved. */
+    runFindings: (runId: string) => call(RunFindingsResponseSchema, "GET", `/api/saved-runs/${encodeURIComponent(runId)}/findings`),
     compareRuns: (runId: string, baselineId: string, volatile: "ignore" | "include", match: MatchMode = "sequence") =>
       call(
         RunComparisonResponseSchema,
