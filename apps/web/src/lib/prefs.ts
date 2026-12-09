@@ -21,11 +21,13 @@ export interface InspectorPrefs {
   view: "json" | "table" | "tree";
   /** JSON view: soft-wrap long lines. */
   wrap: boolean;
+  /** JSON view: parameters as one `"name": value` line each (compact) or as stored (full). */
+  params: "compact" | "full";
   /** Raw log lines: show the log prefix in full (false: collapsed to an ellipsis). */
   showPrefix: boolean;
 }
 
-export const DEFAULT_INSPECTOR_PREFS: InspectorPrefs = { payloadLayout: "auto", view: "json", wrap: true, showPrefix: true };
+export const DEFAULT_INSPECTOR_PREFS: InspectorPrefs = { payloadLayout: "auto", view: "json", wrap: true, params: "compact", showPrefix: true };
 
 /** Reads stored Inspector preferences; anything missing or invalid falls back to the default, field by field. */
 export function parseInspectorPrefs(v: unknown): InspectorPrefs {
@@ -36,6 +38,7 @@ export function parseInspectorPrefs(v: unknown): InspectorPrefs {
     payloadLayout: p.payloadLayout === "side" || p.payloadLayout === "stacked" || p.payloadLayout === "auto" ? p.payloadLayout : d.payloadLayout,
     view: p.view === "json" || p.view === "table" || p.view === "tree" ? p.view : d.view,
     wrap: typeof p.wrap === "boolean" ? p.wrap : d.wrap,
+    params: p.params === "compact" || p.params === "full" ? p.params : d.params,
     showPrefix: typeof p.showPrefix === "boolean" ? p.showPrefix : d.showPrefix,
   };
 }
