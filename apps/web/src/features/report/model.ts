@@ -33,7 +33,7 @@ import {
 import { DIFF_TONE, keyText, versionBanner, versionText } from "../saved/model.ts";
 import { isCapturing, noAttemptText, summaryText } from "../sequences/model.ts";
 import { osText } from "../sessions/summary.ts";
-import { captureDuration, formatDuration } from "../live/model.ts";
+import { captureDuration } from "../live/model.ts";
 import { fileSafe } from "../export/download.ts";
 import { plural } from "../../lib/plural.ts";
 
@@ -139,7 +139,7 @@ export interface ComparisonBlock {
   volatile: string;
   banner: string | null;
   counts: Array<{ label: string; count: number; tone: Tone }>;
-  rows: Array<{ kind: string; tone: Tone; event: string; parameter: string | null; before: string | null; after: string | null; version: boolean }>;
+  rows: Array<{ kind: string; tone: Tone; event: string; parameter: string | null; before: string | null; after: string | null; version: boolean; finding: boolean }>;
   more: number;
   total: number;
 }
@@ -272,7 +272,7 @@ export function sequenceBlock(stored: StoredSequence, result: SequenceTestResult
         if (status === "missing") findings.push(`${stepTitle(steps, s.step)} missing`);
         if (status === "out_of_order") findings.push(`${stepTitle(steps, s.step)} out of order: logged after a later step`);
         const e = s.eventId ? eventsById.get(s.eventId) : undefined;
-        return { label: stepTitle(steps, s.step), status, statusLabel: STEP_STATUS_LABELS[status], time: e ? e.timestamps.deviceText : null };
+        return { label: stepTitle(steps, s.step), status, statusLabel: STEP_STATUS_LABELS[status], time: e ? deviceTimeText(e.timestamps) : null };
       });
       const unexpected = a.events.filter((e) => e.mark === "unexpected").map((e) => e.eventName);
       if (seq.strict && unexpected.length > 0) findings.push(namesLine(unexpected.length, "unexpected event", unexpected));
@@ -287,6 +287,30 @@ export function sequenceBlock(stored: StoredSequence, result: SequenceTestResult
 }
 
 const PARAMETER_KINDS = new Set<RunDifference["kind"]>(["missing_parameter", "added_parameter", "changed_value"]);
+const FINDING_KINDS = new Set<RunDifference["kind"]>(["finding_added", "finding_resolved"]);
+
+/** A duration in words for print, where "8:25" could be read as a time of day: "8 min 25 s". */
+export function durationWords(msTotal: number): string {
+  const s = Math.max(0, Math.floor(msTotal / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h} h ${String(m).padStart(2, "0")} min ${String(sec).padStart(2, "0")} s`;
+  return m > 0 ? `${m} min ${String(sec).padStart(2, "0")} s` : `${sec} s`;
+}
+
+/**
+ * The device time in one shape for both platforms, in the device's own offset:
+ * `2026-12-08 13:16:42.542651 -0600`. iOS logs no year or zone, so its text
+ * (`Dec 8 13:16:42.542651`) is replaced by the normalized time when there is one.
+ * Without a normalized time the text is printed as logged.
+ */
+export function deviceTimeText(t: { device: string | null; deviceText: string }): string {
+  const m = t.device ? /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2}(?:\.\d+)?)(Z|[+-]\d{2}:?\d{2})$/.exec(t.device) : null;
+  if (!m) return t.deviceText;
+  const zone = m[3] === "Z" ? "+0000" : m[3].replace(":", "");
+  return `${m[1]} ${m[2]} ${zone}`;
+}
 
 function comparisonBlock(c: NonNullable<ReportInput["comparison"]>, redactValue: (name: string, v: string) => string): ComparisonBlock {
   const cmp = c.comparison;
@@ -307,6 +331,7 @@ function comparisonBlock(c: NonNullable<ReportInput["comparison"]>, redactValue:
     before: value(d, d.before),
     after: value(d, d.after),
     version: d.versionLinked,
+    finding: FINDING_KINDS.has(d.kind),
   }));
   const vol = cmp.volatileParameters;
   return {
@@ -351,7 +376,7 @@ export function buildReport(input: ReportInput): ReportModel {
     { label: "Device id", value: R(session.device_id, (v) => redactor.serial(v)) },
     { label: "Capture start", value: localWithZone(session.started_at) },
     { label: "Capture end", value: localWithZone(session.ended_at) },
-    { label: "Captured time", value: duration ? `${formatDuration(duration.activeMs)}${duration.pausedMs > 0 ? ` (${formatDuration(duration.pausedMs)} paused)` : ""}` : "—" },
+    { label: "Captured time", value: duration ? `${durationWords(duration.activeMs)}${duration.pausedMs > 0 ? ` (${durationWords(duration.pausedMs)} paused)` : ""}` : "—" },
     { label: "Events captured", value: n(events.length) },
     ...(run ? [{ label: "Saved run", value: `${run.name}${run.isBaseline ? " (baseline)" : ""}, saved ${localWithZone(run.savedAt)}` }] : []),
   ];
@@ -393,7 +418,7 @@ export function buildReport(input: ReportInput): ReportModel {
       note: events.length > MAX_APPENDIX_EVENTS ? `Appendix limited to the first ${n(MAX_APPENDIX_EVENTS)} of ${n(events.length)} events. Use Export CSV for all of them.` : null,
       events: shown.map((e, i) => ({
         n: i + 1,
-        time: e.timestamps.deviceText,
+        time: deviceTimeText(e.timestamps),
         name: e.eventName,
         parameters: e.parameters.map((p) => ({ name: p.name, shortName: p.shortName ?? null, rawValue: R(p.rawValue, (v) => redactParameterValue(p.name, v, redactor)), type: p.type })),
       })),

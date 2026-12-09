@@ -36,6 +36,8 @@ import {
   reportBlocked,
   STOP_TO_REPORT,
   toggleSequence,
+  durationWords,
+  deviceTimeText,
   type ReportInput,
 } from "../src/features/report/model.ts";
 import { href, navSection, parseRoute } from "../src/app/route.ts";
@@ -179,7 +181,7 @@ describe("the summary", () => {
   test("the header names the app, version, device and times, with the zone", () => {
     const m = buildReport(input({ redactionRules: [] }));
     const f = Object.fromEntries(m.facts.map((x) => [x.label, x.value]));
-    expect(f).toMatchObject({ App: PKG, "App version": "2026.6.1 (422)", Platform: "Android 15", Device: "SM-G991U1", "Device id": SERIAL, "Events captured": "26", "Captured time": "5:00" });
+    expect(f).toMatchObject({ App: PKG, "App version": "2026.6.1 (422)", Platform: "Android 15", Device: "SM-G991U1", "Device id": SERIAL, "Events captured": "26", "Captured time": "5 min 00 s" });
     expect(f["Capture start"]).toMatch(/2026/);
     expect(m.generated).toMatch(/^Generated .+ by Nexus Mobile 0\.18\.0$/);
     expect(m.subtitle).toMatch(/^SM-G991U1 · /);
@@ -326,7 +328,38 @@ describe("redaction", () => {
     const c = buildReport(input({ comparison: { reference: { id: "r", name: "A", isBaseline: true }, comparison: { ...one, differences } } })).comparison;
     expect(c?.rows[0]).toMatchObject({ before: "1000000001", after: "1000000002" });
     expect(c?.rows[1]).toMatchObject({ before: "00000000-0000-4000-8000-000000000001", after: "time 1.250" });
-    expect(c?.rows[2]).toMatchObject({ before: "watch_progress #2", after: "watch_progress #3" });
+    expect(c?.rows[2]).toMatchObject({ before: "watch_progress #2", after: "watch_progress #3", finding: false });
+  });
+
+  test("finding rows are marked, so the page prints them as sentences (SYNTHETIC differences)", () => {
+    const one = compareRuns({ events: EVENTS, findings: [] }, { events: derivedRun(), findings: [] });
+    const d = one.differences[0];
+    const differences = [
+      { ...d, kind: "finding_added" as const, parameter: null, before: null, after: "warning: possible duplicate" },
+      { ...d, kind: "finding_resolved" as const, parameter: null, before: "fail: missing ga_screen", after: null },
+      { ...d, kind: "changed_value" as const, parameter: "time", before: "0.933", after: "1.145" },
+    ];
+    const c = buildReport(input({ comparison: { reference: { id: "r", name: "A", isBaseline: true }, comparison: { ...one, differences } } })).comparison;
+    expect(c?.rows.map((r) => r.finding)).toEqual([true, true, false]);
+  });
+});
+
+describe("print formats", () => {
+  test("durations in words, never a clock-like 8:25", () => {
+    expect(durationWords(505_000)).toBe("8 min 25 s");
+    expect(durationWords(55_400)).toBe("55 s");
+    expect(durationWords(3_725_000)).toBe("1 h 02 min 05 s");
+    expect(durationWords(-5)).toBe("0 s");
+  });
+
+  test("device times in one shape on both platforms, in the device's own offset", () => {
+    // Android: the logged text already has the year and zone; the result is the same.
+    expect(deviceTimeText({ device: "2026-12-08T12:50:03.133-06:00", deviceText: "2026-12-08 12:50:03.133 -0600" })).toBe("2026-12-08 12:50:03.133 -0600");
+    // iOS: the syslog text has no year or zone.
+    expect(deviceTimeText({ device: "2026-12-08T13:16:42.542651-06:00", deviceText: "Dec 8 13:16:42.542651" })).toBe("2026-12-08 13:16:42.542651 -0600");
+    expect(deviceTimeText({ device: "2026-12-08T19:16:42Z", deviceText: "x" })).toBe("2026-12-08 19:16:42 +0000");
+    expect(deviceTimeText({ device: null, deviceText: "Dec 8 13:16:42.542651" })).toBe("Dec 8 13:16:42.542651");
+    expect(deviceTimeText({ device: "not a time", deviceText: "as logged" })).toBe("as logged");
   });
 });
 

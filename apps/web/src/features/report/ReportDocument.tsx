@@ -91,9 +91,9 @@ export function ReportDocument({ model: m }: { model: ReportModel }) {
       <Heading count={plural(m.byName.length, "event name")}>Events by name</Heading>
       <table className="w-full table-fixed border-collapse text-left">
         <colgroup>
-          <col className="w-[27%]" />
-          <col className="w-[8%]" />
-          <col className="w-[15%]" />
+          <col className="w-[26%]" />
+          <col className="w-[7%]" />
+          <col className="w-[17%]" />
           <col className="w-[50%]" />
         </colgroup>
         <thead>
@@ -112,7 +112,9 @@ export function ReportDocument({ model: m }: { model: ReportModel }) {
               </td>
               <td className="py-1.5 pr-3 text-right tabular-nums">{r.count}</td>
               <td className="py-1.5 pr-3">
-                <Badge tone={tone(QA_STATUS_TONE[r.status])}>{r.statusLabel}</Badge>
+                <Badge tone={tone(QA_STATUS_TONE[r.status])} className="whitespace-normal!">
+                  {r.statusLabel}
+                </Badge>
               </td>
               <td className="py-1.5">
                 {r.findings.length === 0 ? (
@@ -231,9 +233,19 @@ export function ReportDocument({ model: m }: { model: ReportModel }) {
                     <td className="nx-wrap py-1 pr-2 font-mono text-[11.5px]">
                       <Name text={r.event} />
                     </td>
-                    <td className="nx-wrap py-1 pr-2 font-mono text-[11.5px]">{r.parameter ?? "—"}</td>
-                    <td className="nx-wrap py-1 pr-2 font-mono text-[11.5px]">{r.before ?? "—"}</td>
-                    <td className="nx-wrap py-1 font-mono text-[11.5px]">{r.after ?? "—"}</td>
+                    {r.finding ? (
+                      // A finding is a sentence, not a value: one wide cell in the text font.
+                      <td colSpan={3} className="nx-wrap py-1 text-[12px]">
+                        {r.before !== null && <p>Reference: {r.before}</p>}
+                        {r.after !== null && <p>This run: {r.after}</p>}
+                      </td>
+                    ) : (
+                      <>
+                        <td className="nx-wrap py-1 pr-2 font-mono text-[11.5px]">{r.parameter ?? "—"}</td>
+                        <td className="nx-wrap py-1 pr-2 font-mono text-[11.5px]">{r.before ?? "—"}</td>
+                        <td className="nx-wrap py-1 font-mono text-[11.5px]">{r.after ?? "—"}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
