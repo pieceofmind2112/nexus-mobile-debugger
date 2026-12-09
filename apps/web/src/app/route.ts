@@ -14,7 +14,11 @@ export type Route =
   /** Milestone 12. */
   | { page: "saved"; eventId: string | null }
   | { page: "runs" }
-  | { page: "compare"; runId: string; baselineId: string };
+  | { page: "compare"; runId: string; baselineId: string }
+  /** Milestone 17: the list, a new sequence for an app, one sequence (optionally tested on a session). */
+  | { page: "sequences" }
+  | { page: "sequence-new"; app: string }
+  | { page: "sequence"; sequenceId: string; sessionId: string | null };
 
 const ID = "([A-Za-z0-9_-]{1,100})";
 /** An app package name (checked again by the agent). */
@@ -29,6 +33,11 @@ export function parseRoute(hash: string): Route {
   if (h === "/settings") return { page: "settings" };
   if (h === "/saved") return { page: "saved", eventId: null };
   if (h === "/runs") return { page: "runs" };
+  if (h === "/sequences") return { page: "sequences" };
+  const seqNew = new RegExp(`^/sequences/new/${APP}$`).exec(h);
+  if (seqNew) return { page: "sequence-new", app: seqNew[1] };
+  const seq = new RegExp(`^/sequences/${ID}(?:/test/${ID})?$`).exec(h);
+  if (seq && seq[1] !== "new") return { page: "sequence", sequenceId: seq[1], sessionId: seq[2] ?? null };
   const saved = new RegExp(`^/saved/events/${ID}$`).exec(h);
   if (saved) return { page: "saved", eventId: saved[1] };
   const cmp = new RegExp(`^/runs/${ID}/compare/${ID}$`).exec(h);
@@ -53,14 +62,18 @@ export const href = {
   saved: (eventId?: string | null) => (eventId ? `#/saved/events/${encodeURIComponent(eventId)}` : "#/saved"),
   runs: () => "#/runs",
   compare: (runId: string, baselineId: string) => `#/runs/${encodeURIComponent(runId)}/compare/${encodeURIComponent(baselineId)}`,
+  sequences: () => "#/sequences",
+  newSequence: (app: string) => `#/sequences/new/${encodeURIComponent(app)}`,
+  sequence: (id: string, sessionId?: string | null) => `#/sequences/${encodeURIComponent(id)}${sessionId ? `/test/${encodeURIComponent(sessionId)}` : ""}`,
 };
 
 /** The Live debugger page shows the device drawer open (the `devices` route). */
 export const deviceDrawerOpen = (r: Route) => r.page === "devices";
 
 /** Nav highlighting: a session's timeline and an event page belong to Sessions; the device drawer to Live. */
-export function navSection(r: Route): "live" | "sessions" | "saved" | "runs" | "rules" | "settings" {
+export function navSection(r: Route): "live" | "sessions" | "saved" | "runs" | "sequences" | "rules" | "settings" {
   if (r.page === "session" || r.page === "event" || r.page === "sessions") return "sessions";
   if (r.page === "compare") return "runs";
+  if (r.page === "sequence" || r.page === "sequence-new") return "sequences";
   return r.page === "devices" ? "live" : r.page;
 }

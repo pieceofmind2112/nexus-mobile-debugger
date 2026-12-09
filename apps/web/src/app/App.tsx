@@ -11,6 +11,7 @@ import { RulesPage } from "../features/qa/RulesPage.tsx";
 import { ComparePage } from "../features/saved/ComparePage.tsx";
 import { SavedEventsPage } from "../features/saved/SavedEventsPage.tsx";
 import { SavedRunsPage } from "../features/saved/SavedRunsPage.tsx";
+import { SequencePage, SequencesPage } from "../features/sequences/SequencesPage.tsx";
 import { SessionHistory } from "../features/sessions/SessionHistory.tsx";
 import { SessionTimeline } from "../features/sessions/SessionTimeline.tsx";
 import { SettingsPage } from "../features/settings/SettingsPage.tsx";
@@ -27,6 +28,7 @@ const NAV: Array<{ section: Section; label: string; icon: IconName; href: string
   { section: "sessions", label: "Sessions", icon: "layers", href: href.sessions() },
   { section: "saved", label: "Saved events", icon: "bookmark", href: href.saved() },
   { section: "runs", label: "Saved runs", icon: "flag", href: href.runs() },
+  { section: "sequences", label: "Sequences", icon: "order", href: href.sequences() },
   { section: "rules", label: "Rules", icon: "rules", href: href.rules() },
   { section: "settings", label: "Settings", icon: "gear", href: href.settings() },
 ];
@@ -63,6 +65,12 @@ function Page({ route, recentPackages }: { route: Route; recentPackages: () => s
       return <SavedRunsPage />;
     case "compare":
       return <ComparePage key={`${route.runId}|${route.baselineId}`} runId={route.runId} baselineId={route.baselineId} />;
+    case "sequences":
+      return <SequencesPage recentPackages={recentPackages} />;
+    case "sequence-new":
+      return <SequencePage key={`new|${route.app}`} sequenceId={null} app={route.app} sessionId={null} />;
+    case "sequence":
+      return <SequencePage key={route.sequenceId} sequenceId={route.sequenceId} app={null} sessionId={route.sessionId} />;
   }
 }
 
@@ -109,7 +117,8 @@ function Masthead({ section }: { section: Section }) {
       <div className="mx-auto flex h-14 max-w-[1760px] items-center gap-[clamp(20px,3.5vw,64px)] px-[clamp(20px,3.1vw,60px)]">
         <a href={href.live()} className="flex flex-none items-center gap-3 rounded" aria-label="Nexus Mobile: Live debugger">
           <Brandmark />
-          <span className="text-[22px] leading-none font-bold tracking-[-1.2px]">Nexus Mobile</span>
+          {/* On a narrow window the seven nav items need the room: the mark stays, the link keeps its name. */}
+          <span className={`text-[22px] leading-none font-bold tracking-[-1.2px] ${theme === "win98" ? "max-[1599px]:hidden" : "max-[1439px]:hidden"}`}>Nexus Mobile</span>
         </a>
         <nav aria-label="Main" className="flex h-full items-stretch gap-[clamp(14px,1.8vw,26px)]">
           {NAV.map((n) => {
@@ -137,7 +146,7 @@ function Masthead({ section }: { section: Section }) {
         </nav>
         <div className="ml-auto flex flex-none items-center gap-3">
           <ThemePicker />
-          <ConnectionPill />
+          <ConnectionPill compact={theme === "win98" ? "max-[1599px]:sr-only" : "max-[1439px]:sr-only"} />
         </div>
       </div>
     </header>
@@ -205,13 +214,15 @@ export function connectionLabel(c: Connection): { tone: Exclude<Tone, "live" | "
   }
 }
 
-function ConnectionPill() {
+/** `compact`: the class that hides the words on a narrow window (Windows 98 needs more room for its scheme picker). */
+function ConnectionPill({ compact }: { compact: string }) {
   const c = useApp((s) => s.connection);
   const { tone, text, detail } = connectionLabel(c);
   return (
     <span role="status" aria-label={`Agent connection: ${text}`}>
-      <StatusPill tone={tone} title={detail} pulse={c.kind === "live"}>
-        {text}
+      <StatusPill tone={tone} title={`${text}. ${detail}`} pulse={c.kind === "live"}>
+        {/* On a narrow window only the dot shows; the status keeps its words for screen readers and the tooltip. */}
+        <span className={compact}>{text}</span>
       </StatusPill>
     </span>
   );

@@ -11,6 +11,7 @@ import { EvidenceLineSchema, QaResultSchema, QaSummarySchema } from "./export-fo
 import { SessionsDeletedSchema } from "./data-management.ts";
 import { RuleSetSchema } from "./qa/rules.ts";
 import { SavedRunSchema, SessionRunRefSchema } from "./saved.ts";
+import { SequencesChangedSchema } from "./sequences.ts";
 import { DeviceInfoSchema, DiagnosticSeveritySchema, NormalizedEventSchema } from "./schemas.ts";
 
 /** The UI imports only this module; these come along so it never needs the parser entry point. */
@@ -23,6 +24,7 @@ export * from "./qa/rules.ts";
 export * from "./qa/evaluate.ts";
 export * from "./compare.ts";
 export * from "./saved.ts";
+export * from "./sequences.ts";
 
 /** Bump on any incompatible change to AgentMessage. The UI refuses versions it does not know. */
 export const PROTOCOL_VERSION = 1;
@@ -619,6 +621,8 @@ export const AgentMessageSchema = z.discriminatedUnion("type", [
    * items in them). One per request. Pages re-read their saved state.
    */
   message("saved.changed", SavedChangedSchema),
+  /** Milestone 17: a sequence of this app was created, changed or deleted (one per request). Pages re-read. */
+  message("sequences.changed", SequencesChangedSchema),
 ]);
 export type AgentMessage = z.infer<typeof AgentMessageSchema>;
 export type AgentMessageType = AgentMessage["type"];

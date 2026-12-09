@@ -20,7 +20,8 @@ import { displayedIds, MAX_LIVE_EVENTS, pendingWhilePaused } from "../live-event
 import { VirtualList } from "../live-events/VirtualList.tsx";
 import { EventIcon } from "./EventIcon.tsx";
 import { needsAttention, worstFinding, type AttentionItem } from "./model.ts";
-import { ATTENTION_TAB_ID, attentionBadge, narrowTabStore, stepSelection, streamTabStore, WORKBENCH_PANEL_ID, type NarrowTab, type StreamTab } from "./tabs.ts";
+import { ATTENTION_TAB_ID, attentionBadge, narrowTabStore, SEQUENCE_TAB_ID, stepSelection, streamTabStore, WORKBENCH_PANEL_ID, type NarrowTab, type StreamTab } from "./tabs.ts";
+import { LiveSequencePanel, useLiveSequence, type LiveSequenceState } from "./LiveSequence.tsx";
 import { SavedMark } from "../saved/SavedViews.tsx";
 import { plural } from "../../lib/plural.ts";
 
@@ -61,6 +62,8 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
   const attention = useMemo(() => needsAttention(shown, stream.byId, qa), [shown, stream.byId, qa]);
   const selected = selectedEventId ? (stream.byId.get(selectedEventId) ?? null) : null;
   const search = useSyncExternalStore(filterStore.subscribe, filterStore.get).search;
+  // Milestone 17: the Sequence tab follows the shown session's app; it is open while that session captures.
+  const liveSeq = useLiveSequence(app, !!active && active.sessionId === stream.sessionId);
 
   const select = useCallback(
     (id: string) => {
@@ -91,10 +94,11 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
 
   if (layout === "narrow") {
     const badge = attentionBadge(attention);
-    const tabs: Array<{ id: NarrowTab; label: string; badge?: number }> = [
+    const tabs: Array<{ id: NarrowTab; label: string; badge?: number | string }> = [
       { id: "stream", label: "Stream" },
       { id: "inspector", label: "Inspector" },
       { id: "attention", label: "Needs attention", badge: badge.count },
+      { id: "sequence", label: "Sequence", badge: liveSeq.label.text || undefined },
     ];
     return (
       <div>
@@ -102,7 +106,7 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
           {tabs.map((t) => (
             <button
               key={t.id}
-              id={t.id === "attention" ? ATTENTION_TAB_ID : undefined}
+              id={t.id === "attention" ? ATTENTION_TAB_ID : t.id === "sequence" ? SEQUENCE_TAB_ID : undefined}
               type="button"
               role="tab"
               aria-selected={narrowTab === t.id}
@@ -111,15 +115,21 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold ${narrowTab === t.id ? "bg-surface text-accent-ink shadow-card" : "text-sub hover:text-ink"}`}
             >
               {t.label}
-              {t.badge !== undefined && <span className="rounded bg-bg px-1.5 font-mono text-[11px] text-sub">{t.badge}</span>}
+              {t.badge !== undefined && (
+                <span className={`rounded px-1.5 font-mono text-[11px] ${t.id === "sequence" && liveSeq.label.tone === "error" ? "bg-error-soft text-error" : "bg-bg text-sub"}`}>{t.badge}</span>
+              )}
             </button>
           ))}
         </div>
         <div id={WORKBENCH_PANEL_ID} role="tabpanel">
           {narrowTab === "stream" ? (
-            <StreamCard active={active} app={app} qa={qa} rules={rules} onSelect={select} attention={attention} tabs={false} />
+            <StreamCard active={active} app={app} qa={qa} rules={rules} onSelect={select} attention={attention} liveSeq={liveSeq} tabs={false} />
           ) : narrowTab === "inspector" ? (
             inspectorCard
+          ) : narrowTab === "sequence" ? (
+            <Card title="Sequence" icon="order" bodyClassName="">
+              <LiveSequencePanel s={liveSeq} onSelect={select} notLoaded={stream.notLoaded} />
+            </Card>
           ) : (
             <Card title="Needs attention" icon="warning" count={attention.length} bodyClassName="">
               <AttentionList items={attention} selectedId={selectedEventId} onSelect={select} className="max-h-[600px]" />
@@ -132,7 +142,7 @@ export function Workbench({ active, app, qa, rules }: WorkbenchProps) {
   // Milestone 14: two columns from 1024 px; the inspector gets about 63% at 1440 px.
   return (
     <div className="grid grid-cols-[minmax(340px,1fr)_minmax(560px,1.8fr)] items-start gap-4">
-      <StreamCard active={active} app={app} qa={qa} rules={rules} onSelect={select} attention={attention} tabs />
+      <StreamCard active={active} app={app} qa={qa} rules={rules} onSelect={select} attention={attention} liveSeq={liveSeq} tabs />
       {inspectorCard}
     </div>
   );
@@ -145,8 +155,9 @@ function StreamCard({
   rules,
   onSelect,
   attention,
+  liveSeq,
   tabs,
-}: WorkbenchProps & { onSelect: (id: string) => void; attention: AttentionItem[]; tabs: boolean }) {
+}: WorkbenchProps & { onSelect: (id: string) => void; attention: AttentionItem[]; liveSeq: LiveSequenceState; tabs: boolean }) {
   const actions = useActions();
   const stream = useApp((s) => s.stream);
   const selectedEventId = useApp((s) => s.selectedEventId);
@@ -171,7 +182,7 @@ function StreamCard({
           searchRef.current?.focus();
           if (selectAll) searchRef.current?.select();
         };
-        if (streamTabStore.get() === "attention" && tabs) {
+        if (streamTabStore.get() !== "stream" && tabs) {
           streamTabStore.set("stream");
           requestAnimationFrame(go);
         } else go();
@@ -222,10 +233,10 @@ function StreamCard({
       <header className="flex min-h-[52px] items-center justify-between gap-2 border-b border-line px-4">
         <div className="flex min-w-0 items-center gap-2.5 self-stretch">
           <span className="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] bg-accent-soft text-accent-ink" aria-hidden>
-            <Icon name={tab === "attention" ? "warning" : "stream"} size={16} />
+            <Icon name={tab === "attention" ? "warning" : tab === "sequence" ? "order" : "stream"} size={16} />
           </span>
           {tabs ? (
-            <StreamTabs tab={tab} streamCount={ids.length} attention={attention} />
+            <StreamTabs tab={tab} streamCount={ids.length} attention={attention} sequenceLabel={liveSeq.label} />
           ) : (
             <>
               <h2 className="truncate text-[16px] font-semibold tracking-[-0.4px] text-ink">Event stream</h2>
@@ -236,7 +247,9 @@ function StreamCard({
         {tab === "stream" && <div className="flex flex-none items-center gap-2 py-2">{freeze}</div>}
       </header>
       <div id={tabs ? WORKBENCH_PANEL_ID : undefined} role={tabs ? "tabpanel" : undefined} aria-labelledby={tabs ? `${STREAM_TAB_IDS[tab]}` : undefined}>
-        {tab === "attention" ? (
+        {tab === "sequence" ? (
+          <LiveSequencePanel s={liveSeq} onSelect={onSelect} notLoaded={stream.notLoaded} />
+        ) : tab === "attention" ? (
           <>
             <p className="border-b border-line px-4 py-2.5 text-[12px] text-muted">Events with QA findings, newest first. Choose one to inspect it; ↑ ↓ move through the list.</p>
             <div className="flex h-[clamp(325px,50vh,620px)] flex-col">
@@ -322,7 +335,9 @@ function StreamCard({
         )}
       </div>
       <div className="flex min-h-[34px] items-center justify-between gap-2 border-t border-line px-4 py-1.5 text-[12px] text-muted">
-        {tab === "attention" ? (
+        {tab === "sequence" ? (
+          <span>{liveSeq.chosen ? `${liveSeq.chosen.sequence.steps.length} steps · ${liveSeq.chosen.sequence.strict ? "strict" : "order only"}` : "No sequence"}</span>
+        ) : tab === "attention" ? (
           <span>
             {attention.length} event{attention.length === 1 ? "" : "s"} with QA findings
           </span>
@@ -342,21 +357,32 @@ function StreamCard({
   );
 }
 
-const STREAM_TAB_IDS: Record<StreamTab, string> = { stream: "nx-live-stream-tab", attention: ATTENTION_TAB_ID };
+const STREAM_TAB_IDS: Record<StreamTab, string> = { stream: "nx-live-stream-tab", attention: ATTENTION_TAB_ID, sequence: SEQUENCE_TAB_ID };
 
 /** Milestone 14: Stream | Needs attention (n), in the stream card's header. The count is highlighted by the worst finding. */
-function StreamTabs({ tab, streamCount, attention }: { tab: StreamTab; streamCount: number; attention: readonly AttentionItem[] }) {
+function StreamTabs({
+  tab,
+  streamCount,
+  attention,
+  sequenceLabel,
+}: {
+  tab: StreamTab;
+  streamCount: number;
+  attention: readonly AttentionItem[];
+  sequenceLabel: { text: string; tone: "error" | "ok" | null };
+}) {
   const badge = attentionBadge(attention);
-  const order: StreamTab[] = ["stream", "attention"];
+  const order: StreamTab[] = ["stream", "attention", "sequence"];
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
-    const next = order[(order.indexOf(tab) + 1) % order.length];
+    const step = e.key === "ArrowRight" ? 1 : order.length - 1;
+    const next = order[(order.indexOf(tab) + step) % order.length];
     streamTabStore.set(next);
     document.getElementById(STREAM_TAB_IDS[next])?.focus();
   };
   const tone = badge.tone === "error" ? "bg-error-soft text-error" : badge.tone === "warn" ? "bg-warn-soft text-warn" : "bg-soft text-sub";
-  const item = (id: StreamTab, label: string, count: number, countClass: string, note?: string) => (
+  const item = (id: StreamTab, label: string, count: number | string, countClass: string, note?: string) => (
     <button
       key={id}
       id={STREAM_TAB_IDS[id]}
@@ -383,6 +409,13 @@ function StreamTabs({ tab, streamCount, attention }: { tab: StreamTab; streamCou
         badge.count,
         tone,
         badge.tone === "error" ? "includes rule failures" : badge.tone === "warn" ? "possible duplicates" : undefined,
+      )}
+      {item(
+        "sequence",
+        "Sequence",
+        sequenceLabel.text || "–",
+        sequenceLabel.tone === "error" ? "bg-error-soft text-error" : sequenceLabel.tone === "ok" ? "bg-ok-soft text-ok" : "bg-soft text-sub",
+        sequenceLabel.tone === "error" ? "the latest attempt has a finding" : sequenceLabel.text ? "steps done in the latest attempt" : undefined,
       )}
     </div>
   );

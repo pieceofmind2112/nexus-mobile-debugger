@@ -275,6 +275,27 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE retention_runs ADD COLUMN skipped_saved INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    version: 10,
+    name: "sequences",
+    // Milestone 17. One row per sequence (a nexus-mobile.sequence document,
+    // validated on every write and read). Results are never stored: they are
+    // computed from the events whenever a test is read. Names are unique per
+    // app. Kept like rule sets: retention never touches them, and "Delete all
+    // local data" removes them only with the rule sets.
+    sql: `
+      CREATE TABLE sequences (
+        id             TEXT PRIMARY KEY,
+        app_identifier TEXT NOT NULL,
+        name           TEXT NOT NULL,
+        json           TEXT NOT NULL,
+        revision       INTEGER NOT NULL,
+        created_at     TEXT NOT NULL,
+        updated_at     TEXT NOT NULL,
+        UNIQUE (app_identifier, name)
+      );
+    `,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

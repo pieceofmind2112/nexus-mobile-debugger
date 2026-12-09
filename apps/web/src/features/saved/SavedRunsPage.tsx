@@ -14,6 +14,7 @@ import { formatLocal } from "../sessions/history.ts";
 import { durationText } from "../sessions/timeline.ts";
 import { compareBlocked, compareTargets, runsByApp } from "./model.ts";
 import { plural } from "../../lib/plural.ts";
+import { TestSequenceMenu } from "../sequences/TestSequenceMenu.tsx";
 
 /** A link styled as a small button; colors come separately (two Tailwind colors on one element do not override by order). */
 const linkShape = "inline-flex h-7 items-center gap-1 rounded-[7px] border px-2.5 text-[12px] font-semibold";
@@ -187,6 +188,7 @@ function RunRow({
           </a>
         )}
         {appRuns.length >= 2 && <CompareWithMenu run={r} others={compareTargets(r, appRuns)} />}
+        <TestSequenceMenu app={r.appIdentifier} sessionId={r.sessionId} />
         <Button kind="ghost" onClick={() => setEditing(r.name)}>
           Rename
         </Button>

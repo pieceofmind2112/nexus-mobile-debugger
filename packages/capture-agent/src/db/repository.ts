@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { ACTIVE_SESSION_STATUSES, type NormalizedEvent, type PauseInterval, type SessionStatus } from "@nexus-mobile/event-engine";
 
-export const newId = (prefix: "ses" | "evt" | "rej" | "diag" | "run") => `${prefix}_${randomUUID()}`;
+export const newId = (prefix: "ses" | "evt" | "rej" | "diag" | "run" | "seq") => `${prefix}_${randomUUID()}`;
 
 export type { SessionStatus };
 
@@ -116,6 +116,27 @@ export interface RuleSetRow {
   revision: number;
   updated_at: string;
 }
+
+/** Milestone 17. */
+export interface SequenceRow {
+  id: string;
+  app_identifier: string;
+  name: string;
+  json: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+}
+
+const sequenceRow = (r: Row): SequenceRow => ({
+  id: String(r.id),
+  app_identifier: String(r.app_identifier),
+  name: String(r.name),
+  json: String(r.json),
+  revision: Number(r.revision),
+  created_at: String(r.created_at),
+  updated_at: String(r.updated_at),
+});
 
 export interface DiagnosticRow {
   id: string;
@@ -454,13 +475,15 @@ export class Repository {
   }
 
   /** Everything captured: sessions (cascading), devices, retention history; optionally the QA rule sets. Settings are kept. */
-  deleteAllCapturedData(opts: { ruleSets: boolean }): { sessions: number; ruleSets: number } {
+  deleteAllCapturedData(opts: { ruleSets: boolean }): { sessions: number; ruleSets: number; sequences: number } {
     return this.transaction(() => {
       const sessions = Number(this.db.prepare("DELETE FROM capture_sessions").run().changes);
       this.db.prepare("DELETE FROM devices").run();
       this.db.prepare("DELETE FROM retention_runs").run();
       const ruleSets = opts.ruleSets ? Number(this.db.prepare("DELETE FROM rule_sets").run().changes) : 0;
-      return { sessions, ruleSets };
+      // Milestone 17: sequences go with the rule sets.
+      const sequences = opts.ruleSets ? Number(this.db.prepare("DELETE FROM sequences").run().changes) : 0;
+      return { sessions, ruleSets, sequences };
     });
   }
 
@@ -736,6 +759,53 @@ export class Repository {
 
   deleteRuleSet(appIdentifier: string): boolean {
     return Number(this.db.prepare("DELETE FROM rule_sets WHERE app_identifier = ?").run(appIdentifier).changes) > 0;
+  }
+
+  // --- sequences (Milestone 17) -----------------------------------------------
+
+  /** Newest updated first; one app or all. */
+  listSequenceRows(appIdentifier?: string): SequenceRow[] {
+    const rows = appIdentifier
+      ? this.db.prepare("SELECT * FROM sequences WHERE app_identifier = ? ORDER BY updated_at DESC, rowid DESC").all(appIdentifier)
+      : this.db.prepare("SELECT * FROM sequences ORDER BY updated_at DESC, rowid DESC").all();
+    return (rows as Row[]).map(sequenceRow);
+  }
+
+  getSequenceRow(id: string): SequenceRow | undefined {
+    const r = this.db.prepare("SELECT * FROM sequences WHERE id = ?").get(id) as Row | undefined;
+    return r ? sequenceRow(r) : undefined;
+  }
+
+  /** False when the app already has a sequence of that name. */
+  insertSequence(r: Omit<SequenceRow, "revision">): boolean {
+    const taken = this.db.prepare("SELECT 1 FROM sequences WHERE app_identifier = ? AND name = ?").get(r.app_identifier, r.name);
+    if (taken) return false;
+    this.db
+      .prepare("INSERT INTO sequences (id, app_identifier, name, json, revision, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)")
+      .run(r.id, r.app_identifier, r.name, r.json, r.created_at, r.updated_at);
+    return true;
+  }
+
+  /**
+   * Compare-and-set on the revision. Returns the new revision, `"changed"`
+   * when the stored revision is no longer `baseRevision`, `"name_taken"` when
+   * another sequence of the app has the name, `"missing"` when there is no row.
+   */
+  updateSequence(id: string, name: string, json: string, baseRevision: number, now: string): number | "changed" | "name_taken" | "missing" {
+    return this.transaction(() => {
+      const current = this.getSequenceRow(id);
+      if (!current) return "missing";
+      if (current.revision !== baseRevision) return "changed";
+      const taken = this.db.prepare("SELECT 1 FROM sequences WHERE app_identifier = ? AND name = ? AND id <> ?").get(current.app_identifier, name, id);
+      if (taken) return "name_taken";
+      const revision = current.revision + 1;
+      this.db.prepare("UPDATE sequences SET name = ?, json = ?, revision = ?, updated_at = ? WHERE id = ?").run(name, json, revision, now, id);
+      return revision;
+    });
+  }
+
+  deleteSequence(id: string): boolean {
+    return Number(this.db.prepare("DELETE FROM sequences WHERE id = ?").run(id).changes) > 0;
   }
 
   // --- rejected events & diagnostics -----------------------------------------

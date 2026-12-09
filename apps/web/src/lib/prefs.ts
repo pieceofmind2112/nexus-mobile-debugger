@@ -4,6 +4,8 @@ import { parseTheme, parseWin98Scheme, type Theme, type Win98Scheme } from "./th
 
 const KEY = PREFS_KEY;
 export const MAX_DEVICE_PACKAGES = 20;
+/** Milestone 17: apps whose Live sequence choice is remembered. */
+export const MAX_SEQUENCE_APPS = 20;
 
 function devicePackages(v: unknown): Record<string, string> {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
@@ -52,6 +54,29 @@ function readStored(): Record<string, unknown> {
   }
 }
 
+/** Milestone 17: the Live tab's sequence per app (app -> sequence id); invalid entries dropped, newest 20 kept. */
+export function parseSequenceByApp(v: unknown): Record<string, string> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
+  const ok = Object.entries(v as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string" && e[0].length > 0 && e[0].length <= 200 && e[1].length <= 128);
+  return Object.fromEntries(ok.slice(-MAX_SEQUENCE_APPS));
+}
+
+export function loadSequenceChoice(app: string): string | null {
+  return parseSequenceByApp(readStored().sequenceByApp)[app] ?? null;
+}
+
+/** Remembers (or with null, forgets) the Live tab's sequence for an app; the app moves to the newest place. */
+export function saveSequenceChoice(app: string, sequenceId: string | null) {
+  try {
+    const stored = readStored();
+    const { [app]: _old, ...rest } = parseSequenceByApp(stored.sequenceByApp);
+    const next = parseSequenceByApp(sequenceId === null ? rest : { ...rest, [app]: sequenceId });
+    localStorage.setItem(KEY, JSON.stringify({ ...stored, sequenceByApp: next }));
+  } catch {
+    // Storage unavailable: preferences are a convenience only.
+  }
+}
+
 export function loadInspectorPrefs(): InspectorPrefs {
   return parseInspectorPrefs(readStored().inspector);
 }
@@ -97,10 +122,12 @@ export function loadPrefs(): Prefs {
 
 export function savePrefs(p: Prefs) {
   try {
-    // The Inspector's preferences are saved on their own (saveInspectorPrefs): keep them.
-    const inspector = readStored().inspector;
-    const next = p.packageByDevice ? { ...p, packageByDevice: devicePackages(p.packageByDevice) } : { ...p };
-    localStorage.setItem(KEY, JSON.stringify(inspector === undefined ? next : { ...next, inspector }));
+    // The Inspector's preferences and (Milestone 17) the Live sequence choices are saved on their own: keep them.
+    const { inspector, sequenceByApp } = readStored();
+    const next: Record<string, unknown> = p.packageByDevice ? { ...p, packageByDevice: devicePackages(p.packageByDevice) } : { ...p };
+    if (inspector !== undefined) next.inspector = inspector;
+    if (sequenceByApp !== undefined) next.sequenceByApp = sequenceByApp;
+    localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // Storage unavailable: preferences are a convenience only.
   }

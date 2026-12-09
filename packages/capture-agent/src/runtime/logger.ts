@@ -57,13 +57,15 @@ export const LOG_EVENTS = {
   "ios.app_launched": { msg: "launched app on iPhone", fields: ["deviceId", "app", "argument", "pid"] },
   // deletion and retention
   "sessions.deleted": { msg: "sessions deleted", fields: ["count", "trigger"] },
-  "data.deleted_all": { msg: "all local capture data deleted", fields: ["sessions", "ruleSets", "logs", "backups"] },
+  "data.deleted_all": { msg: "all local capture data deleted", fields: ["sessions", "ruleSets", "sequences", "logs", "backups"] },
   "retention.run": { msg: "retention run", fields: ["trigger", "enabled", "deletedSessions", "deletedEvents", "deletedRawLines", "skippedActive", "skippedSaved", "bytesFreed"] },
   "retention.failed": { msg: "retention run failed", fields: ["trigger", "message"] },
   "settings.updated": { msg: "settings updated", fields: ["key"] },
   // saved events and runs (Milestone 12)
   "saved.event_changed": { msg: "saved event changed", fields: ["saved"] },
   "saved.run_changed": { msg: "saved run changed", fields: ["action"] },
+  // sequences (Milestone 17): never a name, a step or a value
+  "sequence.changed": { msg: "sequence changed", fields: ["action"] },
   // security
   "security.request_refused": { msg: "request refused", fields: ["status", "errorCode", "method", "path"] },
   "security.inline_script_unexpected": { msg: "index.html does not hold exactly one inline script; served without a script hash (the dark theme may flash)", fields: ["scriptCount", "expected"] },

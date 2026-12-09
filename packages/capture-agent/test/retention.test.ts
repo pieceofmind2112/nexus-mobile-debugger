@@ -254,7 +254,7 @@ describe("migration 5 and data-dir upgrade", () => {
     const log = createLogger({ dir: null, console: "json", write: (l) => lines.push(l) });
     const db = openDatabase(path, { backupDir: join(dir, "backups"), log, now: () => NOW });
     expect(schemaVersion(db)).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(10); // Milestone 17: migration 10 (sequences)
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((t) => t.name);
     expect(tables).toEqual(expect.arrayContaining(["settings", "retention_runs", "collector_processes", "capture_pauses", "saved_events", "saved_runs"]));
     const repo = new Repository(db);

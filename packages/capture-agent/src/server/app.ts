@@ -39,6 +39,10 @@ import {
   CompareQuerySchema,
   CreateSavedRunBodySchema,
   UpdateSavedRunBodySchema,
+  CreateSequenceBodySchema,
+  UpdateSequenceBodySchema,
+  SequenceListQuerySchema,
+  SequenceTestQuerySchema,
   AndroidPackageSchema,
   AppIdentifierSchema,
   IosBundleIdSchema,
@@ -56,6 +60,7 @@ import { iosSignature } from "../adapters/ios/devices.ts";
 import { cmd, locateAdb, type Adb } from "../adb/adb.ts";
 import type { Repository, SessionListRow } from "../db/repository.ts";
 import { CaptureError } from "../services/android-capture.ts";
+import { SequenceService } from "../services/sequences.ts";
 import { DEBUG_MODE_DESCRIPTION, type CaptureManager } from "../services/capture-manager.ts";
 import { IOS_DEBUG_DESCRIPTION } from "../adapters/ios/ios-capture.ts";
 import { exportSession, importSession, TransferError } from "../services/session-transfer.ts";
@@ -169,6 +174,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       logger: log, notify: (n) => bus.publish(n),
     });
   const saved = new SavedService({ repo: deps.repo, isSessionActive: (id) => deps.manager.isSessionActive(id), logger: log, notify: (n) => bus.publish(n) });
+  const sequences = new SequenceService({ repo: deps.repo, isSessionActive: (id) => deps.manager.isSessionActive(id), logger: log, notify: (n) => bus.publish(n) });
   const findAdb = deps.findAdb ?? (() => locateAdb());
   const listDevices = async () => {
     const [listing, ios] = await Promise.all([listAndroidDevices(deps.makeAdb, findAdb), deps.manager.listIos()]);
@@ -534,6 +540,27 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     const q = CompareQuerySchema.parse(req.query);
     return saved.compare(SessionIdParam.parse((req.params as { id: string }).id), q.against, { volatile: q.volatile, match: q.match });
   });
+
+  // --- sequences (Milestone 17) -------------------------------------------------
+
+  app.get("/api/sequences", async (req) => ({ sequences: sequences.list(SequenceListQuerySchema.parse(req.query).app) }));
+
+  app.post("/api/sequences", { bodyLimit: RULES_BODY_LIMIT }, async (req, reply) => {
+    const b = CreateSequenceBodySchema.parse(req.body ?? {});
+    return reply.code(201).send(sequences.create(b.sequence));
+  });
+
+  app.put("/api/sequences/:id", { bodyLimit: RULES_BODY_LIMIT }, async (req) => {
+    const b = UpdateSequenceBodySchema.parse(req.body ?? {});
+    return sequences.update(SessionIdParam.parse((req.params as { id: string }).id), b.sequence, b.baseRevision);
+  });
+
+  app.delete("/api/sequences/:id", async (req, reply) => {
+    sequences.delete(SessionIdParam.parse((req.params as { id: string }).id));
+    return reply.code(204).send();
+  });
+
+  app.get("/api/sequences/:id/test", async (req) => sequences.test(SessionIdParam.parse((req.params as { id: string }).id), SequenceTestQuerySchema.parse(req.query)));
 
   app.post("/api/data/delete-all", async (req) => {
     const b = DeleteAllBodySchema.parse(req.body ?? {});
