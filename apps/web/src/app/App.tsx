@@ -12,6 +12,7 @@ import { ComparePage } from "../features/saved/ComparePage.tsx";
 import { SavedEventsPage } from "../features/saved/SavedEventsPage.tsx";
 import { SavedRunsPage } from "../features/saved/SavedRunsPage.tsx";
 import { ReportPage } from "../features/report/ReportPage.tsx";
+import { PassReportPage, passPageKey } from "../features/report/PassReportPage.tsx";
 import { SequencePage, SequencesPage } from "../features/sequences/SequencesPage.tsx";
 import { SessionHistory } from "../features/sessions/SessionHistory.tsx";
 import { SessionTimeline } from "../features/sessions/SessionTimeline.tsx";
@@ -74,6 +75,8 @@ function Page({ route, recentPackages }: { route: Route; recentPackages: () => s
       return <SequencePage key={route.sequenceId} sequenceId={route.sequenceId} app={null} sessionId={route.sessionId} />;
     case "report":
       return <ReportPage key={`${route.sessionId}|${route.sequenceId ?? ""}|${route.against ?? ""}`} sessionId={route.sessionId} sequenceId={route.sequenceId} against={route.against} />;
+    case "pass-report":
+      return <PassReportPage key={passPageKey(window.location.hash)} sessionIds={route.sessionIds} name={route.name} sequenceIds={route.sequenceIds} notice={route.notice} />;
   }
 }
 

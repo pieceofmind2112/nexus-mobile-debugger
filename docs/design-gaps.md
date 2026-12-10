@@ -1,6 +1,6 @@
 # Design prototype vs the current build
 
-This register compares the design prototype (`Further-Mobile-Debugger.html`) with the build on `main` after Milestone 18. It started as the Milestone 7 blocker register (2026-12-03, written against Milestone 6). It was brought up to date on 2026-12-09.
+This register compares the design prototype (`Further-Mobile-Debugger.html`) with the build on `main` after Milestone 20. It started as the Milestone 7 blocker register (2026-12-03, written against Milestone 6). It was brought up to date on 2026-12-09.
 
 The prototype is a **visual and interaction reference only**. All of its data is simulated: the device, app and build, the GA4 / Segment / Adobe payloads, the "Nexus demo catalog". None of it describes a real device log format. Its embedded fonts and PDF writer are reference code, not something the build copies.
 
@@ -18,8 +18,8 @@ The prototype is a **visual and interaction reference only**. All of its data is
 | G2 | Typed payloads ("Expected number, got string") | NEXUS STUDIO | Types only where the log states them |
 | G3 | Client Catalog, "Nexus validation", *Add to client catalog* | NEXUS STUDIO | Becomes Solution Designs in Nexus Studio; per-app QA rules stay |
 | G4 | Saved runs, saved events, catalog and sequences in browser storage | DONE for saved events and runs (M12) | Agent database, not the browser |
-| G5 | Sequences; run comparison against a baseline | DONE (comparison M12, M13, M16; sequences M17) | No PDF report; one app and one capture per test |
-| G6 | PDF validation report | DONE (M18, as a print page) | No computed verdict or pass rate; the reviewer signs off |
+| G5 | Sequences; run comparison against a baseline | DONE (comparison M12, M13, M16; sequences M17, M19) | One app and one capture per test; a pass report (M20) shows sequences across captures by name |
+| G6 | PDF validation report | DONE (M18, as a print page; M20 over 2–6 captures) | No computed verdict or pass rate; the reviewer signs off |
 | G7 | Pause capture | DONE (M7, iOS checked in M10) | Nothing from the paused window is stored |
 | G8 | Navigation | DONE (M7, M12, M17) | No Catalog tab |
 | G9 | Light and dark themes | DONE (M7, M10) | Default light until Nexus Studio sets it; Windows 98 added (not in the prototype) |
@@ -108,6 +108,8 @@ Unlike the prototype, a sequence is not tied to a session. Its results can go in
 * **The reviewer's sign-off, not a computed verdict.** The report shows counts and the verdict the reviewer picks (*Approved*, *Changes needed*, *Needs review*), labelled as theirs. There is no "Ready to Launch", no pass rate and no percentage: local logs cannot show what GA4 accepted.
 * **One capture, with optional parts:** the QA findings always (a saved run's frozen ones, otherwise the app's current rules), and optionally sequence results, a comparison with another run and an appendix of every event's values.
 * **Events grouped by name** instead of one card per event.
+
+**Over several captures (Milestone 20):** a **pass report** (`#/reports/pass`) puts 2–6 stopped captures in one print report: a summary (captures, event coverage, recurring findings, sequences across captures by name), then each capture's report body, with one reviewer block and one redactor for the whole pass. Nothing is stored; the URL carries the selection.
 
 The points kept from before: it applies the export redaction rules (on by default, every rule ticked) and names the rules it applied; a *local device logs only* disclaimer is always under the counts; *Not checkable* is counted on its own, never as passed. See the README's *QA report*.
 

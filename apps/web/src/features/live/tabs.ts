@@ -60,3 +60,21 @@ export function stepSelection(ids: readonly string[], selectedId: string | null,
       return null;
   }
 }
+
+/**
+ * Milestone 20: a stream-card tab's text. The visible label stays short
+ * ("Sequence 6/7"); the explanation goes to the title (hover) and to a visually
+ * hidden span, so the accessible name is "Sequence 6/7 (steps done in the
+ * latest attempt)". The visible label truncates before it can reach the
+ * Freeze view button.
+ */
+export function streamTabText(label: string, count: number | string, note?: string): { visible: string; accessible: string; title: string } {
+  const visible = `${label} ${count}`;
+  return { visible, accessible: note ? `${visible} (${note})` : visible, title: note ? `${visible}: ${note}` : visible };
+}
+
+/** The Sequence tab's explanation, from its progress label (`liveTabLabel`). */
+export function sequenceTabNote(label: { text: string; tone: "error" | "ok" | null }): string | undefined {
+  if (label.tone === "error") return "the latest attempt has a finding";
+  return label.text ? "steps done in the latest attempt" : undefined;
+}

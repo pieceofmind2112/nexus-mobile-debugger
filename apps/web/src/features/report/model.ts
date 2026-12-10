@@ -24,6 +24,7 @@ import {
   type QaResult,
   type QaStatus,
   type RedactionRule,
+  type Redactor,
   type RunComparison,
   type RunDifference,
   type SavedRun,
@@ -388,12 +389,40 @@ function comparisonBlock(c: NonNullable<ReportInput["comparison"]>, redactValue:
   };
 }
 
+/**
+ * The appendix's note when it stops early. M18's wording for one capture; in a
+ * pass report it names the capture, and says when the pass's own cap stopped it.
+ */
+export function appendixNote(limit: number, total: number, captureLabel?: string): string {
+  const all = "Use Export CSV for all of them.";
+  if (captureLabel === undefined) return `Appendix limited to the first ${n(limit)} of ${n(total)} events. ${all}`;
+  if (limit === 0) return `The appendix of “${captureLabel}” is left out: a pass report lists at most ${n(MAX_PASS_APPENDIX_EVENTS)} events in all. ${all}`;
+  const why = limit < MAX_APPENDIX_EVENTS ? ` A pass report lists at most ${n(MAX_PASS_APPENDIX_EVENTS)} events in all.` : "";
+  return `The appendix of “${captureLabel}” is limited to the first ${n(limit)} of ${n(total)} events.${why} ${all}`;
+}
+
+/** Milestone 20: the most appendix events in a whole pass report. */
+export const MAX_PASS_APPENDIX_EVENTS = 6000;
+
 // --- the report ----------------------------------------------------------------------
 
-export function buildReport(input: ReportInput): ReportModel {
+/**
+ * Milestone 20: how a pass report builds each capture's section. Without
+ * options, `buildReport` is the M18 report, unchanged.
+ */
+export interface BuildOptions {
+  /** One redactor for the whole pass: the same value gets the same replacement in every section. Built with the same rules. */
+  redactor?: Redactor;
+  /** The appendix's cap for this capture (default MAX_APPENDIX_EVENTS); the pass lowers it near its total cap. */
+  appendixLimit?: number;
+  /** Names the capture in the appendix's note, when the report holds several captures. */
+  captureLabel?: string;
+}
+
+export function buildReport(input: ReportInput, opts: BuildOptions = {}): ReportModel {
   const { session, run, qa } = input;
   const rules = orderedRules([...input.redactionRules]);
-  const redactor = createRedactor({ rules });
+  const redactor = opts.redactor ?? createRedactor({ rules });
   const redacting = rules.length > 0;
   const R = (v: string, f: (x: string) => string) => (redacting ? f(v) : v);
   redactor.addSerial(session.device_id);
@@ -449,10 +478,11 @@ export function buildReport(input: ReportInput): ReportModel {
 
   let appendix: AppendixBlock | null = null;
   if (input.appendix) {
-    const shown = events.slice(0, MAX_APPENDIX_EVENTS);
+    const limit = Math.max(0, Math.min(MAX_APPENDIX_EVENTS, opts.appendixLimit ?? MAX_APPENDIX_EVENTS));
+    const shown = events.slice(0, limit);
     appendix = {
       total: events.length,
-      note: events.length > MAX_APPENDIX_EVENTS ? `Appendix limited to the first ${n(MAX_APPENDIX_EVENTS)} of ${n(events.length)} events. Use Export CSV for all of them.` : null,
+      note: events.length > limit ? appendixNote(limit, events.length, opts.captureLabel) : null,
       events: shown.map((e, i) => ({
         n: i + 1,
         time: deviceTimeText(e.timestamps),

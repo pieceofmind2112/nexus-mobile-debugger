@@ -12,31 +12,34 @@ import { QA_STATUS_TONE, type ReportModel, type ReportNearMisses, type Tone as R
 const tone = (t: ReportTone): Tone => t;
 const TEXT: Record<ReportTone, string> = { error: "text-error", warn: "text-warn", info: "text-info", ok: "text-ok", neutral: "text-ink" };
 
-/** A name that may break after its underscores (`cowz_world_` / `activity_complete`), never mid-word unless it must. Text only. */
-function Name({ text }: { text: string }) {
-  const parts = text.split("_");
+/**
+ * A name that may break after its underscores (`cowz_world_` / `activity_complete`) or, for app
+ * identifiers, its dots (`com.chickfila.` / `play`), never mid-word unless it must. Text only.
+ */
+export function Name({ text }: { text: string }) {
+  const parts = text.split(/(?<=[_.])/);
   return (
     <>
       {parts.map((p, i) => (
         <span key={i}>
           {p}
-          {i < parts.length - 1 && (
-            <>
-              _<wbr />
-            </>
-          )}
+          {i < parts.length - 1 && <wbr />}
         </span>
       ))}
     </>
   );
 }
 
-function Heading({ children, count }: { children: ReactNode; count?: ReactNode }) {
+/** The heading level of a report's own sections: h2 in a QA report, h3 inside a pass report's capture section. */
+export type Level = 2 | 3;
+
+export function Heading({ children, count, level = 2 }: { children: ReactNode; count?: ReactNode; level?: Level }) {
+  const H = level === 2 ? "h2" : "h3";
   return (
-    <h2 className="nx-keep-next mt-8 mb-3 flex items-baseline gap-2 border-b border-line pb-1.5 text-[15px] font-semibold tracking-[-0.2px] text-ink">
+    <H className="nx-keep-next mt-8 mb-3 flex items-baseline gap-2 border-b border-line pb-1.5 text-[15px] font-semibold tracking-[-0.2px] text-ink">
       {children}
       {count !== undefined && <span className="text-[12px] font-normal text-muted">{count}</span>}
-    </h2>
+    </H>
   );
 }
 
@@ -65,55 +68,85 @@ function NearMissBlock({ m }: { m: ReportNearMisses }) {
   );
 }
 
-export function ReportDocument({ model: m }: { model: ReportModel }) {
+/**
+ * The report's header: app, version, device, times. In a pass report
+ * (`capture`) it heads the capture's section: "Capture 2 of 3" and the
+ * capture's label as an h2; generated is printed once, on the summary.
+ */
+export function ReportHeader({ m, capture }: { m: ReportModel; capture?: { index: number; of: number; id?: string } }) {
   return (
-    <article data-theme="light" className="nx-report mx-auto max-w-[860px] rounded-xl border border-line bg-surface px-10 py-9 text-[12.5px] leading-[1.5] text-ink shadow-card" aria-label="QA report">
-      <header className="nx-avoid-break">
-        <p className="text-[10px] font-bold tracking-[1.65px] text-muted uppercase">Nexus Mobile</p>
-        <h1 className="mt-1 text-[24px] leading-tight font-semibold tracking-[-0.8px]">{m.title}</h1>
-        <p className="mt-0.5 text-[15px] break-words text-sub">{m.subtitle}</p>
-        <dl className="mt-4 grid grid-cols-[max-content_minmax(0,1fr)_max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
-          {m.facts.map((f) => (
-            <div key={f.label} className="contents">
-              <dt className="text-muted">{f.label}</dt>
-              <dd className="nx-wrap min-w-0 font-medium">{f.value}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-3 text-[11.5px] text-muted">
-          {m.generated} · {m.qaSource}
-        </p>
-      </header>
-
-      {m.reviewer && (
-        <section className="nx-avoid-break mt-5 rounded-lg border border-line-strong bg-soft p-4" aria-label="Reviewer's verdict">
-          <p className="text-[10px] font-bold tracking-[1.1px] text-muted uppercase">Reviewer's verdict</p>
-          <p className="mt-1 text-[17px] font-semibold">{m.reviewer.verdict}</p>
-          <p className="text-sub">{m.reviewer.name ? `By ${m.reviewer.name}` : "Reviewer not named"}</p>
-          {m.reviewer.notes && <p className="nx-wrap mt-2 whitespace-pre-wrap">{m.reviewer.notes}</p>}
-        </section>
+    <header className="nx-avoid-break">
+      {capture ? (
+        <>
+          <p className="text-[10px] font-bold tracking-[1.65px] text-muted uppercase">
+            Capture {capture.index} of {capture.of}
+          </p>
+          <h2 id={capture.id} className="mt-1 text-[20px] leading-tight font-semibold tracking-[-0.6px] break-words">
+            {m.subtitle}
+          </h2>
+        </>
+      ) : (
+        <>
+          <p className="text-[10px] font-bold tracking-[1.65px] text-muted uppercase">Nexus Mobile</p>
+          <h1 className="mt-1 text-[24px] leading-tight font-semibold tracking-[-0.8px]">{m.title}</h1>
+          <p className="mt-0.5 text-[15px] break-words text-sub">{m.subtitle}</p>
+        </>
       )}
+      <dl className="mt-4 grid grid-cols-[max-content_minmax(0,1fr)_max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
+        {m.facts.map((f) => (
+          <div key={f.label} className="contents">
+            <dt className="text-muted">{f.label}</dt>
+            <dd className="nx-wrap min-w-0 font-medium">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-[11.5px] text-muted">{capture ? m.qaSource : `${m.generated} · ${m.qaSource}`}</p>
+    </header>
+  );
+}
 
-      <section className="nx-avoid-break mt-5" aria-label="Summary">
-        <ul className="grid grid-cols-6 overflow-hidden rounded-lg border border-line">
-          {m.stats.map((s) => (
-            <li key={s.label} className="border-r border-line p-2.5 last:border-r-0">
-              <span className={`block text-[20px] leading-tight font-semibold ${TEXT[s.tone]}`}>{s.value}</span>
-              <span className="block text-[11px] text-sub">{s.label}</span>
-            </li>
+/** The reviewer's verdict, labelled as theirs (left out without one). */
+export function ReviewerBlock({ reviewer }: { reviewer: ReportModel["reviewer"] }) {
+  if (!reviewer) return null;
+  return (
+    <section className="nx-avoid-break mt-5 rounded-lg border border-line-strong bg-soft p-4" aria-label="Reviewer's verdict">
+      <p className="text-[10px] font-bold tracking-[1.1px] text-muted uppercase">Reviewer's verdict</p>
+      <p className="mt-1 text-[17px] font-semibold">{reviewer.verdict}</p>
+      <p className="text-sub">{reviewer.name ? `By ${reviewer.name}` : "Reviewer not named"}</p>
+      {reviewer.notes && <p className="nx-wrap mt-2 whitespace-pre-wrap">{reviewer.notes}</p>}
+    </section>
+  );
+}
+
+/** The stat row and the summary lines; the disclaimer unless the pass report prints it once on its summary. */
+export function StatsBlock({ m, disclaimer = true }: { m: ReportModel; disclaimer?: boolean }) {
+  return (
+    <section className="nx-avoid-break mt-5" aria-label="Summary">
+      <ul className="grid grid-cols-6 overflow-hidden rounded-lg border border-line">
+        {m.stats.map((s) => (
+          <li key={s.label} className="border-r border-line p-2.5 last:border-r-0">
+            <span className={`block text-[20px] leading-tight font-semibold ${TEXT[s.tone]}`}>{s.value}</span>
+            <span className="block text-[11px] text-sub">{s.label}</span>
+          </li>
+        ))}
+      </ul>
+      {m.statLines.length > 0 && (
+        <ul className="mt-2 text-sub">
+          {m.statLines.map((l) => (
+            <li key={l}>{l}</li>
           ))}
         </ul>
-        {m.statLines.length > 0 && (
-          <ul className="mt-2 text-sub">
-            {m.statLines.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-2 rounded-md border border-info-line bg-info-soft px-3 py-2 text-[12px] text-ink">{m.disclaimer}</p>
-      </section>
+      )}
+      {disclaimer && <p className="mt-2 rounded-md border border-info-line bg-info-soft px-3 py-2 text-[12px] text-ink">{m.disclaimer}</p>}
+    </section>
+  );
+}
 
-      <Heading count={plural(m.byName.length, "event name")}>Events by name</Heading>
+/** Events by name, the sequences, the comparison and the appendix: a report's body after its summary. */
+export function ReportBody({ m, level = 2 }: { m: ReportModel; level?: Level }) {
+  return (
+    <>
+      <Heading level={level} count={plural(m.byName.length, "event name")}>Events by name</Heading>
       <table className="w-full table-fixed border-collapse text-left">
         <colgroup>
           <col className="w-[26%]" />
@@ -162,7 +195,7 @@ export function ReportDocument({ model: m }: { model: ReportModel }) {
 
       {m.sequences.length > 0 && (
         <>
-          <Heading count={plural(m.sequences.length, "sequence")}>Sequences</Heading>
+          <Heading level={level} count={plural(m.sequences.length, "sequence")}>Sequences</Heading>
           {m.sequences.map((b) => (
             <section key={b.id} className="mb-5" aria-label={`Sequence ${b.name}`}>
               <div className="nx-avoid-break nx-keep-next">
@@ -221,7 +254,7 @@ export function ReportDocument({ model: m }: { model: ReportModel }) {
 
       {m.comparison && (
         <>
-          <Heading count={plural(m.comparison.total, "difference")}>Comparison with “{m.comparison.against}”</Heading>
+          <Heading level={level} count={plural(m.comparison.total, "difference")}>Comparison with “{m.comparison.against}”</Heading>
           <div className="nx-avoid-break">
             {m.comparison.banner && <p className="mb-2 rounded-md border border-warn-line bg-warn-soft px-3 py-2">{m.comparison.banner}</p>}
             <p className="text-sub">
@@ -293,7 +326,7 @@ export function ReportDocument({ model: m }: { model: ReportModel }) {
 
       {m.appendix && (
         <>
-          <Heading count={plural(m.appendix.total, "event")}>Appendix: every event</Heading>
+          <Heading level={level} count={plural(m.appendix.total, "event")}>Appendix: every event</Heading>
           {m.appendix.note && <p className="mb-2 text-warn">{m.appendix.note}</p>}
           <ol className="flex flex-col gap-2">
             {m.appendix.events.map((e) => (
@@ -333,11 +366,28 @@ export function ReportDocument({ model: m }: { model: ReportModel }) {
           </ol>
         </>
       )}
+    </>
+  );
+}
 
-      <footer className="nx-avoid-break mt-8 border-t border-line pt-3 text-[11px]">
-        <p className={m.redaction.on ? "text-sub" : "font-semibold text-error"}>{m.redaction.text}</p>
-        <p className="mt-0.5 text-muted">{m.generated}</p>
-      </footer>
+/** The redaction line and when the report was generated. */
+export function RedactionFooter({ redaction, generated }: { redaction: ReportModel["redaction"]; generated: string }) {
+  return (
+    <footer className="nx-avoid-break mt-8 border-t border-line pt-3 text-[11px]">
+      <p className={redaction.on ? "text-sub" : "font-semibold text-error"}>{redaction.text}</p>
+      <p className="mt-0.5 text-muted">{generated}</p>
+    </footer>
+  );
+}
+
+export function ReportDocument({ model: m }: { model: ReportModel }) {
+  return (
+    <article data-theme="light" className="nx-report mx-auto max-w-[860px] rounded-xl border border-line bg-surface px-10 py-9 text-[12.5px] leading-[1.5] text-ink shadow-card" aria-label="QA report">
+      <ReportHeader m={m} />
+      <ReviewerBlock reviewer={m.reviewer} />
+      <StatsBlock m={m} />
+      <ReportBody m={m} />
+      <RedactionFooter redaction={m.redaction} generated={m.generated} />
     </article>
   );
 }

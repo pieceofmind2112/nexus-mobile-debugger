@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ALL_REDACTION_RULES,
   type NormalizedEvent,
+  type RedactionRule,
   type SavedRunWithSession,
   type SequenceTestResult,
   type SessionDetail,
@@ -20,6 +21,7 @@ import { PageIntro } from "../../app/App.tsx";
 import { useApi } from "../../app/context.tsx";
 import { href } from "../../app/route.ts";
 import { Banner, Button, Card, inputClass } from "../../components/ui.tsx";
+import { Icon } from "../../components/icons.tsx";
 import { RedactionCounts, RedactionFields } from "../export/ExportDialog.tsx";
 import { activeRules, type RedactionChoice } from "../export/model.ts";
 import { loadAllEvents } from "../sessions/timeline.ts";
@@ -214,6 +216,14 @@ export function ReportPage({ sessionId, sequenceId, against }: { sessionId: stri
               <a href={href.session(sessionId)} className="text-[13px] font-medium text-accent-ink hover:underline">
                 ← Session timeline
               </a>
+              <a
+                href={href.passReport([sessionId], { sequences: chosen })}
+                title="A QA pass report over this capture and others (2 to 6), to save as one PDF"
+                className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-[7px] border border-line-strong bg-control px-[13px] py-2 text-[14px] font-semibold whitespace-nowrap text-ink hover:bg-hover"
+              >
+                <Icon name="layers" size={16} />
+                Add captures…
+              </a>
               <Button kind="primary" size="md" icon="file" disabled={!model} onClick={() => window.print()} title={model ? "Opens the print dialog: choose Save as PDF" : "Waiting for the report to load"}>
                 Print / Save as PDF
               </Button>
@@ -254,7 +264,7 @@ export function ReportPage({ sessionId, sequenceId, against }: { sessionId: stri
                 </fieldset>
                 <fieldset>
                   <legend className="mb-1 font-semibold text-ink">Comparison</legend>
-                  <ComparisonChoice base={ready} on={compareOn} setOn={setCompareOn} againstId={againstId} setAgainstId={setAgainstId} />
+                  <ComparisonChoice run={ready.run} runs={ready.runs} on={compareOn} setOn={setCompareOn} againstId={againstId} setAgainstId={setAgainstId} />
                 </fieldset>
                 <label className="flex items-start gap-2">
                   <input type="checkbox" className="mt-0.5" checked={appendix} onChange={(e) => setAppendix(e.target.checked)} />
@@ -265,59 +275,16 @@ export function ReportPage({ sessionId, sequenceId, against }: { sessionId: stri
                 </label>
               </Card>
               <Card title="Redaction" icon="warning" bodyClassName="p-4 text-[12.5px]">
-                <RedactionFields
+                <RedactionSetup
                   choice={choice}
-                  onChange={setChoice}
+                  setChoice={setChoice}
+                  rules={rules}
+                  redaction={model?.redaction ?? null}
                   description="Replaces identifiers in the report's header, its comparison values, its sequence near misses and its appendix with same-shaped placeholders. Event names, findings and sequence names are kept. Not anonymisation: read the report before sharing it."
-                  noRuleText="No rule is ticked: the report shows identifiers as logged."
                 />
-                {rules.length === 0 && (
-                  <div className="mt-3">
-                    <Banner tone="warn">Not redacted: the report will show device and app identifiers as logged.</Banner>
-                  </div>
-                )}
-                {model && model.redaction.on && (
-                  <div className="mt-3">
-                    <RedactionCounts rules={model.redaction.rules} byRule={model.redaction.byRule} replacements={model.redaction.replacements} />
-                  </div>
-                )}
               </Card>
               <Card title="Reviewer" icon="check" bodyClassName="flex flex-col gap-3 p-4 text-[13px]">
-                <label className="flex flex-col gap-1">
-                  <span className="font-semibold text-ink">Verdict</span>
-                  <select
-                    className={inputClass}
-                    value={reviewer.verdict ?? ""}
-                    onChange={(e) => setReviewer((r) => ({ ...r, verdict: (e.target.value || null) as Verdict | null }))}
-                  >
-                    <option value="">Not set (left out of the report)</option>
-                    {VERDICTS.map((v) => (
-                      <option key={v} value={v}>
-                        {VERDICT_LABELS[v]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-semibold text-ink">Reviewer</span>
-                  <input
-                    className={inputClass}
-                    value={reviewer.name}
-                    maxLength={MAX_REVIEWER_NAME}
-                    onChange={(e) => {
-                      const name = e.target.value;
-                      setReviewer((r) => ({ ...r, name }));
-                      saveReportReviewer(name);
-                    }}
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-semibold text-ink">Notes</span>
-                  <textarea className={`${inputClass} min-h-[110px]`} value={reviewer.notes} maxLength={MAX_REVIEWER_NOTES} onChange={(e) => setReviewer((r) => ({ ...r, notes: e.target.value }))} />
-                  <span className="text-[11.5px] text-muted">
-                    {reviewer.notes.length.toLocaleString("en-US")} / {MAX_REVIEWER_NOTES.toLocaleString("en-US")}. The verdict and notes are not saved: they are lost when you leave this page. Your name is remembered.
-                  </span>
-                </label>
+                <ReviewerFields reviewer={reviewer} setReviewer={setReviewer} />
               </Card>
             </>
           )}
@@ -342,21 +309,24 @@ export function ReportPage({ sessionId, sequenceId, against }: { sessionId: stri
   );
 }
 
-function ComparisonChoice({
-  base,
+/** The comparison choice of a capture: saved runs only, against another run of the app. Shared with the pass report. */
+export function ComparisonChoice({
+  run,
+  runs,
   on,
   setOn,
   againstId,
   setAgainstId,
 }: {
-  base: Base;
+  run: SavedRunWithSession | null;
+  runs: readonly SavedRunWithSession[];
   on: boolean;
   setOn: (v: boolean) => void;
   againstId: string | null;
   setAgainstId: (v: string) => void;
 }) {
-  if (!base.run) return <p className="text-muted">Only a saved run can be compared. Save this session as a run first.</p>;
-  const others = comparisonChoices(base.run, base.runs);
+  if (!run) return <p className="text-muted">Only a saved run can be compared. Save this session as a run first.</p>;
+  const others = comparisonChoices(run, runs);
   if (others.length === 0) return <p className="text-muted">This app has no other saved run to compare with.</p>;
   return (
     <div className="flex flex-col gap-1.5">
@@ -384,7 +354,7 @@ function ComparisonChoice({
  * title becomes the report's file name meanwhile, since browsers use it as the
  * PDF's default name. Also covers the browser's own Print command.
  */
-function usePrintLight(fileName: string | null) {
+export function usePrintLight(fileName: string | null) {
   useEffect(() => {
     const root = document.documentElement;
     let theme: string | undefined;
@@ -410,4 +380,78 @@ function usePrintLight(fileName: string | null) {
       window.removeEventListener("afterprint", after);
     };
   }, [fileName]);
+}
+
+/** The reviewer's verdict, name (remembered) and notes (not saved). Shared with the pass report. */
+export function ReviewerFields({ reviewer, setReviewer }: { reviewer: Reviewer; setReviewer: (f: (r: Reviewer) => Reviewer) => void }) {
+  return (
+    <>
+      <label className="flex flex-col gap-1">
+        <span className="font-semibold text-ink">Verdict</span>
+        <select
+          className={inputClass}
+          value={reviewer.verdict ?? ""}
+          onChange={(e) => setReviewer((r) => ({ ...r, verdict: (e.target.value || null) as Verdict | null }))}
+        >
+          <option value="">Not set (left out of the report)</option>
+          {VERDICTS.map((v) => (
+            <option key={v} value={v}>
+              {VERDICT_LABELS[v]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="font-semibold text-ink">Reviewer</span>
+        <input
+          className={inputClass}
+          value={reviewer.name}
+          maxLength={MAX_REVIEWER_NAME}
+          onChange={(e) => {
+            const name = e.target.value;
+            setReviewer((r) => ({ ...r, name }));
+            saveReportReviewer(name);
+          }}
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="font-semibold text-ink">Notes</span>
+        <textarea className={`${inputClass} min-h-[110px]`} value={reviewer.notes} maxLength={MAX_REVIEWER_NOTES} onChange={(e) => setReviewer((r) => ({ ...r, notes: e.target.value }))} />
+        <span className="text-[11.5px] text-muted">
+          {reviewer.notes.length.toLocaleString("en-US")} / {MAX_REVIEWER_NOTES.toLocaleString("en-US")}. The verdict and notes are not saved: they are lost when you leave this page. Your name is remembered.
+        </span>
+      </label>
+    </>
+  );
+}
+
+/** The redaction rules, the warning when none is ticked, and what was replaced. Shared with the pass report. */
+export function RedactionSetup({
+  choice,
+  setChoice,
+  rules,
+  redaction,
+  description,
+}: {
+  choice: RedactionChoice;
+  setChoice: (next: RedactionChoice | ((c: RedactionChoice) => RedactionChoice)) => void;
+  rules: readonly RedactionRule[];
+  redaction: ReportModel["redaction"] | null;
+  description: string;
+}) {
+  return (
+    <>
+      <RedactionFields choice={choice} onChange={setChoice} description={description} noRuleText="No rule is ticked: the report shows identifiers as logged." />
+      {rules.length === 0 && (
+        <div className="mt-3">
+          <Banner tone="warn">Not redacted: the report will show device and app identifiers as logged.</Banner>
+        </div>
+      )}
+      {redaction && redaction.on && (
+        <div className="mt-3">
+          <RedactionCounts rules={redaction.rules} byRule={redaction.byRule} replacements={redaction.replacements} />
+        </div>
+      )}
+    </>
+  );
 }

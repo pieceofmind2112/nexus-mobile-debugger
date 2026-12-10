@@ -16,6 +16,7 @@ import { compareBlocked, compareTargets, runsByApp } from "./model.ts";
 import { plural } from "../../lib/plural.ts";
 import { TestSequenceMenu } from "../sequences/TestSequenceMenu.tsx";
 import { ReportLink } from "../report/ReportLink.tsx";
+import { MAX_PASS_CAPTURES, passButtonState } from "../report/pass.ts";
 
 /** A link styled as a small button; colors come separately (two Tailwind colors on one element do not override by order). */
 const linkShape = "inline-flex h-7 items-center gap-1 rounded-[7px] border px-2.5 text-[12px] font-semibold";
@@ -31,6 +32,7 @@ export function SavedRunsPage() {
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const reload = useCallback(() => setNonce((n) => n + 1), []);
+  const [picked, setPicked] = useState<string[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -59,9 +61,34 @@ export function SavedRunsPage() {
   };
 
   const groups = runs ? runsByApp(runs) : [];
+  // Milestone 20: the runs checked for a pass report, in the order they were checked (only runs still listed).
+  const checked = picked.filter((id) => runs?.some((r) => r.sessionId === id));
+  const pass = passButtonState(checked.length);
+  const toggle = (sessionId: string) => setPicked((p) => (p.includes(sessionId) ? p.filter((x) => x !== sessionId) : [...p, sessionId]));
   return (
     <>
-      <PageIntro page="Saved runs" description="Named captures kept for regression checks. Pick one run per app as the baseline, then compare another run with it." />
+      <PageIntro
+        page="Saved runs"
+        description="Named captures kept for regression checks. Pick one run per app as the baseline, then compare another run with it."
+        actions={
+          runs && runs.length >= 2 ? (
+            pass.disabled ? (
+              <Button size="md" icon="layers" disabled title={pass.title}>
+                Pass report…{checked.length > 0 ? ` (${checked.length})` : ""}
+              </Button>
+            ) : (
+              <a
+                href={href.passReport(checked)}
+                title={pass.title}
+                className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-[7px] border border-accent bg-accent px-[13px] py-2 text-[14px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover"
+              >
+                <Icon name="layers" size={16} />
+                Pass report… ({checked.length})
+              </a>
+            )
+          ) : undefined
+        }
+      />
       {error && (
         <div className="mb-4">
           <Banner tone="error" actions={<Button onClick={() => setError(null)}>Dismiss</Button>}>
@@ -92,6 +119,9 @@ export function SavedRunsPage() {
                 <RunRow
                   key={r.id}
                   run={r}
+                  checked={picked.includes(r.sessionId)}
+                  checkable={picked.includes(r.sessionId) || checked.length < MAX_PASS_CAPTURES}
+                  onCheck={() => toggle(r.sessionId)}
                   baseline={g.baseline}
                   appRuns={g.runs}
                   onRename={(name) => change(() => api.updateRun(r.id, { name }))}
@@ -109,6 +139,9 @@ export function SavedRunsPage() {
 
 function RunRow({
   run: r,
+  checked,
+  checkable,
+  onCheck,
   baseline,
   appRuns,
   onRename,
@@ -116,6 +149,10 @@ function RunRow({
   onRemove,
 }: {
   run: SavedRunWithSession;
+  /** Milestone 20: checked for a pass report. */
+  checked: boolean;
+  checkable: boolean;
+  onCheck: () => void;
   baseline: SavedRunWithSession | null;
   /** Every run of this app, this one included. */
   appRuns: readonly SavedRunWithSession[];
@@ -129,8 +166,17 @@ function RunRow({
   const q = r.qa.summary;
   const blocked = compareBlocked(r, baseline);
   return (
-    <li className="flex flex-wrap items-start gap-x-6 gap-y-2 border-b border-line px-4 py-3 last:border-b-0">
-      <div className="min-w-[260px] flex-1">
+    <li className={`flex flex-wrap items-start gap-x-6 gap-y-2 border-b border-line px-4 py-3 last:border-b-0 ${checked ? "bg-selected" : ""}`}>
+      <input
+        type="checkbox"
+        className="mt-1 flex-none"
+        aria-label={`Include “${r.name}” in a pass report`}
+        checked={checked}
+        disabled={!checkable}
+        title={checkable ? "Include in a pass report" : `A pass report holds at most ${MAX_PASS_CAPTURES} captures`}
+        onChange={onCheck}
+      />
+      <div className="-ml-3 min-w-[260px] flex-1">
         {editing === null ? (
           <p className="flex flex-wrap items-center gap-2">
             <b className="text-[14px] break-all text-ink">{r.name}</b>

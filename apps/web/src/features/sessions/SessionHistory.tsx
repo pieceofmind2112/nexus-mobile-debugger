@@ -13,6 +13,8 @@ import { Icon } from "../../components/icons.tsx";
 import { savedFromError, savedInSummary, savedText } from "../saved/model.ts";
 import { RunBadge, SaveRunButton } from "../saved/SavedViews.tsx";
 import { plural } from "../../lib/plural.ts";
+import { passButtonState } from "../report/pass.ts";
+import { STOP_TO_REPORT } from "../report/model.ts";
 
 const PAGE = 50;
 
@@ -145,6 +147,7 @@ export function SessionHistory() {
                 if (f) void onFile(f);
               }}
             />
+            {selected.size > 0 && <PassReportButton ids={[...selected]} />}
             {selected.size > 0 && (
               <Button size="md" kind="danger" icon="trash" onClick={() => setConfirmBulk(sessions.filter((x) => selected.has(x.id)).flatMap((x) => savedInSummary(x) ?? []))} title="Delete every selected session from local storage">
                 Delete selected ({selected.size})…
@@ -218,7 +221,7 @@ export function SessionHistory() {
                         type="checkbox"
                         aria-label={`Select session ${s.id}`}
                         disabled={active}
-                        title={active ? "Capturing: stop the capture before deleting it" : undefined}
+                        title={active ? `Capturing: ${STOP_TO_REPORT.toLowerCase()} or to delete it` : undefined}
                         checked={selected.has(s.id)}
                         onChange={() => setSelected((sel) => toggleSelected(sel, s.id))}
                       />
@@ -449,4 +452,26 @@ function ImportBanner({ state, onDismiss, onCopy }: { state: ImportState; onDism
     );
   }
   return <div className="mb-4">{banner}</div>;
+}
+
+/** Milestone 20: a pass report over the selected sessions, in the order they were checked (2 to 6). */
+function PassReportButton({ ids }: { ids: string[] }) {
+  const state = passButtonState(ids.length);
+  if (state.disabled) {
+    return (
+      <Button size="md" icon="layers" disabled title={state.title}>
+        Pass report… ({ids.length})
+      </Button>
+    );
+  }
+  return (
+    <a
+      href={href.passReport(ids)}
+      title={state.title}
+      className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-[7px] border border-line-strong bg-control px-[13px] py-2 text-[14px] font-semibold whitespace-nowrap text-ink hover:bg-hover"
+    >
+      <Icon name="layers" size={16} />
+      Pass report… ({ids.length})
+    </a>
+  );
 }
