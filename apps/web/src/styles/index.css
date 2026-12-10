@@ -714,6 +714,17 @@ body {
   .nx-report thead {
     display: table-header-group;
   }
+  /* Milestone 20: each capture of a pass report starts on a new page. */
+  .nx-pass-section {
+    break-before: page;
+    margin-top: 0 !important;
+    border-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  /* The section's first page, in browsers that resolve target-counter (others print the link alone). */
+  .nx-pass a.nx-page-ref::after {
+    content: " (p. " target-counter(attr(href url), page) ")";
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

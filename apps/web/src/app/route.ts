@@ -20,7 +20,13 @@ export type Route =
   | { page: "sequence-new"; app: string }
   | { page: "sequence"; sequenceId: string; sessionId: string | null }
   /** Milestone 18: the QA report of a session, optionally with a sequence or a comparison preselected. */
-  | { page: "report"; sessionId: string; sequenceId: string | null; against: string | null };
+  | { page: "report"; sessionId: string; sequenceId: string | null; against: string | null }
+  /** Milestone 20: the QA pass report over 2–6 sessions, in order, with an optional name and preselected sequences. */
+  | { page: "pass-report"; sessionIds: string[]; name: string | null; sequenceIds: string[]; notice: string | null };
+
+/** Milestone 20: the most captures a pass report holds (the pass model's MAX_PASS_CAPTURES). */
+export const PASS_ROUTE_MAX = 6;
+const PASS_NAME_MAX = 120;
 
 const ID = "([A-Za-z0-9_-]{1,100})";
 /** An app package name (checked again by the agent). */
@@ -52,11 +58,51 @@ export function parseRoute(hash: string): Route {
     const id = (v: string | null) => (v !== null && new RegExp(`^${ID}$`).test(v) ? v : null);
     return { page: "report", sessionId: rep[1], sequenceId: id(q.get("sequence")), against: id(q.get("against")) };
   }
+  const pass = /^\/reports\/pass(?:\?([^#]*))?$/.exec(h);
+  if (pass) return parsePassQuery(pass[1] ?? "");
   let m = new RegExp(`^/sessions/${ID}(?:/events/${ID})?$`).exec(h);
   if (m) return { page: "session", sessionId: m[1], eventId: m[2] ?? null };
   m = new RegExp(`^/events/${ID}$`).exec(h);
   if (m) return { page: "event", eventId: m[1] };
   return { page: "live" };
+}
+
+/**
+ * `s=<id>,<id>…&name=<text>&sequence=<id>…`: the ids in order, without
+ * duplicates or invalid ids, at most PASS_ROUTE_MAX. What was dropped is said
+ * in `notice`. Fewer than 2 ids is allowed: the page asks for more.
+ */
+export function parsePassQuery(query: string): Extract<Route, { page: "pass-report" }> {
+  const q = new URLSearchParams(query);
+  const valid = new RegExp(`^${ID}$`);
+  const raw = q
+    .getAll("s")
+    .flatMap((v) => v.split(","))
+    .map((v) => v.trim())
+    .filter((v) => v !== "");
+  const ids: string[] = [];
+  let duplicates = 0;
+  let invalid = 0;
+  for (const v of raw) {
+    if (!valid.test(v)) invalid++;
+    else if (ids.includes(v)) duplicates++;
+    else ids.push(v);
+  }
+  const over = Math.max(0, ids.length - PASS_ROUTE_MAX);
+  const dropped = [
+    duplicates > 0 ? `${duplicates} duplicate${duplicates === 1 ? "" : "s"}` : null,
+    invalid > 0 ? `${invalid} invalid id${invalid === 1 ? "" : "s"}` : null,
+    over > 0 ? `${over} beyond the limit of ${PASS_ROUTE_MAX}` : null,
+  ].filter((x) => x !== null);
+  const name = q.get("name");
+  const sequenceIds = [...new Set(q.getAll("sequence").filter((v) => valid.test(v)))];
+  return {
+    page: "pass-report",
+    sessionIds: ids.slice(0, PASS_ROUTE_MAX),
+    name: name === null ? null : name.slice(0, PASS_NAME_MAX),
+    sequenceIds,
+    notice: dropped.length > 0 ? `Left out of the link's captures: ${dropped.join(", ")}.` : null,
+  };
 }
 
 export const href = {
@@ -79,6 +125,15 @@ export const href = {
     const qs = q.toString();
     return `#/sessions/${encodeURIComponent(sessionId)}/report${qs ? `?${qs}` : ""}`;
   },
+  /** Milestone 20: the pass report; the ids keep their order. */
+  passReport: (sessionIds: readonly string[], opts: { name?: string | null; sequences?: readonly string[] } = {}) => {
+    const q = new URLSearchParams();
+    if (opts.name) q.set("name", opts.name);
+    for (const s of opts.sequences ?? []) q.append("sequence", s);
+    const rest = q.toString();
+    const ids = sessionIds.map(encodeURIComponent).join(",");
+    return `#/reports/pass?s=${ids}${rest ? `&${rest}` : ""}`;
+  },
   sequence: (id: string, sessionId?: string | null) => `#/sequences/${encodeURIComponent(id)}${sessionId ? `/test/${encodeURIComponent(sessionId)}` : ""}`,
 };
 
@@ -87,7 +142,7 @@ export const deviceDrawerOpen = (r: Route) => r.page === "devices";
 
 /** Nav highlighting: a session's timeline and an event page belong to Sessions; the device drawer to Live. */
 export function navSection(r: Route): "live" | "sessions" | "saved" | "runs" | "sequences" | "rules" | "settings" {
-  if (r.page === "session" || r.page === "event" || r.page === "sessions" || r.page === "report") return "sessions";
+  if (r.page === "session" || r.page === "event" || r.page === "sessions" || r.page === "report" || r.page === "pass-report") return "sessions";
   if (r.page === "compare") return "runs";
   if (r.page === "sequence" || r.page === "sequence-new") return "sequences";
   return r.page === "devices" ? "live" : r.page;

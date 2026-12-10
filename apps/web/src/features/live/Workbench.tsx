@@ -20,7 +20,7 @@ import { displayedIds, MAX_LIVE_EVENTS, pendingWhilePaused } from "../live-event
 import { VirtualList } from "../live-events/VirtualList.tsx";
 import { EventIcon } from "./EventIcon.tsx";
 import { needsAttention, worstFinding, type AttentionItem } from "./model.ts";
-import { ATTENTION_TAB_ID, attentionBadge, narrowTabStore, SEQUENCE_TAB_ID, stepSelection, streamTabStore, WORKBENCH_PANEL_ID, type NarrowTab, type StreamTab } from "./tabs.ts";
+import { ATTENTION_TAB_ID, attentionBadge, narrowTabStore, SEQUENCE_TAB_ID, sequenceTabNote, stepSelection, streamTabStore, streamTabText, WORKBENCH_PANEL_ID, type NarrowTab, type StreamTab } from "./tabs.ts";
 import { LiveSequencePanel, useLiveSequence, type LiveSequenceState } from "./LiveSequence.tsx";
 import { SavedMark } from "../saved/SavedViews.tsx";
 import { plural } from "../../lib/plural.ts";
@@ -218,18 +218,20 @@ function StreamCard({
 
   const status = footerStatus(active, connection.kind === "live");
 
+  // Milestone 20: in a narrow stream card the Freeze view label folds away (the icon, the tooltip and the
+  // accessible name stay), so the tabs keep their room; the Unfreeze label always shows.
   const freeze = stream.paused ? (
     <Button kind="primary" icon="play" onClick={actions.resumeDisplay} title="Unfreeze the view (p)">
       Unfreeze{pending > 0 ? ` (${pending} new)` : ""}
     </Button>
   ) : (
-    <Button kind="ghost" icon="pause" onClick={actions.pauseDisplay} title="Freeze the view; capture keeps running (p)">
-      Freeze view
+    <Button kind="ghost" icon="pause" onClick={actions.pauseDisplay} title="Freeze the view; capture keeps running (p)" aria-label="Freeze view">
+      <span className="hidden @[520px]:inline">Freeze view</span>
     </Button>
   );
 
   return (
-    <section aria-label="Event stream" className="min-w-0 rounded-xl border border-line bg-surface shadow-card">
+    <section aria-label="Event stream" className="@container min-w-0 rounded-xl border border-line bg-surface shadow-card">
       <header className="flex min-h-[52px] items-center justify-between gap-2 border-b border-line px-4">
         <div className="flex min-w-0 items-center gap-2.5 self-stretch">
           <span className="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] bg-accent-soft text-accent-ink" aria-hidden>
@@ -382,26 +384,34 @@ function StreamTabs({
     document.getElementById(STREAM_TAB_IDS[next])?.focus();
   };
   const tone = badge.tone === "error" ? "bg-error-soft text-error" : badge.tone === "warn" ? "bg-warn-soft text-warn" : "bg-soft text-sub";
-  const item = (id: StreamTab, label: string, count: number | string, countClass: string, note?: string) => (
-    <button
-      key={id}
-      id={STREAM_TAB_IDS[id]}
-      type="button"
-      role="tab"
-      aria-selected={tab === id}
-      aria-controls={WORKBENCH_PANEL_ID}
-      tabIndex={tab === id ? 0 : -1}
-      onClick={() => streamTabStore.set(id)}
-      className={`relative flex items-center gap-2 text-[15px] font-semibold tracking-[-0.3px] whitespace-nowrap ${tab === id ? "text-ink" : "text-muted hover:text-ink"}`}
-    >
-      {label}
-      <span className={`rounded-[5px] px-1.5 py-1 font-mono text-[12px] leading-none font-semibold ${countClass}`}>{count}</span>
-      {note && <span className="sr-only">({note})</span>}
-      {tab === id && <span className="absolute inset-x-0 -bottom-px h-0.5 bg-accent" aria-hidden />}
-    </button>
-  );
+  // Milestone 20: each tab can shrink. Its label truncates with an ellipsis (the count stays whole), so the
+  // tabs never run under the Freeze view button; the explanation is in the title and a visually hidden span.
+  // Stream is short and never shrinks; Needs attention, the longest, gives way first.
+  const SHRINK: Record<StreamTab, string> = { stream: "shrink-0", attention: "shrink-[3]", sequence: "shrink" };
+  const item = (id: StreamTab, label: string, count: number | string, countClass: string, note?: string) => {
+    const t = streamTabText(label, count, note);
+    return (
+      <button
+        key={id}
+        id={STREAM_TAB_IDS[id]}
+        type="button"
+        role="tab"
+        aria-selected={tab === id}
+        aria-controls={WORKBENCH_PANEL_ID}
+        tabIndex={tab === id ? 0 : -1}
+        title={t.title}
+        onClick={() => streamTabStore.set(id)}
+        className={`relative flex min-w-0 ${SHRINK[id]} items-center gap-2 text-[15px] font-semibold tracking-[-0.3px] whitespace-nowrap ${tab === id ? "text-ink" : "text-muted hover:text-ink"}`}
+      >
+        <span className="min-w-[3ch] truncate">{label}</span>
+        <span className={`flex-none rounded-[5px] px-1.5 py-1 font-mono text-[12px] leading-none font-semibold ${countClass}`}>{count}</span>
+        {note && <span className="sr-only">({note})</span>}
+        {tab === id && <span className="absolute inset-x-0 -bottom-px h-0.5 bg-accent" aria-hidden />}
+      </button>
+    );
+  };
   return (
-    <div role="tablist" aria-label="Event stream" onKeyDown={onKeyDown} className="flex min-w-0 items-stretch gap-4 self-stretch">
+    <div role="tablist" aria-label="Event stream" onKeyDown={onKeyDown} className="flex min-w-0 items-stretch gap-3.5 self-stretch">
       {item("stream", "Stream", streamCount, "bg-soft text-sub")}
       {item(
         "attention",
@@ -415,7 +425,7 @@ function StreamTabs({
         "Sequence",
         sequenceLabel.text || "–",
         sequenceLabel.tone === "error" ? "bg-error-soft text-error" : sequenceLabel.tone === "ok" ? "bg-ok-soft text-ok" : "bg-soft text-sub",
-        sequenceLabel.tone === "error" ? "the latest attempt has a finding" : sequenceLabel.text ? "steps done in the latest attempt" : undefined,
+        sequenceTabNote(sequenceLabel),
       )}
     </div>
   );
