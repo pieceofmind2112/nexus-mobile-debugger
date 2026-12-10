@@ -44,7 +44,9 @@ import { liveTabLabel } from "../src/features/sequences/model.ts";
 import { isSessionActive, pruneSelected, toggleAllOnPage, toggleSelected } from "../src/features/sessions/history.ts";
 import { PKG, realEvents } from "./helpers.ts";
 
+// The redacted S21 fixture's serial (as in helpers.ts).
 const SERIAL = "R5CR206FTHB";
+// SYNTHETIC: a made-up UDID, not a real device's.
 const UDID = "00008110-001A2B3C4D5E801E";
 const IOS_APP = "com.tactic.cfaplaypilot";
 
